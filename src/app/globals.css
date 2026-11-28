@@ -110,6 +110,9 @@
   --map-line: #fbfcfc;
   --map-paper: #e2e7ea;
   --map-covered: #d6dde2;
+  /* The pins keep the teal leadership validated (Andre, 2026-11-28), on
+     their own token so the brand palette cannot reach them. */
+  --map-pin: #2c6e6b;
 }
 
 /* The mockups are light only. This is the same language after dark: the warm
@@ -4147,14 +4150,14 @@ input[type="datetime-local"] {
   background: var(--surface-page);
 }
 .salesmap-pin {
-  fill: var(--accent-strong, #115e59);
+  fill: var(--map-pin);
   stroke: var(--map-line);
   stroke-width: 2;
   cursor: default;
 }
 .salesmap-pin[data-quiet] {
   fill: var(--map-line);
-  stroke: var(--accent-strong, #115e59);
+  stroke: var(--map-pin);
 }
 .salesmap-legend {
   display: flex;
@@ -4189,11 +4192,11 @@ input[type="datetime-local"] {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent-strong, #115e59);
+  background: var(--map-pin);
 }
 .salesmap-key-pin[data-quiet] {
   background: var(--map-line);
-  border: 2px solid var(--accent-strong, #115e59);
+  border: 2px solid var(--map-pin);
 }
 .salesmap-key-paper {
   width: 12px;
@@ -6737,14 +6740,14 @@ button.dl-owe-row:hover {
 :root {
   --pk-waiting-fill: #3d6aa8;     /* blue: the ball is with the dealer */
   --pk-waiting-ink: #fbfcfc;      /* 5.5:1 */
-  --pk-not-started-fill: var(--surface-sunken);
-  --pk-not-started-ink: var(--ink-secondary);
-  --pk-working-fill: var(--warn);
-  --pk-working-ink: var(--on-warn);
-  --pk-stuck-fill: var(--danger);
+  --pk-not-started-fill: #d5d9da;
+  --pk-not-started-ink: #46515b;
+  --pk-working-fill: #e2952f;
+  --pk-working-ink: #3a2508;
+  --pk-stuck-fill: #b1502e;
   --pk-stuck-ink: #fbfcfc;      /* 5.0:1 on the clay */
-  --pk-done-fill: var(--accent);
-  --pk-done-ink: var(--on-accent);
+  --pk-done-fill: #2c6e6b;
+  --pk-done-ink: #ffffff;
   --pk-band-1: #2c6e6b;         /* teal */
   --pk-band-2: #a2456e;         /* plum */
   --pk-band-3: #3d6aa8;         /* blue */
