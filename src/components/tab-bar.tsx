@@ -25,6 +25,7 @@ import { isAdmin, manages } from "@/lib/domain/roles";
 import { underReps } from "./reps-menu";
 import { useReviewCount } from "@/lib/review/count";
 import { SyncBadge } from "./sync-badge";
+import { MaximoWordmark } from "./maximo-logo";
 import { SignOutButton } from "./sign-out";
 import { useAgentAccess } from "@/lib/mcp/use-agent-access";
 import {
@@ -304,6 +305,13 @@ export function TabBar() {
       )}
 
       <nav className="tabbar" aria-label="Primary">
+        {/* The brand opens the desk's top bar (Maximo identity, 2026-11-28).
+            The phone's bar has five slots and none to spare, so it is shown
+            from 1024px only. */}
+        <Link href="/" className="tabbar-brand" aria-label="Maximo Sales — home">
+          <MaximoWordmark height={15} />
+          <span className="tabbar-product">Sales</span>
+        </Link>
         {[today].map(({ href, label, Icon }) => {
           const TabIcon = iconOf(label, Icon);
           return (

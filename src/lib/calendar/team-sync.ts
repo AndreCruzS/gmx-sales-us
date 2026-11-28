@@ -78,7 +78,7 @@ function payloadFor(v: VisitRow): TeamEventPayload {
     title: born ? `${v.action} · ${v.ownerFirstName}` : eventTitle(v),
     description: [
       v.objective ? `Purpose: ${humanize(v.objective)}` : null,
-      born ? null : "Planned in Commercial OS — edit it there, not here.",
+      born ? null : "Planned in Maximo Sales — edit it there, not here.",
     ]
       .filter(Boolean)
       .join("\n"),

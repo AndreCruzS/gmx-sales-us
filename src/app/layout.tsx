@@ -30,12 +30,12 @@ import { SwRegister } from "@/components/sw-register";
 import { TabBar } from "@/components/tab-bar";
 
 export const metadata: Metadata = {
-  title: "Commercial OS",
+  title: "Maximo Sales",
   description: "Record once — update everything.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "Commercial OS",
+    title: "Maximo Sales",
     statusBarStyle: "default",
   },
 };

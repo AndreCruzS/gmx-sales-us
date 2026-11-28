@@ -3284,6 +3284,29 @@ input[type="datetime-local"] {
 .tabbar-tools {
   display: none;
 }
+/* THE BRAND IN THE BAR: the wordmark, then the product in the data face —
+   "MAXIMO  SALES", the way the report's eyebrow reads. Desk only. */
+.tabbar-brand {
+  display: none;
+}
+.tabbar-product,
+.login-product {
+  font-family: var(--font-data);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+}
+.login-product {
+  font-size: var(--text-sm);
+}
 /* Contacts is the desk's destination: on the phone a rep reaches a person
    through the account they stand in front of, and a sixth slot would crowd
    the bar. Shown again inside the desktop block below. */
@@ -3309,9 +3332,21 @@ input[type="datetime-local"] {
     gap: 4px;
     padding: 0 24px;
     border-top: 0;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: var(--rule-strong);
     background: var(--surface-page);
     backdrop-filter: none;
+  }
+  .tabbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-right: 18px;
+    color: var(--ink);
+  }
+  .tabbar-product {
+    font-size: var(--text-2xs);
+    padding-left: 10px;
+    border-left: 1px solid var(--sand);
   }
 
   .tab {
@@ -3322,18 +3357,19 @@ input[type="datetime-local"] {
     padding: 0 14px;
     border-radius: var(--r-control);
     font-size: var(--text-md);
-    font-weight: 600;
+    font-weight: 500;
     color: var(--ink-secondary);
   }
   .tab-desk {
     display: flex;
   }
   .tab:hover {
-    background: var(--surface-card);
+    background: var(--sand);
   }
+  /* Selected is a graphite fill — the report's active chip. */
   .tab[data-active="true"] {
-    background: var(--surface-accent);
-    color: var(--accent-ink);
+    background: var(--graphite);
+    color: var(--paper);
   }
 
   /* Add closes the bar on the right, the way a compose action does — teal for

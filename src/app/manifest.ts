@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Commercial Operating System",
-    short_name: "Commercial OS",
+    name: "Maximo Sales",
+    short_name: "Maximo Sales",
     description: "Record once — update everything.",
     start_url: "/",
     display: "standalone",
-    background_color: "#fafaf8",
-    theme_color: "#1a1a1a",
+    background_color: "#ffffff",
+    theme_color: "#3f3e3e",
     icons: [
       {
         src: "/icon.svg",
