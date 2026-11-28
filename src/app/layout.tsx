@@ -1,13 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Anybody, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 
-// Inter matches the kit's type and holds up at 11-12px, which is where most
-// of this UI lives (meta rows, tags, table figures).
-const inter = Inter({
+// THE MAXIMO WOOD FACES (spec 2026-11-28). Anybody is variable in width and
+// is set WIDE — that is the brand's voice in titles and key figures. Plex
+// Sans is for words, Plex Mono for data. next/font self-hosts all three.
+const anybody = Anybody({
   subsets: ["latin"],
+  axes: ["wdth"],
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-anybody",
+});
+const plexSans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-plex-sans",
+});
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-plex-mono",
 });
 import { OfflineProvider } from "@/components/offline-provider";
 import { NavBar } from "@/components/nav-bar";
@@ -29,7 +43,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#1a1a1a",
+  themeColor: "#3F3E3E",
 };
 
 export default function RootLayout({
@@ -38,10 +52,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${anybody.variable} ${plexSans.variable} ${plexMono.variable}`}>
       <body
         className="min-h-dvh"
-        style={{ fontFamily: "var(--font-inter), system-ui, sans-serif" }}
+        style={{ fontFamily: "var(--font-text)" }}
       >
         <OfflineProvider>
           <SetupBanner />

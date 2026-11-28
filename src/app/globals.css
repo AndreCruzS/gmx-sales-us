@@ -1,88 +1,92 @@
 @import "tailwindcss";
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Design tokens.
+   Design tokens — THE MAXIMO WOOD IDENTITY (2026-11-28).
 
-   COLOUR comes from the GMX Group visual kit (Order Management Platform,
-   extracted 2026-07-27): primary #3B82F6, cool grey surfaces, Inter, 4px
-   base unit. Hexes below are the kit's own values unless marked derived.
+   This is Maximo's sales tool and it wears Maximo's brand: the language of
+   the "Northeast Pipeline" report. A printed editorial report brought to the
+   web — white paper, near-black ink, thin rules, ONE yellow highlighter that
+   tells the reader where to look first, terracotta for what is slipping.
+   Data, not marketing: no cards, no shadows, no gradients.
+   Spec: docs/superpowers/specs/2026-11-28-maximo-rebrand-design.md
 
-   LAYOUT comes from the Mobile Apps Prototyping Kit (Figma): tinted cards on
-   a plain page, fills + radius over hairline borders, section rhythm, pill
-   tags, 14/12/10 type scale, and the bottom tab bar.
+   The role names below (--surface-card, --accent, --warn…) are older than
+   the brand and a thousand rules use them, so they stay; each now points at
+   the brand colour that plays its role. New code uses the brand names.
+
+   The ratios are measured (src/app/__tests__/tokens.test.ts holds the floor).
    ───────────────────────────────────────────────────────────────────────── */
-
-/* The palette demoed to leadership (August 2026): warm concrete ground, near
-   white cards, teal for what is done and clay for what is slipping. It reads
-   as a tool for a trade rather than a blue SaaS dashboard, which is the whole
-   point of it.
-
-   The ratios below are measured, not assumed — every text pair clears the
-   4.5:1 body floor on BOTH the page and a card, because these screens get
-   read on a phone in a truck and thrown at a projector in a boardroom. Two
-   values from the mockups were changed to get there, noted where they sit. */
 :root {
-  --surface-page: #e3e6e7;      /* concrete — the ground, not white */
-  --surface-card: #fbfcfc;      /* surface — cards lift off the ground */
-  --surface-sunken: #d5d9da;    /* concrete-deep — chips, tracks, wells */
-  --surface-accent: #dcebea;    /* teal-soft */
-  --rule: #d3d8d9;              /* border */
+  /* Light only while the identity lands; the dark ramp is re-derived from
+     this language afterwards (the previous one is in git, d3b12fe). */
+  color-scheme: light;
 
-  --ink-primary: #1c2530;       /* 12.34:1 on the page, 15.06:1 on a card */
-  --ink-secondary: #46515b;     /* 6.47:1 / 7.89:1 */
-  /* The mockups' --slate-soft (#8A939B) measures 2.49:1 on the concrete
-     ground — decorative only, and this role carries real sentences. Uses the
-     mockups' --slate instead: 4.68:1 on the page, 5.71:1 on a card. */
-  --ink-muted: #5b6670;
+  /* ── The brand ── */
+  --ink: #2b2a2a;        /* text, names, values — 14.3:1 on paper */
+  --graphite: #3f3e3e;   /* titles, the active control, the strong rule — 10.7:1 */
+  --muted: #6b6862;      /* secondary text, table heads — 5.6:1 */
+  --signal: #f6ca21;     /* THE HIGHLIGHTER. Never text (1.6:1 on paper), never
+                            an area: the one key figure, a hot stage, act-now.
+                            It works because it is ~1% of the page. */
+  --terra: #b4471f;      /* alerts, late, lost — 5.4:1 on paper */
+  --terra-deep: #9e3d1a; /* terra as text ON clay, where #b4471f is a thin 4.8:1 */
+  --clay: #fbeee8;       /* the fill behind terra text */
+  --sand: #e4e1db;       /* row rules, neutral pills, chips */
+  --paper: #ffffff;      /* the page */
 
-  --accent: #2c6e6b;            /* teal — done, verified, on plan */
-  --accent-strong: #2c6e6b;     /* white on it: 5.92:1 */
+  /* ── The older role names, pointed at the brand ── */
+  --surface-page: var(--paper);
+  --surface-card: var(--paper);   /* a "card" is a ruled block, not a lifted box */
+  --surface-sunken: var(--sand);
+  --surface-accent: var(--sand);
+  --rule: var(--sand);
 
-  /* THE SOLID BUTTON IS INK, NOT TEAL. In the demoed language teal is a
-     STATE — a logged stop, a verified wall, a deal on plan — and amber is
-     act-now (the debrief's "Log & continue", the record FAB). What is left
-     for an ordinary "do this" control is ink, which is what the mockups fill
-     every solid button with: the sheet's save, a selected chip, .btn-mini on
-     hover. A teal button says "done" in a language where done is a colour, so
-     it reads as a status badge you cannot press. Ink on near-white is 15.06:1.
-     In the dark ramp both flip, and the button stays the strongest thing on
-     the surface rather than inverting into a teal blob. */
-  --fill-ink: #1c2530;
-  --on-ink: #fbfcfc;
-  --accent-deep: #1f524f;
-  --accent-ink: #2c6e6b;        /* 5.76:1 as text on a card */
-  --on-accent: #ffffff;
+  --ink-primary: var(--ink);
+  --ink-secondary: var(--graphite);
+  --ink-muted: var(--muted);
 
-  --danger: #b1502e;            /* clay — 5.04:1 as text on a card */
-  --danger-tint: #f4ddd1;
-  --success-ink: #2c6e6b;       /* teal carries "good" in this language */
-  --success-tint: #dcebea;
+  /* THERE IS NO GREEN IN THIS BRAND. What teal used to say with colour —
+     done, verified, on plan — is now said with FORM: a check and muted text
+     for done, a graphite fill for selected, a graphite outline pill for
+     "press me". Every old accent role lands on graphite. */
+  --accent: var(--graphite);
+  --accent-strong: var(--graphite);
+  --accent-deep: var(--ink);
+  --accent-ink: var(--graphite);
+  --on-accent: var(--paper);
+  --fill-ink: var(--graphite);
+  --on-ink: var(--paper);
+  --success-ink: var(--graphite);
+  --success-tint: var(--sand);
+  --data-1: var(--graphite);
 
-  /* Amber is a highlight, never a text-bearing fill: white on it is 2.45:1.
-     Amber ink on amber-soft is 4.74:1, which is how the mockups use it. */
-  --warn-ink: #96590f;
-  --warn-tint: #fbe9d2;
-  --warn: #e2952f;
-  --on-warn: #3a2508;           /* dark ink on amber — 8.9:1; white is 2.45:1 */
+  --danger: var(--terra);
+  --danger-tint: var(--clay);
 
-  --data-1: #2c6e6b;
+  /* Act-now is the highlighter, with ink on it (9.1:1). */
+  --warn: var(--signal);
+  --on-warn: var(--ink);
+  --warn-ink: var(--ink);
+  --warn-tint: #fdf3cc;           /* signal, thinned — ink on it 12.9:1 */
 
-  /* 6 / 10 / 16 in the mockups — tighter than the kit's 12/16/20 */
-  --r-control: 10px;
-  --r-card: 16px;
-  --r-cta: 12px;
+  /* TWO RADII, and the shape says what a thing is: 3px is data (a tag, a
+     note, a field), a pill is something you press. Blocks have corners. */
+  --r-tag: 3px;
+  --r-control: 999px;
+  --r-cta: 999px;
+  --r-card: 0;
 
-  --shadow-1: 0 1px 2px rgba(20, 27, 35, 0.07), 0 6px 16px rgba(20, 27, 35, 0.06);
-  --shadow-2: 0 2px 4px rgba(20, 27, 35, 0.08), 0 10px 24px rgba(20, 27, 35, 0.08);
+  /* Rules carry the rhythm, not boxes. */
+  --rule-strong: 2px solid var(--graphite);
+  --hl: inset 0 -0.32em 0 var(--signal);   /* the highlighter stroke */
 
-  /* Labels, counts and dates are set in mono. It is the loudest signal of the
-     demo's look and it earns its place: figures line up in a column, and a
-     label stops competing with the sentence next to it. System stack, so
-     there is no font to download on a truck's connection. */
-  /* THE TYPE SCALE. Seven sizes, one per role, and nothing off the ramp —
-     seventeen ad-hoc sizes half a pixel apart is what reads as "many fonts"
-     even with only two faces on the page (Andre, 2026-08-28). Chevron glyphs
-     keep literal px: they are drawings, not text. */
+  /* Nothing on the page lifts. Only what floats OVER it (a sheet, a menu, a
+     toast) keeps a shadow, or it cannot be told from the page. */
+  --shadow-1: none;
+  --shadow-2: none;
+  --shadow-float: 0 2px 6px rgba(43, 42, 42, 0.1), 0 12px 32px rgba(43, 42, 42, 0.14);
+
+  /* THE TYPE SCALE. Seven sizes, one per role, and nothing off the ramp. */
   --text-2xs: 10.5px;  /* mono eyebrows, tags, state pills */
   --text-xs: 11.5px;   /* meta lines, movement, inline figures */
   --text-sm: 12.5px;   /* small prose, quiet buttons, crumbs */
@@ -90,85 +94,32 @@
   --text-base: 15px;   /* row leads, quantities */
   --text-lg: 16px;     /* row titles, buttons, inputs (the iOS zoom floor) */
   --text-title: 19px;  /* page and day titles */
-  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas,
-    "Liberation Mono", Menlo, monospace;
-  /* Figures and eyebrows moved OFF the terminal mono (Andre, 2026-08-28: "a
-     more readable font for the numbers"). Inter's tabular digits keep every
-     column aligned — the load-bearing property was tabular-nums, never the
-     mono family itself. Real mono survives only where the content is a raw
-     pasted sheet. */
-  --font-fig: var(--font-inter, "Inter"), ui-sans-serif, system-ui, sans-serif;
+
+  /* THREE FACES, THREE JOBS. Anybody, set wide, is the brand: page titles
+     and the key figures. IBM Plex Sans is everything read as words. IBM Plex
+     Mono is everything that is data or metadata: dates, values, status,
+     eyebrows, table heads. Self-hosted by next/font, so a phone that opened
+     the app once has them offline; the fallbacks keep the roles apart. */
+  --font-text: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-data: var(--font-plex-mono), ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+  --font-display: var(--font-anybody), "Arial Black", "Segoe UI", system-ui, sans-serif;
+  /* older names */
+  --font-fig: var(--font-data);
+  --font-mono: var(--font-data);
+  --font-inter: var(--font-text);
 
   --tabbar-h: 62px;
   --topbar-h: 58px; /* the desktop nav runs along the top, not down the side */
   --content-w: 1040px;
 
-  /* The map's neutrals. The volume mix leans on --map-ground, so a state's
-     colour deepens FROM the surface it lies on — white by day, the card by
-     night — and the seams between states are always the card behind them. */
+  /* THE MAP IS KEPT AS LEADERSHIP VALIDATED IT (Andre, 2026-11-28). The
+     volume mix leans on --map-ground, so a state's colour deepens FROM the
+     surface it lies on, and the seams between states are the card behind. */
   --map-ground: #ffffff;
   --map-line: #fbfcfc;
   --map-paper: #e2e7ea;
   --map-covered: #d6dde2;
-  /* The pins keep the teal leadership validated (Andre, 2026-11-28), on
-     their own token so the brand palette cannot reach them. */
   --map-pin: #2c6e6b;
-}
-
-/* The mockups are light only. This is the same language after dark: the warm
-   neutral is kept (it is what stops the palette reading as generic blue-grey)
-   and the teal and clay are lifted until they clear the floor on a dark card,
-   since a colour that works as ink on white is far too dark to be ink on
-   near-black. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface-page: #171c22;
-    --surface-card: #1f262e;
-    --surface-sunken: #262e37;
-    --surface-accent: #17322f;
-    --rule: #2e3843;
-
-    /* the map on a dark desk: ground and seams from the dark surfaces,
-       uncovered states a step lighter than the card so the country still
-       reads as an object */
-    --map-ground: #1f262e;
-    --map-line: #171c22;
-    --map-paper: #2b343e;
-    --map-covered: #333d48;
-
-    --ink-primary: #e7ebee;     /* 14.29:1 on the ground */
-    --ink-secondary: #aeb8c0;   /* 8.50:1 */
-    --ink-muted: #98a3ac;       /* 6.67:1 */
-
-    --accent: #5fb3ae;          /* 6.22:1 as text on a dark card */
-    /* Dark mode puts DARK ink on the accent fill, so the strong variant must
-       stay light — inheriting the light theme's #2C6E6B here would be
-       unreadable. Ground ink on this fill is 6.97:1. */
-    --accent-strong: #5fb3ae;
-    --accent-deep: #7accc5;
-    --accent-ink: #5fb3ae;
-    --on-accent: #171c22;
-
-    /* The solid button stays the strongest thing on the surface, so after
-       dark it is the near-white one. Ground ink on it is 13.4:1. */
-    --fill-ink: #e7ebee;
-    --on-ink: #171c22;
-
-    --danger: #e0937a;          /* clay, lifted — 6.27:1 */
-    --danger-tint: #33211a;
-    --success-ink: #5fb3ae;
-    --success-tint: #17322f;
-
-    /* A shadow does nothing on near-black; the hairline carries the lift. */
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.5);
-
-    --warn-ink: #eda94a;        /* 7.55:1 */
-    --warn-tint: #33270f;
-    --warn: #e2952f;
-
-    --data-1: #5fb3ae;
-  }
 }
 
 body {
@@ -654,20 +605,6 @@ body {
   --cat-8: #e34948;
   --cat-rest: #8a9299;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --cat-1: #2a78d6;
-    --cat-2: #eb6834;
-    --cat-3: #1baf7a;
-    --cat-4: #eda100;
-    --cat-5: #e87ba4;
-    --cat-6: #008300;
-    --cat-7: #4a3aa7;
-    --cat-8: #e34948;
-    --cat-rest: #8a9299;
-  }
-}
-
 .sales-row {
   display: block;
   width: 100%;
@@ -6752,24 +6689,6 @@ button.dl-owe-row:hover {
   --pk-band-2: #a2456e;         /* plum */
   --pk-band-3: #3d6aa8;         /* blue */
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --pk-waiting-fill: #86a9dc;
-    --pk-waiting-ink: #171c22;
-    --pk-not-started-fill: #2b343e;
-    --pk-not-started-ink: var(--ink-secondary);
-    --pk-working-fill: var(--warn);
-    --pk-working-ink: #2a1a04;
-    --pk-stuck-fill: var(--danger);
-    --pk-stuck-ink: #171c22;      /* dark ink on the lifted clay */
-    --pk-done-fill: var(--accent);
-    --pk-done-ink: var(--on-accent);
-    --pk-band-1: #5fb3ae;
-    --pk-band-2: #d58aab;
-    --pk-band-3: #86a9dc;
-  }
-}
-
 .pk-tools {
   display: flex;
   flex-wrap: wrap;
@@ -8268,12 +8187,6 @@ textarea.pkd-select {
 .ai-from b {
   font-weight: 700;
 }
-@media (prefers-color-scheme: dark) {
-  .ai-from {
-    color: var(--warn-ink);
-  }
-}
-
 .mw-top {
   display: grid;
   gap: 10px;

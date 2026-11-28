@@ -77,3 +77,87 @@ describe("frozen colours", () => {
     expect(t[name]).toBe(value);
   });
 });
+
+// THE MAXIMO WOOD PALETTE (spec 2026-11-28, from the Northeast Pipeline
+// report). The old token NAMES stay, so the thousand rules that use them
+// keep working; each must land on the brand colour for its role.
+const PALETTE: Record<string, string> = {
+  "--ink": "#2b2a2a",
+  "--graphite": "#3f3e3e",
+  "--muted": "#6b6862",
+  "--signal": "#f6ca21",
+  "--terra": "#b4471f",
+  "--terra-deep": "#9e3d1a",
+  "--clay": "#fbeee8",
+  "--sand": "#e4e1db",
+  "--paper": "#ffffff",
+};
+const LEGACY: Record<string, string> = {
+  "--surface-page": "--paper",
+  "--surface-card": "--paper",
+  "--surface-sunken": "--sand",
+  "--surface-accent": "--sand",
+  "--rule": "--sand",
+  "--ink-primary": "--ink",
+  "--ink-secondary": "--graphite",
+  "--ink-muted": "--muted",
+  "--accent": "--graphite",
+  "--accent-strong": "--graphite",
+  "--accent-deep": "--ink",
+  "--accent-ink": "--graphite",
+  "--on-accent": "--paper",
+  "--fill-ink": "--graphite",
+  "--on-ink": "--paper",
+  "--success-ink": "--graphite",
+  "--success-tint": "--sand",
+  "--data-1": "--graphite",
+  "--warn": "--signal",
+  "--on-warn": "--ink",
+  "--warn-ink": "--ink",
+  "--danger": "--terra",
+  "--danger-tint": "--clay",
+};
+const hex = (name: string): string => {
+  const v = t[name];
+  const m = /^var\((--[a-z0-9-]+)\)$/.exec(v ?? "");
+  return m ? t[m[1]] : v;
+};
+
+describe("the Maximo palette", () => {
+  it.each(Object.entries(PALETTE))("%s is %s", (name, value) => {
+    expect(t[name]).toBe(value);
+  });
+  it.each(Object.entries(LEGACY))("%s lands on %s", (name, brand) => {
+    expect(hex(name)).toBe(PALETTE[brand]);
+  });
+  it("two radii and no card lift", () => {
+    expect(t["--r-tag"]).toBe("3px");
+    expect(t["--r-control"]).toBe("999px");
+    expect(t["--r-cta"]).toBe("999px");
+    expect(t["--r-card"]).toBe("0");
+    expect(t["--shadow-1"]).toBe("none");
+    expect(t["--shadow-2"]).toBe("none");
+  });
+  it("is light only until the dark ramp is re-derived", () => {
+    expect(css).not.toContain("prefers-color-scheme: dark");
+  });
+});
+
+describe("contrast floor (4.5:1)", () => {
+  const pairs: [string, string][] = [
+    ["--ink", "--paper"],
+    ["--graphite", "--paper"],
+    ["--muted", "--paper"],
+    ["--terra", "--paper"],
+    ["--terra-deep", "--clay"],
+    ["--ink", "--signal"],
+    ["--ink", "--sand"],
+    ["--ink", "--warn-tint"],
+  ];
+  it.each(pairs)("%s on %s", (fg, bg) => {
+    expect(contrast(hex(fg), hex(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+  it("signal is never a text colour on paper", () => {
+    expect(contrast(PALETTE["--signal"], PALETTE["--paper"])).toBeLessThan(3);
+  });
+});
