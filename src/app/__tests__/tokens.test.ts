@@ -161,3 +161,32 @@ describe("contrast floor (4.5:1)", () => {
     expect(contrast(PALETTE["--signal"], PALETTE["--paper"])).toBeLessThan(3);
   });
 });
+
+// From the foundation's review (2026-11-28): what the palette swap broke
+// quietly, pinned so it stays fixed.
+const rule = (sel: string): string => {
+  const at = css.indexOf(`\n${sel} {\n`);
+  return at < 0 ? "" : css.slice(at, css.indexOf("\n}", at));
+};
+describe("review fixes", () => {
+  it("has a wash for wells and hovers, readable under ink", () => {
+    expect(t["--wash"]).toBe("#f6f5f2");
+    expect(contrast(PALETTE["--ink"], t["--wash"])).toBeGreaterThanOrEqual(4.5);
+  });
+  it("never sets muted text on sand (4.26:1)", () => {
+    expect(contrast(PALETTE["--muted"], PALETTE["--sand"])).toBeLessThan(4.5);
+    expect(contrast(PALETTE["--graphite"], PALETTE["--sand"])).toBeGreaterThanOrEqual(4.5);
+    expect(rule(".pill-planned")).toContain("color: var(--graphite)");
+  });
+  it("gives a field an edge that can be seen (3:1)", () => {
+    expect(rule(".field")).toContain("border: 1px solid var(--muted)");
+    expect(contrast(PALETTE["--muted"], PALETTE["--paper"])).toBeGreaterThanOrEqual(3);
+  });
+  it("marks the phone's current tab in ink", () => {
+    expect(rule('.tab[data-active="true"]')).toContain("color: var(--ink)");
+  });
+  it("keeps the display face wide when Anybody has not loaded", () => {
+    const layout = readFileSync(path.resolve(__dirname, "../layout.tsx"), "utf8");
+    expect(layout).toContain("adjustFontFallback: false");
+  });
+});

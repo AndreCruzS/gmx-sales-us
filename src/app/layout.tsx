@@ -10,6 +10,11 @@ const anybody = Anybody({
   axes: ["wdth"],
   display: "swap",
   variable: "--font-anybody",
+  // next/font's automatic fallback is a metric-matched Arial, which is
+  // NARROW: without Anybody the brand's wide figures would arrive as plain
+  // bold text and jump on swap. Name wide faces instead.
+  adjustFontFallback: false,
+  fallback: ["Arial Black", "Segoe UI Black", "Helvetica Neue", "system-ui", "sans-serif"],
 });
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
