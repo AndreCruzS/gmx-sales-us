@@ -106,10 +106,14 @@ export function QuoteScoreboard({
       </div>
 
       <div className="qs-tiles">
-        {tiles.map((t) => (
+        {tiles.map((t, i) => (
           <div key={t.label} className="qs-tile">
             <div className="t-meta uppercase tracking-wide">{t.label}</div>
-            <div className="fig fig-xl mt-1">{t.value}</div>
+            {/* The first tile is the figure this board is about: it takes
+                the highlighter (one per view). */}
+            <div className="fig fig-xl mt-1">
+              {i === 0 ? <span className="hl">{t.value}</span> : t.value}
+            </div>
             <div className="t-hint mt-0.5">{t.hint}</div>
           </div>
         ))}

@@ -39,3 +39,13 @@ export function MaximoMonogram({ size = 24 }: { size?: number }) {
     </svg>
   );
 }
+
+/** The brand's signature: the yellow MW on a graphite tile — the app icon,
+    at the size of a nav bar. This is where the yellow lives in the chrome. */
+export function MaximoBadge({ size = 28 }: { size?: number }) {
+  return (
+    <span className="brand-badge" style={{ width: size, height: size }} aria-hidden="true">
+      <MaximoMonogram size={size * 0.5} />
+    </span>
+  );
+}

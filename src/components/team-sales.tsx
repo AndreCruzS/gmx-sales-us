@@ -2432,7 +2432,7 @@ function SalesBook({
             >
               <p className="sales-title">{mastTitle}</p>
               <p className="sales-count">
-                <span className="sales-count-qty sales-count-hero">
+                <span className="sales-count-qty sales-count-hero hl">
                   {QTY.format(Math.round(mastTotal))} {step.unit}
                 </span>
                 {/* The WHEN belongs to the page's period filter now — the

@@ -25,7 +25,7 @@ import { isAdmin, manages } from "@/lib/domain/roles";
 import { underReps } from "./reps-menu";
 import { useReviewCount } from "@/lib/review/count";
 import { SyncBadge } from "./sync-badge";
-import { MaximoWordmark } from "./maximo-logo";
+import { MaximoBadge, MaximoWordmark } from "./maximo-logo";
 import { SignOutButton } from "./sign-out";
 import { useAgentAccess } from "@/lib/mcp/use-agent-access";
 import {
@@ -309,6 +309,7 @@ export function TabBar() {
             The phone's bar has five slots and none to spare, so it is shown
             from 1024px only. */}
         <Link href="/" className="tabbar-brand" aria-label="Maximo Sales — home">
+          <MaximoBadge size={28} />
           <MaximoWordmark height={15} />
           <span className="tabbar-product">Sales</span>
         </Link>

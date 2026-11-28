@@ -1,6 +1,6 @@
 "use client";
 
-import { MaximoWordmark } from "@/components/maximo-logo";
+import { MaximoBadge, MaximoWordmark } from "@/components/maximo-logo";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -61,6 +61,7 @@ function LoginForm() {
       <div className="m-auto flex w-full max-w-sm flex-col gap-6 py-8">
       <div className="text-center">
         <h1 className="login-brand">
+          <MaximoBadge size={56} />
           <MaximoWordmark height={26} />
           <span className="login-product">Sales</span>
         </h1>

@@ -221,6 +221,17 @@ main h1,
    about, like a marker pen on a printed report. One per view. */
 .hl {
   box-shadow: var(--hl);
+  padding-inline: 0.12em;
+}
+/* THE BADGE: the yellow MW on a graphite tile. The brand's own colours, so
+   they are named, not routed through a role token. */
+.brand-badge {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: var(--r-tag);
+  background: var(--graphite);
+  color: var(--signal);
 }
 
 /* ── Figures ─────────────────────────────────────────────────────────────────
