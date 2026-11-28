@@ -261,17 +261,17 @@ main h1,
 
 /* ── Surfaces ───────────────────────────────────────────────────────────── */
 
-/* On a white page a card is a grey block. On the concrete ground it is the
-   other way round: the card is the light thing, and a hairline plus a low
-   shadow is what lifts it. That inversion is most of the new look. */
+/* THERE ARE NO CARDS. A block is opened by a strong graphite rule and its
+   rows are parted by thin sand ones — the rhythm of a printed report. What
+   used to lift off a grey ground now lies on the paper. */
 .card {
-  background: var(--surface-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow-1);
+  background: transparent;
+  border: 0;
+  border-top: var(--rule-strong);
+  border-radius: 0;
 }
 .card-pad {
-  padding: 16px;
+  padding: 16px 0;
 }
 
 .row {
@@ -279,11 +279,11 @@ main h1,
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 14px 16px;
-  background: var(--surface-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow-1);
+  padding: 14px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
   text-align: left;
 }
 .row-lead {
@@ -292,7 +292,7 @@ main h1,
   flex-shrink: 0;
   width: 40px;
   height: 40px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-accent);
   color: var(--accent-ink);
   font-size: var(--text-base);
@@ -630,7 +630,7 @@ main h1,
   gap: 2px;
   height: 26px;
   margin-top: 8px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
   overflow: hidden;
   background: var(--surface-sunken);
   /* The gap has to close with the bands. Folded neighbours are zero WIDE but
@@ -734,7 +734,7 @@ main h1,
 .sales-market:focus-visible {
   outline: 2px solid var(--ink-primary);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
 }
 /* The sentence above the Sales card: what is being read, where, through
    whom, when. Plain words in the page's ink, the WHAT a step heavier —
@@ -787,7 +787,7 @@ main h1,
 .sales-head-go:focus-visible {
   outline: 2px solid var(--ink-primary);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
 }
 /* The same sunken track the bars use, thin — the market's share is a reading,
    not a target, so it does not need the 26px thumb height. The whole row is
@@ -806,7 +806,7 @@ main h1,
 .sales-market-track {
   display: block;
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
   overflow: hidden;
 }
@@ -818,7 +818,7 @@ main h1,
 .sales-market-fill {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
 }
 
 /* ── The PK unfold — who has had the class, and where it is recorded ──────
@@ -953,14 +953,14 @@ main h1,
   align-items: center;
   gap: 10px;
   padding: 10px 16px;
-  background: #b45309;
-  color: #fff7ed;
+  background: var(--clay);
+  color: var(--terra-deep);
   font-size: var(--text-sm);
   line-height: 1.35;
 }
 .setup-banner strong {
   font-weight: 700;
-  color: #ffffff;
+  color: var(--terra-deep);
 }
 .setup-banner-mark {
   display: grid;
@@ -969,8 +969,8 @@ main h1,
   height: 20px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #ffffff;
-  color: #b45309;
+  background: var(--terra-deep);
+  color: var(--paper);
   font-weight: 800;
   font-size: 13px;
 }
@@ -1140,8 +1140,8 @@ main h1,
   animation: voice-pulse 1.2s ease-in-out infinite;
 }
 @keyframes voice-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 122, 95, 0.35); }
-  50% { box-shadow: 0 0 0 6px rgba(224, 122, 95, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(180, 71, 31, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(180, 71, 31, 0); }
 }
 .voice-status-dots {
   font-weight: 700;
@@ -1211,7 +1211,7 @@ main h1,
   gap: 6px;
   margin-top: 2px;
   padding: 10px 12px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
 }
 .qvoice-row {
@@ -1633,7 +1633,7 @@ main h1,
 .sales-detail {
   margin-top: 10px;
   padding: 13px 14px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-card);
   border: 1px solid var(--rule);
   /* Unfolds from under the bar on the same mild ease-out as the bands. At a
@@ -1818,7 +1818,7 @@ main h1,
   border-radius: var(--r-card, 12px);
   background: var(--surface-card);
   border: 1px solid var(--rule);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
 }
 .chipsel-opt {
   display: flex;
@@ -1828,7 +1828,7 @@ main h1,
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: none;
   color: var(--ink-primary);
   font-size: var(--text-sm);
@@ -2047,7 +2047,7 @@ main h1,
 .pva-row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
 }
 .pva-name {
   display: block;
@@ -2209,12 +2209,11 @@ main h1,
   height: 34px;
   padding: 0 13px;
   border-radius: 999px;
-  background: var(--surface-sunken);
-  border: 1px solid var(--rule);
+  background: var(--paper);
+  border: 1.5px solid var(--graphite);
   color: var(--ink-primary);
   font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 500;
   white-space: nowrap;
 }
 .btn-mini:hover {
@@ -2319,7 +2318,7 @@ main h1,
   padding: 14px;
   background: var(--surface-card);
   border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--surface-card));
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   box-shadow: var(--shadow-1);
   max-width: 420px;
 }
@@ -2371,7 +2370,7 @@ main h1,
   justify-content: center;
   min-height: 40px;
   padding: 9px 16px;
-  border-radius: 8px;
+  border-radius: var(--r-control);
   background: var(--warn);
   color: var(--on-warn);
   font-size: var(--text-sm);
@@ -2389,23 +2388,30 @@ main h1,
   font-family: var(--font-fig);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-2xs);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0.02em;
-  padding: 3px 9px;
-  border-radius: 999px;
+  padding: 4px 7px;
+  border-radius: var(--r-tag);
   white-space: nowrap;
 }
+/* A STATE PILL IS A TAG, NOT A BUTTON — 3px corners, mono. Sand is the
+   neutral; clay with deep terra is what slipped; the highlighter is the hot
+   one. Done has no colour of its own in this brand: it is a quiet tag. */
 .pill-done {
-  background: var(--success-tint);
-  color: var(--accent-ink);
+  background: var(--sand);
+  color: var(--ink);
 }
 .pill-flagged {
-  background: var(--danger-tint);
-  color: var(--danger);
+  background: var(--clay);
+  color: var(--terra-deep);
 }
 .pill-planned {
-  background: var(--surface-sunken);
-  color: var(--ink-muted);
+  background: var(--sand);
+  color: var(--muted);
+}
+.pill-hot {
+  background: var(--signal);
+  color: var(--ink);
 }
 
 /* ── Controls ───────────────────────────────────────────────────────────── */
@@ -2421,18 +2427,19 @@ main h1,
   min-height: 36px;
   padding: 8px 14px;
   border-radius: 999px;
-  background: var(--surface-sunken);
-  color: var(--ink-secondary);
+  /* Off: paper with a sand edge. On: graphite. A pill is something you press. */
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--sand);
+  color: var(--ink);
   /* The label on a control is a word you press, not a value you compare, so it
      takes the text face — here and on every other chip row in the app. */
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
-/* Ink, as in the mockups — and as .debrief .chip already does. A teal chip
-   would say "this filter is done". */
 .chip[aria-pressed="true"] {
   background: var(--fill-ink);
+  box-shadow: none;
   color: var(--on-ink);
 }
 .chip:focus-visible {
@@ -2490,10 +2497,12 @@ main h1,
   min-height: 44px;
   padding: 10px 16px;
   border-radius: var(--r-control);
-  background: var(--surface-card);
+  /* The report's button: a pill with a graphite edge. */
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--graphite);
   color: var(--ink-primary);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
 }
 /* Writing a note on an account's history. */
 .note-compose {
@@ -2602,7 +2611,7 @@ main h1,
   width: 100%;
   min-height: 48px;
   padding: 12px 16px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   border: 1.5px dashed var(--rule);
   background: none;
   color: var(--ink-primary);
@@ -2628,10 +2637,11 @@ main h1,
   min-height: 36px;
   padding: 8px 12px;
   border-radius: var(--r-control);
-  background: var(--surface-sunken);
-  color: var(--ink-secondary);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--sand);
+  color: var(--ink);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* ── 16px IS A FLOOR, NOT A PREFERENCE ──────────────────────────────────────
@@ -2678,7 +2688,7 @@ input[type="datetime-local"] {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-card);
   color: var(--ink-primary);
   /* See the floor above: 15px here is what caused the permanent zoom. */
@@ -2686,6 +2696,11 @@ input[type="datetime-local"] {
 }
 .field::placeholder {
   color: var(--ink-muted);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--graphite);
+  box-shadow: inset 0 0 0 1px var(--graphite);
 }
 
 /* A state, beside the yard it belongs to. Two letters, so it is sized for two:
@@ -2743,7 +2758,7 @@ input[type="datetime-local"] {
   align-items: center;
   gap: 4px;
   padding: 5px 10px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -3011,7 +3026,7 @@ input[type="datetime-local"] {
   border-radius: 999px;
   background: var(--accent-strong);
   color: var(--on-accent);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
 }
 .tab-capture:active .tab-fab {
   transform: scale(0.96);
@@ -3061,7 +3076,7 @@ input[type="datetime-local"] {
   border-radius: var(--r-card);
   background: var(--surface-card);
   border: 1px solid var(--rule);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
   animation: add-rise 0.34s cubic-bezier(0.25, 0.6, 0.35, 1) backwards;
 }
 /* Nearest the thumb arrives first — the stack reads as unfolding from the
@@ -3132,7 +3147,7 @@ input[type="datetime-local"] {
   flex-shrink: 0;
   width: 38px;
   height: 38px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
   color: var(--ink-secondary);
 }
@@ -3446,7 +3461,7 @@ input[type="datetime-local"] {
    established. */
 .skel {
   display: block;
-  border-radius: 5px;
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
   animation: skel-breathe 1.8s ease-in-out infinite;
 }
@@ -3462,7 +3477,7 @@ input[type="datetime-local"] {
 /* Staggered by role rather than by index: the eye reads a page that arrives in
    layers, where a single synchronised pulse reads as one flashing object. */
 .skel-bar {
-  border-radius: 4px;
+  border-radius: var(--r-tag);
   animation-delay: 0.15s;
 }
 .skel-pill {
@@ -3606,7 +3621,7 @@ input[type="datetime-local"] {
   padding: 10px 10px 12px;
   margin-inline: -10px;
   border: none;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: none;
   text-align: left;
   cursor: pointer;
@@ -3955,7 +3970,7 @@ input[type="datetime-local"] {
 .col:focus-visible {
   outline: 2px solid var(--ink-primary);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
 }
 .col-total {
   color: var(--ink-secondary);
@@ -4012,10 +4027,10 @@ input[type="datetime-local"] {
   flex-direction: column;
   gap: 1px;
   padding: 8px 10px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-card);
   border: 1px solid var(--rule);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
   pointer-events: none;
   white-space: nowrap;
   z-index: 5;
@@ -4095,7 +4110,7 @@ input[type="datetime-local"] {
 }
 .salesmap-loading {
   height: 380px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-page);
 }
 .salesmap-pin {
@@ -4172,7 +4187,7 @@ input[type="datetime-local"] {
   text-align: left;
   padding: 12px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: none;
   cursor: pointer;
   min-width: 0;
@@ -4533,7 +4548,7 @@ input[type="datetime-local"] {
   font-size: var(--text-2xs);
   font-weight: 600;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4577,7 +4592,7 @@ input[type="datetime-local"] {
   place-items: center;
   min-width: 17px;
   padding: 1px 3px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
   font-size: 8.5px;
   font-style: normal;
   font-weight: 800;
@@ -4662,7 +4677,7 @@ input[type="datetime-local"] {
   border-radius: var(--r-card, 12px);
   background: var(--surface-card);
   border: 1px solid var(--rule);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
 }
 .ppick-head {
   display: flex;
@@ -4683,7 +4698,7 @@ input[type="datetime-local"] {
   display: grid;
   place-items: center;
   height: 40px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ink-primary);
@@ -5128,7 +5143,7 @@ input[type="datetime-local"] {
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--surface-page);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
 }
 .dmod-head {
   position: sticky;
@@ -5257,7 +5272,7 @@ input[type="datetime-local"] {
   flex-direction: column;
   gap: 2px;
   padding: 10px;
-  border-radius: var(--r-cta);
+  border-radius: var(--r-tag);
   background: var(--surface-card);
   min-width: 0;
 }
@@ -5371,7 +5386,7 @@ input[type="datetime-local"] {
   display: flex;
   gap: 2px;
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--r-tag);
   overflow: hidden;
 }
 .dmod-split i {
@@ -5405,7 +5420,7 @@ input[type="datetime-local"] {
   flex-direction: column;
   gap: 2px;
   padding: 8px 10px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-page);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -5569,7 +5584,7 @@ input[type="datetime-local"] {
 .dmod-skel i {
   display: block;
   height: 9px;
-  border-radius: 5px;
+  border-radius: var(--r-tag);
   background: linear-gradient(
     90deg,
     var(--surface-sunken) 0%,
@@ -5905,7 +5920,7 @@ input[type="datetime-local"] {
   text-align: left;
   background: var(--surface-page);
   border: 1px solid var(--rule);
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   cursor: pointer;
 }
 .dl-market:hover {
@@ -6004,7 +6019,7 @@ input[type="datetime-local"] {
   border: 1px solid var(--rule);
   border-radius: var(--r-card);
   background: var(--surface-card);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
 }
 .ckm-opt {
   display: flex;
@@ -6012,7 +6027,7 @@ input[type="datetime-local"] {
   gap: 10px;
   min-height: 36px;
   padding: 4px 8px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   font-size: var(--text-sm);
   color: var(--ink-primary);
   cursor: pointer;
@@ -6404,7 +6419,7 @@ button.dl-owe-row:hover {
 .dl-open:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
 }
 .dl-when[data-stale] {
   color: var(--danger);
@@ -6449,7 +6464,7 @@ button.dl-owe-row:hover {
   .dsh {
     left: auto;
     width: min(520px, 100%);
-    box-shadow: var(--shadow-2);
+    box-shadow: var(--shadow-float);
   }
 }
 .dsh-head {
@@ -6713,7 +6728,7 @@ button.dl-owe-row:hover {
   min-height: 36px;
   padding: 6px 10px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-card);
   color: var(--ink-primary);
 }
@@ -6767,7 +6782,7 @@ button.dl-owe-row:hover {
   overflow-x: auto;
   background: var(--surface-card);
   border: 1px solid var(--rule);
-  border-radius: 14px;
+  border-radius: 0;
 }
 .pk-board {
   min-width: 1020px;
@@ -6844,7 +6859,7 @@ button.dl-owe-row:hover {
 .pk-meter {
   width: 110px;
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
   overflow: hidden;
 }
@@ -7002,7 +7017,7 @@ button.dl-owe-row:hover {
 }
 .pk-prio {
   padding: 3px 7px;
-  border-radius: 6px;
+  border-radius: var(--r-tag);
   font-family: var(--font-fig);
   font-size: var(--text-2xs);
   font-weight: 700;
@@ -7124,7 +7139,7 @@ button.dl-owe-row:hover {
   .pk-row > .pk-cell {
     grid-area: status;
     min-height: 36px;
-    border-radius: var(--r-control);
+    border-radius: 10px;
   }
   .pk-row > .pk-note {
     grid-area: note;
@@ -7178,7 +7193,7 @@ button.dl-owe-row:hover {
   min-height: 32px;
   padding: 4px 8px;
   border: 1px solid transparent;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: transparent;
   color: var(--ink-primary);
 }
@@ -7229,7 +7244,7 @@ button.dl-owe-row:hover {
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
   background: var(--surface-card);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
   animation: pkd-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @media (min-width: 640px) {
@@ -7337,7 +7352,7 @@ button.dl-owe-row:hover {
   min-height: 38px;
   padding: 7px 9px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-card);
   color: var(--ink-primary);
 }
@@ -7393,7 +7408,7 @@ textarea.pkd-select {
 .pkd-calc {
   margin-top: 8px;
   padding: 8px 10px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-page);
   font-family: var(--font-fig);
   font-variant-numeric: tabular-nums;
@@ -7462,7 +7477,7 @@ textarea.pkd-select {
   gap: 4px;
   padding: 9px 11px;
   border: 1px solid var(--rule);
-  border-radius: 12px;
+  border-radius: var(--r-tag);
 }
 .pkd-by {
   display: flex;
@@ -7550,7 +7565,7 @@ textarea.pkd-select {
 }
 .pkd-owned {
   padding: 8px 10px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-page);
   font-size: var(--text-sm);
   color: var(--ink-secondary);
@@ -7611,7 +7626,7 @@ textarea.pkd-select {
   display: inline-grid;
   place-items: center;
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: var(--r-tag);
   font-size: 11px;
   line-height: 1;
   color: var(--accent-ink);
@@ -7819,14 +7834,14 @@ textarea.pkd-select {
 .idl-seg {
   display: inline-flex;
   padding: 2px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
 }
 .idl-seg-btn {
   min-width: 52px;
   min-height: 36px;
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-control);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ink-secondary);
@@ -7849,7 +7864,7 @@ textarea.pkd-select {
   min-height: 40px;
   padding: 6px 9px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-card);
   color: var(--ink-primary);
   font-family: var(--font-fig);
@@ -7859,7 +7874,7 @@ textarea.pkd-select {
   flex: none;
   min-height: 40px;
   padding: 6px 12px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
   color: var(--ink-secondary);
   font-size: var(--text-sm);
@@ -7884,7 +7899,7 @@ textarea.pkd-select {
   gap: 6px 10px;
   margin: 0;
   padding: 8px 10px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-page);
 }
 .idl-line[data-late] {
@@ -7969,7 +7984,7 @@ textarea.pkd-select {
   background: var(--surface-card);
   border: 1px solid var(--rule);
   border-radius: var(--r-card);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-float);
 }
 .navbar-popover-item {
   display: flex;
@@ -7977,7 +7992,7 @@ textarea.pkd-select {
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: none;
   color: var(--ink-primary);
   font-size: var(--text-sm);
@@ -8059,7 +8074,7 @@ textarea.pkd-select {
 .aic-quote {
   display: block;
   padding: 10px 14px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
   color: var(--ink-primary);
   font-size: var(--text-sm);
@@ -8134,7 +8149,7 @@ textarea.pkd-select {
   display: grid;
   gap: 1px;
   padding: 9px 10px;
-  border-radius: 12px;
+  border-radius: var(--r-tag);
   background: var(--surface-sunken);
   color: var(--ink-primary);
   text-decoration: none;
@@ -8191,7 +8206,7 @@ textarea.pkd-select {
   justify-content: space-between;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--warn-tint);
   color: var(--on-warn);
   font-size: var(--text-sm);
@@ -8390,8 +8405,8 @@ textarea.pkd-select {
   padding: 6px 10px;
   background: var(--surface-card);
   border: 1px solid var(--rule);
-  border-radius: var(--r-control);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  border-radius: var(--r-tag);
+  box-shadow: var(--shadow-float);
   white-space: nowrap;
   pointer-events: none;
   z-index: 2;
