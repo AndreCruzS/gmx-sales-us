@@ -633,19 +633,22 @@ main h1,
    values above are untouched; drop this block, or promote it, once they
    choose. */
 :root[data-palette="maximo"] {
-  --cat-1: #b4471f; /* terracotta, the brand's own */
-  --cat-2: #2f6f73; /* petrol */
-  --cat-3: #c2921a; /* ochre, the signal's dark relative */
-  --cat-4: #5e7a3a; /* moss */
-  --cat-5: #7a4a6b; /* plum */
-  --cat-6: #4a6c8c; /* slate blue */
-  --cat-7: #7b5237; /* walnut */
-  --cat-8: #3f3e3e; /* graphite */
+  /* Round 2 (Andre, 2026-11-28: Bianca wants colour with LIFE, never muted):
+     full-chroma hues, tuned warm so they sit with the brand's yellow and
+     terracotta instead of fighting them. */
+  --cat-1: #e4502a; /* vermilion, terracotta turned up */
+  --cat-2: #0f9aa3; /* teal */
+  --cat-3: #f2b20f; /* gold, the signal with body */
+  --cat-4: #3fa85b; /* leaf green */
+  --cat-5: #d9478a; /* berry */
+  --cat-6: #2f72dc; /* cobalt */
+  --cat-7: #7d54d6; /* violet */
+  --cat-8: #a8401c; /* brick */
   --cat-rest: #a8a39a;
-  --map-paper: #e4e1db;
-  --map-covered: #d6d1c8;
+  --map-paper: #ebe8e2;
+  --map-covered: #dcd8d0;
   --map-line: #ffffff;
-  --map-pin: #3f3e3e;
+  --map-pin: #2b2a2a;
 }
 .sales-row {
   display: block;
