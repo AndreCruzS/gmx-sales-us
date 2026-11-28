@@ -6,7 +6,11 @@ import { describe, expect, it } from "vitest";
 // would notice if a palette swap reached a colour leadership validated, or
 // if a text pair slipped under the contrast floor. This reads the file.
 
-const css = readFileSync(path.resolve(__dirname, "../globals.css"), "utf8");
+// Line endings normalised: a Windows checkout hands this file over as CRLF.
+const css = readFileSync(path.resolve(__dirname, "../globals.css"), "utf8").replace(
+  /\r\n/g,
+  "\n",
+);
 
 /** Every custom property declared in a light `:root` block, in file order. */
 export function rootTokens(source: string): Record<string, string> {
