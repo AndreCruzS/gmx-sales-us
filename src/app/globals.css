@@ -627,6 +627,26 @@ main h1,
   --cat-8: #e34948;
   --cat-rest: #8a9299;
 }
+/* PREVIEW ONLY (2026-11-28, not for publish): the market colours and the map
+   re-drawn as wood and earth, for Andre and Bia to compare with the validated
+   set at /palette-compare.html. Switched on by ?palette=maximo. The frozen
+   values above are untouched; drop this block, or promote it, once they
+   choose. */
+:root[data-palette="maximo"] {
+  --cat-1: #b4471f; /* terracotta, the brand's own */
+  --cat-2: #2f6f73; /* petrol */
+  --cat-3: #c2921a; /* ochre, the signal's dark relative */
+  --cat-4: #5e7a3a; /* moss */
+  --cat-5: #7a4a6b; /* plum */
+  --cat-6: #4a6c8c; /* slate blue */
+  --cat-7: #7b5237; /* walnut */
+  --cat-8: #3f3e3e; /* graphite */
+  --cat-rest: #a8a39a;
+  --map-paper: #e4e1db;
+  --map-covered: #d6d1c8;
+  --map-line: #ffffff;
+  --map-pin: #3f3e3e;
+}
 .sales-row {
   display: block;
   width: 100%;

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map palette · compare</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; color: #2b2a2a; font: 13px/1.4 "IBM Plex Sans", system-ui, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; gap: 16px; align-items: center; padding: 10px 16px; border-bottom: 2px solid #3f3e3e; }
+  header b { font-size: 14px; }
+  header a { color: #2b2a2a; padding: 4px 12px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px #3f3e3e; text-decoration: none; }
+  header a[aria-current] { background: #3f3e3e; color: #fff; }
+  main { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+  section { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; }
+  section + section { border-left: 2px solid #3f3e3e; }
+  h2 { margin: 0; padding: 8px 16px; font: 600 11px/1 "IBM Plex Mono", monospace; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1px solid #e4e1db; }
+  /* Each side is the DESK layout (1440px), scaled to fit half the window. */
+  .pane { position: relative; overflow: hidden; min-height: 0; }
+  iframe { position: absolute; top: 0; left: 0; width: 1440px; border: 0; transform-origin: 0 0; }
+</style>
+<header>
+  <b>Map palette</b>
+  <span id="pages"></span>
+  <span style="color:#6b6862">Sign in first in this browser. Each side scrolls and clicks on its own.</span>
+</header>
+<main>
+  <section><h2>A · Today (validated)</h2><div class="pane"><iframe id="a" name="palette-current"></iframe></div></section>
+  <section><h2>B · Wood &amp; earth (proposal)</h2><div class="pane"><iframe id="b" name="palette-maximo"></iframe></div></section>
+</main>
+<script>
+  var PAGES = [["Sales", "/"], ["Reps", "/reps"], ["Dealers", "/dealers"], ["Tasks", "/tasks"]];
+  var path = new URLSearchParams(location.search).get("p") || "/";
+  document.getElementById("pages").innerHTML = PAGES.map(function (p) {
+    return '<a href="?p=' + encodeURIComponent(p[1]) + '"' + (p[1] === path ? " aria-current" : "") + ">" + p[0] + "</a>";
+  }).join(" ");
+  function fit() {
+    document.querySelectorAll(".pane").forEach(function (pane) {
+      var k = pane.clientWidth / 1440, f = pane.firstElementChild;
+      f.style.transform = "scale(" + k + ")";
+      f.style.height = pane.clientHeight / k + "px";
+    });
+  }
+  addEventListener("resize", fit);
+  fit();
+  document.getElementById("a").src = path;
+  document.getElementById("b").src = path;
+</script>
+</html>
