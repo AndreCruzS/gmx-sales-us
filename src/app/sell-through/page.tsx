@@ -1241,7 +1241,7 @@ export default function SellThroughPage() {
               </li>
             ))}
           </ul>
-          <p className="t-sub mt-2 px-1">
+          <p className="t-sub mt-2">
             Loading a month that is already here replaces it, so a corrected file
             needs no removal first. Remove is for a month that should never have
             been loaded at all — the wrong house, or the wrong month on the right
@@ -1292,7 +1292,7 @@ export default function SellThroughPage() {
         </section>
       )}
 
-      <p className="t-sub px-1">
+      <p className="t-sub">
         <Link href="/" className="t-action underline underline-offset-2">
           Back to the dashboard
         </Link>

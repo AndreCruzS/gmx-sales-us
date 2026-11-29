@@ -213,9 +213,9 @@ export default function QuotesPage() {
 
       <section>
         {rows === null ? (
-          <p className="t-sub px-1">Loading…</p>
+          <p className="t-sub">Loading…</p>
         ) : visible.length === 0 ? (
-          <p className="t-sub px-1">
+          <p className="t-sub">
             {rows.length === 0
               ? "Nothing out for quote. When a deal reaches a price, it lands here."
               : "No quote matches that."}
@@ -276,7 +276,7 @@ export default function QuotesPage() {
 
       {/* Pricing is the half of this the app cannot do yet, and saying so is
           better than a number nobody can trust. */}
-      <p className="t-hint px-1">
+      <p className="t-hint">
         Prices are typed in for now — the distributor price list isn&rsquo;t
         wired up yet.
       </p>

@@ -300,7 +300,7 @@ export default function ReviewPage() {
   return (
     <div className="stack pt-2">
       {quiet && (
-        <p className="t-sub px-1">
+        <p className="t-sub">
           Nothing needs you. Notes waiting for your OK and saves that hit a
           conflict land here.
         </p>
@@ -558,7 +558,7 @@ export default function ReviewPage() {
       )}
 
       {error && (
-        <p className="t-sub px-1" style={{ color: "var(--danger)" }}>
+        <p className="t-sub" style={{ color: "var(--danger)" }}>
           {error}
         </p>
       )}

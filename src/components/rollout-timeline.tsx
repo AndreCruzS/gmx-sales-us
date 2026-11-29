@@ -319,7 +319,7 @@ export function RolloutTimeline({
         </span>
       </p>
 
-      <p className="t-sub px-1">
+      <p className="t-sub">
         <span className="fig-sm" style={{ color: "var(--ink-primary)" }}>
           {counts.fully_through ?? 0}
         </span>{" "}

@@ -226,7 +226,7 @@ export default function RoutinePage() {
 
       {routineGroups.length === 0 ? (
         <section>
-          <p className="t-sub px-1">Nothing due — the list is clear.</p>
+          <p className="t-sub">Nothing due — the list is clear.</p>
         </section>
       ) : (
         routineGroups.map((group) => {
@@ -270,7 +270,7 @@ export default function RoutinePage() {
 
       {routineGroups.length > 0 && (
         <section>
-          <p className="t-hint px-1">
+          <p className="t-hint">
             Recording the call or checking the wall clears these — nothing to
             tick.
           </p>

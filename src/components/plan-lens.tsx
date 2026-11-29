@@ -115,7 +115,7 @@ export function PlanLens({
         ))}
       </div>
 
-      <p className="t-sub mb-1 px-1">
+      <p className="t-sub mb-1">
         Every bar is one {LENS_NOUN[lens]}&rsquo;s week. Mileage is reimbursed, so
         a visit that was planned and never happened is a cost as well as a gap.
       </p>

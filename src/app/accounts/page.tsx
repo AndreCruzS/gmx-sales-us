@@ -412,7 +412,7 @@ function AccountsView() {
         </div>
 
         {rows.length > 0 && filter === "all" && flaggedTotal > 0 && (
-          <p className="t-sub px-1">
+          <p className="t-sub">
             {flaggedTotal === 1
               ? "1 needs a visit — it is at the top of its list."
               : `${flaggedTotal} need a visit — they are at the top of their lists.`}
@@ -420,7 +420,7 @@ function AccountsView() {
         )}
 
         {rows.length === 0 ? (
-          <p className="t-sub px-1">
+          <p className="t-sub">
             {query.trim()
               ? `Nothing matches “${query.trim()}”.`
               : filter !== "all"

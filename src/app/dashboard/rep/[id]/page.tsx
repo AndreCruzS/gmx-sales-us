@@ -207,7 +207,7 @@ export default function RepPage() {
         <Link href="/dashboard" className="t-action">
           ← Back to the team
         </Link>
-        <p className="t-sub px-1">
+        <p className="t-sub">
           That rep isn&rsquo;t in your chain, or hasn&rsquo;t loaded yet.
         </p>
       </div>
@@ -455,7 +455,7 @@ export default function RepPage() {
           </Link>
         </div>
         {accounts.length === 0 ? (
-          <p className="t-sub px-1">No accounts on this patch.</p>
+          <p className="t-sub">No accounts on this patch.</p>
         ) : (
           <ul className="list">
             {accounts.slice(0, 6).map((a) => (

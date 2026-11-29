@@ -105,7 +105,7 @@ export default function NewQuotePage() {
   return (
     <div className="stack pt-2">
       <section className="flex flex-col gap-3">
-        <p className="t-sub px-1">Who is this quote for?</p>
+        <p className="t-sub">Who is this quote for?</p>
 
         <label className="search-field">
           <SearchIcon size={18} />
@@ -129,13 +129,13 @@ export default function NewQuotePage() {
           />
         ) : accounts.length === 0 ? (
           <>
-            <p className="t-sub px-1">No accounts on this device yet.</p>
+            <p className="t-sub">No accounts on this device yet.</p>
             {newCompanyRow}
           </>
         ) : q ? (
           <>
             {searched.length === 0 ? (
-              <p className="t-sub px-1">No account matches that.</p>
+              <p className="t-sub">No account matches that.</p>
             ) : (
               <ul className="list">{searched.map(row)}</ul>
             )}

@@ -80,6 +80,13 @@
   /* Rules carry the rhythm, not boxes. */
   --rule-strong: 2px solid var(--graphite);
   --hl: inset 0 -0.32em 0 var(--signal);   /* the highlighter stroke */
+  /* A block opens with a rule and has no sides, so its content starts where
+     the rule starts. The old cards' 16px gutter lives on only as this token:
+     set it on a block that DOES have a ground of its own. */
+  --block-inset: 0px;
+  /* A row with no side padding still wants air under the pointer: the wash
+     overhangs the row instead of pushing its text in. */
+  --hover-bleed: -10px 0 0 var(--wash), 10px 0 0 var(--wash);
 
   /* Nothing on the page lifts. Only what floats OVER it (a sheet, a menu, a
      toast) keeps a shadow, or it cannot be told from the page. */
@@ -221,7 +228,9 @@ main h1,
    about, like a marker pen on a printed report. One per view. */
 .hl {
   box-shadow: var(--hl);
+  /* the stroke overhangs the figure a little, the figure stays on its edge */
   padding-inline: 0.12em;
+  margin-inline: -0.12em;
 }
 /* THE BADGE: the yellow MW on a graphite tile. The brand's own colours, so
    they are named, not routed through a role token. */
@@ -324,7 +333,6 @@ main h1,
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding-inline-start: 4px;
   margin-bottom: 12px;
 }
 .list {
@@ -474,7 +482,6 @@ main h1,
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding-inline-start: 4px;
 }
 .day-title {
   font-size: var(--text-title);
@@ -493,7 +500,6 @@ main h1,
   flex-wrap: wrap;
   gap: 4px 10px;
   margin: 6px 0 16px;
-  padding-inline-start: 4px;
 }
 .route-stats b {
   color: var(--ink-primary);
@@ -914,7 +920,7 @@ main h1,
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 12px 16px 4px;
+  padding: 14px var(--block-inset) 4px;
 }
 .quiet-row {
   align-items: center;
@@ -936,7 +942,7 @@ main h1,
   gap: 1px;
 }
 .quiet-more {
-  padding: 2px 16px 12px;
+  padding: 2px var(--block-inset) 12px;
 }
 /* The exception cards: the phone keeps the one-line count it always had —
    the head is the whole card there, the names exist only where the desk
@@ -1054,6 +1060,10 @@ main h1,
 .quiet-cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+/* Phone and tablet: the side blocks are the page's own children again. */
+.mgr-side {
+  display: contents;
 }
 /* a flex column so the chapter's pager can sit on its floor; the two chapters
    stretch to a common height, which is what puts their arrows on one line */
@@ -2553,7 +2563,7 @@ main h1,
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 4px 6px;
+  margin: 0 0 6px;
   font-family: var(--font-fig);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-2xs);
@@ -2595,7 +2605,6 @@ main h1,
 }
 .acct-actions > .btn-secondary {
   border-radius: var(--r-cta);
-  box-shadow: inset 0 0 0 1.5px var(--rule);
 }
 .acct-visit-choice {
   display: grid;
@@ -2923,7 +2932,7 @@ input[type="datetime-local"] {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid var(--muted);
-  border-radius: var(--r-control);
+  border-radius: var(--r-tag);
   background: var(--surface-card);
   color: var(--ink-muted);
 }
@@ -3628,10 +3637,7 @@ input[type="datetime-local"] {
   .mgr-home > [data-desk="recurrence"] {
     grid-column: 1;
   }
-  .mgr-home > [data-desk="goalmonths"] {
-    grid-column: 2;
-  }
-  .mgr-home > [data-desk="goalmonths"] .recur-head {
+  .mgr-home [data-desk="goalmonths"] .recur-head {
     flex-direction: row;
     align-items: baseline;
     gap: 12px;
@@ -3757,8 +3763,16 @@ input[type="datetime-local"] {
     grid-column: span 12;
     grid-row: auto;
   }
+  /* THE WIDE BLOCK IS ALWAYS ON THE LEFT (2026-11-29). The packer pairs in
+     reading order, so a narrow block that came first used to open its line
+     on the left and the columns flipped from one line to the next. Both now
+     name their side; dense flow lets the wide one step back onto the line
+     the narrow one opened, and the packer still guarantees no hole. */
+  .mgr-home {
+    grid-auto-flow: row dense;
+  }
   .mgr-home > [data-span="wide"] {
-    grid-column: span 8;
+    grid-column: 1 / span 8;
     grid-row: auto;
   }
   .mgr-home > [data-span="half"] {
@@ -3766,8 +3780,30 @@ input[type="datetime-local"] {
     grid-row: auto;
   }
   .mgr-home > [data-span="narrow"] {
-    grid-column: span 4;
+    grid-column: 9 / span 4;
     grid-row: auto;
+  }
+  /* The two small charts, stacked as one block; alone on a line they sit
+     side by side instead. */
+  .mgr-side {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    min-width: 0;
+  }
+  .mgr-side[data-span="full"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 36px;
+    align-items: start;
+  }
+  /* A chapter with no names keeps its figure and gives the line to the one
+     that has them. */
+  .mgr-home > [data-desk="recurrence"] .recur-cells:not(:has(> .recur-cell:last-child li)) {
+    grid-template-columns: minmax(0, 1fr) 168px;
+  }
+  .mgr-home > [data-desk="recurrence"] .recur-cells:not(:has(> .recur-cell:first-child li)) {
+    grid-template-columns: 168px minmax(0, 1fr);
   }
   /* Inside the slipping section: the quiet register is the page, the chasers
      and the exception counts sit in their own column beside it instead of
@@ -3859,7 +3895,7 @@ input[type="datetime-local"] {
      fixed window with a plain scroll — the top of each list is the top of
      the need, always in view. */
   .mgr-home > [data-desk="slipping"] .card .list {
-    padding-inline: 16px;
+    padding-inline: var(--block-inset);
   }
   .mgr-home > [data-desk="slipping"] .quiet-cols {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -3868,15 +3904,25 @@ input[type="datetime-local"] {
        pagers line up even when one is a row shorter */
     align-items: stretch;
   }
+  /* One chapter alone takes the line and sets its names in two columns:
+     half a block of names beside half a block of nothing is a hole. */
+  .mgr-home > [data-desk="slipping"] .quiet-col:only-child {
+    grid-column: 1 / -1;
+  }
+  .mgr-home > [data-desk="slipping"][data-span="full"] .quiet-col:only-child > .list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 36px;
+  }
   .mgr-home > [data-desk="slipping"] .quiet-col .quiet-chapter {
-    margin-inline: 16px;
+    margin-inline: var(--block-inset);
     padding-inline: 0;
     border-bottom: 1px solid var(--rule);
   }
   .mgr-home > [data-desk="slipping"] .quiet-row {
     min-width: 0;
     min-height: 42px;
-    padding: 8px 2px;
+    padding: 8px 0;
     background: none;
     border: none;
     border-radius: 0;
@@ -3953,7 +3999,7 @@ input[type="datetime-local"] {
   }
   .mgr-home > [data-desk="slipping"] > .list .row {
     gap: 10px;
-    padding: 14px 16px;
+    padding: 14px var(--block-inset);
   }
   .mgr-home > [data-desk="slipping"] > .list .row .fig {
     font-size: var(--text-lg);
@@ -4188,7 +4234,7 @@ input[type="datetime-local"] {
   flex-wrap: wrap;
   gap: 6px 18px;
   margin: 6px 0 0;
-  padding: 0 4px;
+  padding: 0;
   font-size: var(--text-xs);
   color: var(--ink-secondary);
 }
@@ -4911,7 +4957,7 @@ input[type="datetime-local"] {
    over the LF behind it; the dropped live in the gone-quiet register.
    Flat, aligned bases, LF last in every cell. */
 .recur {
-  padding: 14px 16px 16px;
+  padding: 14px var(--block-inset) 16px;
 }
 .recur-head {
   display: flex;
@@ -5062,7 +5108,7 @@ input[type="datetime-local"] {
    are a second row with the columns' own sizing, so they line up by
    construction. */
 .gmcard {
-  padding: 14px 16px 16px;
+  padding: 14px var(--block-inset) 16px;
 }
 .gm-area,
 .gm-feet {
@@ -5739,11 +5785,11 @@ input[type="datetime-local"] {
 /* The card's own padding carries the empty state and the pager; the list
    brings its own. */
 .reps-board .quiet-col > .t-sub {
-  padding: 2px 16px 14px;
+  padding: 2px var(--block-inset) 14px;
   max-width: 58ch;
 }
 .reps-board .quiet-col > .list {
-  padding: 0 12px 12px;
+  padding: 0 var(--block-inset) 12px;
 }
 
 @media (min-width: 1280px) {
@@ -5760,7 +5806,7 @@ input[type="datetime-local"] {
   .reps-board [data-desk="agenda"] > .list,
   .reps-board [data-desk="quotes"] > .list {
     gap: 0;
-    padding: 0 16px 4px;
+    padding: 0 var(--block-inset) 4px;
   }
   .reps-board [data-desk="followups"] .fu-row,
   .reps-board [data-desk="agenda"] .fu-row,
@@ -5789,7 +5835,7 @@ input[type="datetime-local"] {
 /* The pager brings no side padding of its own — it is a widget's floor, and
    the widget decides where its edges are. */
 .reps-board .fu-pager {
-  padding: 8px 16px 12px;
+  padding: 8px var(--block-inset) 12px;
 }
 
 /* THE REPS MENU — Reps · Agenda · Quotes as one board's three readings
@@ -5849,7 +5895,7 @@ input[type="datetime-local"] {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 14px var(--block-inset);
 }
 .attn-widget[data-danger] {
   border-color: var(--danger-tint);
@@ -6037,7 +6083,7 @@ input[type="datetime-local"] {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  padding: 14px 16px 6px;
+  padding: 14px var(--block-inset) 6px;
 }
 .dl-owe-title {
   display: flex;
@@ -6122,16 +6168,16 @@ input[type="datetime-local"] {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 4px 16px 12px;
+  padding: 4px var(--block-inset) 12px;
 }
 .dl-todos-empty {
-  padding: 4px 16px 16px;
+  padding: 4px var(--block-inset) 16px;
 }
 .dl-owe-group + .dl-owe-group {
   margin-top: 4px;
 }
 .dl-owe-label {
-  padding: 10px 16px 6px;
+  padding: 10px var(--block-inset) 6px;
   font-family: var(--font-fig);
   font-size: var(--text-2xs);
   font-weight: 700;
@@ -6157,7 +6203,7 @@ input[type="datetime-local"] {
   align-items: center;
   gap: 4px 14px;
   width: 100%;
-  padding: 9px 16px;
+  padding: 9px var(--block-inset);
   text-align: left;
   border-top: 1px solid var(--rule);
   background: none;
@@ -6171,6 +6217,7 @@ button.dl-owe-row {
 }
 button.dl-owe-row:hover {
   background: var(--wash);
+  box-shadow: var(--hover-bleed);
 }
 .dl-owe-when {
   display: flex;
@@ -6236,14 +6283,14 @@ button.dl-owe-row:hover {
   color: var(--ink-muted);
 }
 .dl-owe-more {
-  margin: 2px 16px 10px;
+  margin: 2px var(--block-inset) 10px;
 }
 .dl-owe-pk {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 12px;
-  padding: 12px 16px;
+  padding: 12px var(--block-inset);
   border-top: 1px solid var(--rule);
   font-size: var(--text-sm);
   color: var(--ink-secondary);
@@ -6258,6 +6305,7 @@ button.dl-owe-row:hover {
 }
 .dl-owe-pk:hover {
   background: var(--wash);
+  box-shadow: var(--hover-bleed);
 }
 @media (max-width: 767px) {
   .dl-owe-title {
@@ -6332,7 +6380,7 @@ button.dl-owe-row:hover {
 /* The dealer table's pager (2026-11-03): inside the card's gutter, under a
    rule, with buttons big enough to hit. */
 .pager.dl-pager {
-  padding: 10px 16px 12px;
+  padding: 10px var(--block-inset) 12px;
   border-top: 1px solid var(--rule);
 }
 .dl-pager .pager-btn {
@@ -6396,7 +6444,7 @@ button.dl-owe-row:hover {
   align-items: center;
   gap: 4px 10px;
   width: 100%;
-  padding: 12px 16px;
+  padding: 12px var(--block-inset);
   text-align: left;
   background: none;
   color: var(--ink-primary);
@@ -6793,7 +6841,7 @@ button.dl-owe-row:hover {
 .pk-input {
   min-height: 36px;
   padding: 6px 10px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--muted);
   border-radius: var(--r-tag);
   background: var(--surface-card);
   color: var(--ink-primary);
@@ -8198,7 +8246,7 @@ textarea.pkd-select {
 .ai-block {
   display: grid;
   gap: 10px;
-  padding: 12px 14px 14px;
+  padding: 14px var(--block-inset) 14px;
 }
 .ai-head {
   display: flex;
@@ -8302,7 +8350,7 @@ textarea.pkd-select {
 }
 .mw-row {
   flex-wrap: wrap;
-  padding: 11px 14px;
+  padding: 11px var(--block-inset);
 }
 .mw-toggle {
   display: block;
@@ -8389,7 +8437,7 @@ textarea.pkd-select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0;
-  padding: 0 16px;
+  padding: 0 var(--block-inset);
 }
 .qs-tile {
   padding: 14px 16px 14px 0;
@@ -8399,7 +8447,7 @@ textarea.pkd-select {
   overflow-wrap: anywhere;
 }
 .qs-board > .t-sub {
-  padding: 0 16px;
+  padding: 0 var(--block-inset);
 }
 .qs-lower {
   display: grid;
@@ -8407,7 +8455,7 @@ textarea.pkd-select {
   gap: 20px;
   padding: 14px 16px 0;
   border-top: 1px solid var(--rule);
-  margin: 0 16px;
+  margin: 0 var(--block-inset);
   padding-inline: 0;
 }
 .qs-curve {
@@ -8567,7 +8615,7 @@ textarea.pkd-select {
   }
 }
 .rw-quiet {
-  margin: 0 16px;
+  margin: 0 var(--block-inset);
   padding-top: 14px;
   border-top: 1px solid var(--rule);
 }
@@ -8605,5 +8653,95 @@ textarea.pkd-select {
 @media (max-width: 699px) {
   .qs-xaxis > .qs-minor {
     display: none;
+  }
+}
+
+/* ── THE LAYOUT PASS (2026-11-29, Andre: "verifique espaços estranhos, grid
+      quebrado") ─────────────────────────────────────────────────────────────
+   What the rebrand left behind once the cards lost their sides: gutters that
+   no longer had a wall to stand off from, headings above the rule that should
+   open them, phone columns stretched across a desk. */
+
+/* A SECTION'S HEADING SITS UNDER THE RULE THAT OPENS IT — the same order a
+   block has, so a page reads rule, title, content all the way down. The block
+   that follows gives up its own rule: one line, not two. */
+.section-head {
+  border-top: var(--rule-strong);
+  padding-top: 14px;
+}
+.card .section-head {
+  border-top: 0;
+  padding-top: 0;
+}
+/* further down the same section a block opens with a hairline: the strong
+   rule is the section's, and there is one of it */
+.section-head ~ .card {
+  border-top: 1px solid var(--rule);
+}
+.section-head + .card {
+  border-top: 0;
+}
+.section-head + .card.card-pad {
+  padding-top: 0;
+}
+
+@media (min-width: 1024px) {
+  /* air between the bar and the first thing on the page */
+  main {
+    padding-top: 24px !important;
+  }
+  /* A SUB-SCREEN READS AT A COLUMN'S WIDTH. The boards (Sales, Tasks, Dealers,
+     Reps, Accounts) are built for the whole desk; an account, a form or a
+     review is a phone column, and at 1,320px its labels and their values
+     stood a screen apart. Same left edge as the boards, so nothing jumps on
+     the way in or out. */
+  .navbar:not([data-root]) ~ main > * {
+    max-width: 920px;
+  }
+  /* the two doors are buttons at a desk, not two halves of the page */
+  .acct-actions {
+    grid-template-columns: repeat(2, minmax(0, 260px));
+  }
+  /* ACCOUNTS: a handful of houses beside a hundred dealers. Equal halves left
+     the left one empty from the fourth row down; the houses take a third and
+     the dealers run two abreast in the rest. */
+  .acct-steps {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    column-gap: 36px;
+  }
+  .acct-step[data-step="DEALER"] > .list,
+  .acct-step[data-step="OTHER"] > .list,
+  .acct-step:only-child > .list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 36px;
+  }
+  .acct-step:only-child {
+    grid-column: 1 / -1;
+  }
+  /* the market tiles beside the tier map share one height */
+  .dl-map > .dl-markets {
+    grid-auto-rows: 1fr;
+  }
+  .dl-map > .dl-markets > *,
+  .dl-map > .dl-markets .dl-market {
+    height: 100%;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* AGENDA'S HEAD IS ONE LINE AT A DESK: the board's three readings, then Day
+     and Tasks under them, and "Plan a visit" on that same line at the right.
+     Stacked at the page's 36px rhythm the three took 180px before the first
+     date. */
+  .stack > .reps-menu + .dl-tabs {
+    margin-top: -20px;
+  }
+  .agenda-plan {
+    margin-top: -74px;
+    pointer-events: none;
+  }
+  .agenda-plan > * {
+    pointer-events: auto;
   }
 }

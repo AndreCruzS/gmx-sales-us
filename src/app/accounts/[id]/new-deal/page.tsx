@@ -477,7 +477,7 @@ function NewDealForm() {
 
   if (loaded && !account) {
     return (
-      <p className="t-sub px-1 pt-4">
+      <p className="t-sub pt-4">
         That account isn&apos;t in your scope, or it hasn&apos;t reached this
         device yet.
       </p>

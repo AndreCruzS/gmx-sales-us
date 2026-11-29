@@ -1803,7 +1803,7 @@ export function TeamSales({
           aggregate that cannot be split into months is a real limitation the
           reader cannot guess. */}
       {ytdOn && (
-        <p className="t-sub px-1">
+        <p className="t-sub">
           January through {periodLabel(ytd!.cut)}{" "}from the distributors&rsquo;
           year-to-date report — one aggregate, so those months cannot be told
           apart
@@ -1822,7 +1822,7 @@ export function TeamSales({
           between a dashboard that understates the channel and one that explains
           itself. */}
       {waiting.length > 0 && (
-        <p className="sales-waiting px-1">
+        <p className="sales-waiting">
           {`${waiting.join(" and ")} ${
             waiting.length === 1 ? "has" : "have"
           } not sent ${month} yet, so none of their volume is in these figures.`}

@@ -642,7 +642,7 @@ export default function HomeClient() {
             </span>
           </div>
           {searchResults.accounts.length === 0 && searchResults.contacts.length === 0 ? (
-            <p className="t-sub px-1">Nothing matches &ldquo;{query.trim()}&rdquo;.</p>
+            <p className="t-sub">Nothing matches &ldquo;{query.trim()}&rdquo;.</p>
           ) : (
             <ul className="list">
               {searchResults.accounts.map((a) => (

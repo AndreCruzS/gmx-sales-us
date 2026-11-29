@@ -1167,8 +1167,11 @@ export function ManagerHome({ name }: { name: string }) {
   const span = useMemo(() => {
     const want: { k: string; w: DeskWidth }[] = [{ k: "sales", w: "full" }];
     if (recur) want.push({ k: "recurrence", w: "wide" });
-    if (goalMonths) want.push({ k: "goalmonths", w: "narrow" });
-    if (monthRows.length > 0) want.push({ k: "months", w: "narrow" });
+    // The two small charts are ONE narrow block (2026-11-29): stacked beside
+    // "Who kept buying" they close the line it opens — the goal chart alone
+    // left 370px of empty page under itself, and the year chart then started
+    // a line with the narrow block on the LEFT, so the grid flipped.
+    if (goalMonths || monthRows.length > 0) want.push({ k: "side", w: "narrow" });
     if (slipRail > 0 || quietAsRanking)
       want.push({ k: "slipping", w: quietAsRanking ? "wide" : "narrow" });
     return spanner(packDesk(want));
@@ -1430,7 +1433,7 @@ export function ManagerHome({ name }: { name: string }) {
           NOT here (Andre, 2026-09-09): the gone-quiet register below already
           names them, and the same ten houses twice on one page is noise. */}
       {!recur && lineHasOneMonth !== null && salesLens === "region" && !focus && (
-        <p className="t-sub px-1">
+        <p className="t-sub">
           {PRODUCT_LINE_LABEL[line]} is on one monthly file so far
           {lineHasOneMonth ? ` (${periodLabel(lineHasOneMonth)})` : ""}, so who
           kept buying and who went quiet cannot be read for it yet — both need
@@ -1496,11 +1499,12 @@ export function ManagerHome({ name }: { name: string }) {
 
       {/* MONTH AGAINST GOAL — her first sentence, drawn. Bars for the
           months on file, the goal as a line across them, holes kept. */}
+      {(goalMonths || monthRows.length > 0) && (
+      <div className="mgr-side" data-desk="side" data-span={span("side")}>
       {goalMonths && (
         <section
           className="adapt card gmcard"
           data-desk="goalmonths"
-          data-span={span("goalmonths")}
           key={`gm-${buyRegion?.key ?? "all"}`}
         >
           <div className="recur-head">
@@ -1535,11 +1539,12 @@ export function ManagerHome({ name }: { name: string }) {
         <div
           className="adapt"
           data-desk="months"
-          data-span={span("months")}
           key={`months-${focus?.id ?? "all"}`}
         >
           <MonthByMonth rows={monthRows} nowMs={loadedAt} />
         </div>
+      )}
+      </div>
       )}
 
       {(slipRail > 0 || quietAsRanking) && (

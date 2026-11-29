@@ -333,7 +333,7 @@ function OrdersView() {
             ))}
           </div>
         </div>
-        <p className="t-meta mt-2 px-1">
+        <p className="t-meta mt-2">
           {QTY.format(totals.count)} {totals.count === 1 ? "order" : "orders"} ·{" "}
           {MONEY.format(totals.value)}
           {syncedAt
@@ -409,7 +409,7 @@ function OrdersView() {
       )}
 
       {loaded && shown.length === 0 ? (
-        <p className="t-sub px-1">
+        <p className="t-sub">
           {orders.length === 0
             ? "No orders have synced yet — the bridge runs every five minutes."
             : "Nothing matches that."}

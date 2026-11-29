@@ -451,7 +451,7 @@ function VisitsPageInner() {
       <section>
         {/* planning is occasional; the day is the screen. The action sits
             quiet on the right instead of pushing the day below the fold. */}
-        <div className="flex justify-end">
+        <div className="agenda-plan flex justify-end">
           <button
             onClick={() => setShowPlan((v) => !v)}
             className="btn-secondary flex items-center gap-1.5"
@@ -573,7 +573,7 @@ function VisitsPageInner() {
         )}
 
         {!calendarView && nothingPlanned && (
-          <p className="t-sub mt-3 px-1">
+          <p className="t-sub mt-3">
             Nothing planned. Next week should be on the plan by Friday — the
             system notices when it isn&apos;t.
           </p>

@@ -602,7 +602,7 @@ export default function ContactsPage() {
       )}
 
       {shown.length === 0 ? (
-        <p className="t-sub px-1">
+        <p className="t-sub">
           {rows.length === 0
             ? "No contacts yet. They arrive as accounts gain their people — a champion named on a new account, a card scanned at a counter."
             : "Nobody matches that."}

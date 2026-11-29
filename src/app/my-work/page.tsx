@@ -224,7 +224,7 @@ function MyWork() {
       </div>
 
       {clock && groups.length === 0 && (
-        <p className="t-sub px-1">Nothing open here.</p>
+        <p className="t-sub">Nothing open here.</p>
       )}
 
       {clock &&

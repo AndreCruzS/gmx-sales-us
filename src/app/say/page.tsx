@@ -413,13 +413,13 @@ function SayInner() {
       </section>
 
       {transcript && (
-        <p className="t-hint px-1">
+        <p className="t-hint">
           Heard: &ldquo;{transcript}&rdquo;
         </p>
       )}
 
       {notice && (
-        <p className="t-sub flex items-center gap-1.5 px-1">
+        <p className="t-sub flex items-center gap-1.5">
           <CheckIcon size={16} /> {notice}
         </p>
       )}
@@ -444,7 +444,7 @@ function SayInner() {
       )}
 
       {error && (
-        <p className="t-sub px-1" style={{ color: "var(--danger)" }}>
+        <p className="t-sub" style={{ color: "var(--danger)" }}>
           {error}
         </p>
       )}

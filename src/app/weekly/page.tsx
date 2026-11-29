@@ -134,7 +134,7 @@ export default function WeeklyReviewPage() {
               : "Write my week up"}
         </button>
         {!narrative && !busy && (
-          <p className="t-hint mt-2 px-1">
+          <p className="t-hint mt-2">
             You don&apos;t write a report — the week is already recorded. The
             system drafts it; you check it against the detail below.
           </p>
@@ -142,11 +142,11 @@ export default function WeeklyReviewPage() {
       </section>
 
       {error && (
-        <p className="t-sub px-1" style={{ color: "var(--danger)" }}>
+        <p className="t-sub" style={{ color: "var(--danger)" }}>
           {error}
         </p>
       )}
-      {note && <p className="t-sub px-1">{note}</p>}
+      {note && <p className="t-sub">{note}</p>}
 
       {narrative && (
         <section className="card card-pad">
@@ -167,7 +167,7 @@ export default function WeeklyReviewPage() {
           <span className="t-meta">{activities.length}</span>
         </div>
         {activities.length === 0 ? (
-          <p className="t-sub px-1">Nothing recorded in the last week.</p>
+          <p className="t-sub">Nothing recorded in the last week.</p>
         ) : (
           <ul className="list">
             {activities.map((a, i) => (
@@ -210,7 +210,7 @@ export default function WeeklyReviewPage() {
           <span className="t-meta">{upcoming.length}</span>
         </div>
         {upcoming.length === 0 ? (
-          <p className="t-sub px-1">
+          <p className="t-sub">
             Nothing planned — next week should be on the plan by Friday.
           </p>
         ) : (

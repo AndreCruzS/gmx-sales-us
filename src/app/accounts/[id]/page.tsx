@@ -517,7 +517,7 @@ export default function AccountPage() {
 
   if (loaded && !account) {
     return (
-      <p className="t-sub px-1 pt-4">
+      <p className="t-sub pt-4">
         That account isn&apos;t in your scope, or it hasn&apos;t reached this
         device yet.
       </p>
@@ -822,7 +822,7 @@ export default function AccountPage() {
           </Link>
         </div>
         {opportunities.length === 0 ? (
-          <p className="t-sub px-1">No deals yet.</p>
+          <p className="t-sub">No deals yet.</p>
         ) : (
           <ul className="list">
             {opportunities.map((o) => (
@@ -868,7 +868,7 @@ export default function AccountPage() {
               All of them
             </Link>
           </div>
-          <p className="t-sub px-1">
+          <p className="t-sub">
             {orderSummary.count} {orderSummary.count === 1 ? "order" : "orders"}{" "}
             ·{" "}
             {new Intl.NumberFormat("en-US", {
@@ -1054,7 +1054,7 @@ export default function AccountPage() {
           )}
 
           {network.length === 0 && !linkOpen && (
-            <p className="t-sub px-1">
+            <p className="t-sub">
               No connections on file yet. Who do they buy from? Link it the
               day you learn it — a sell-through file that proves a link adds
               it here on its own.
@@ -1065,7 +1065,7 @@ export default function AccountPage() {
               {/* The heading only earns its place when there is more than one
                   side to tell apart. */}
               {networkByPosition.length > 1 && (
-                <p className="t-hint px-1 pt-1">{group.heading}</p>
+                <p className="t-hint pt-1">{group.heading}</p>
               )}
               <ul className="list">
                 {group.entries.map((n) => (
@@ -1153,7 +1153,7 @@ export default function AccountPage() {
           </div>
         )}
         {history.length === 0 ? (
-          <p className="t-sub px-1">
+          <p className="t-sub">
             Nothing recorded here yet. The first visit you log, or a note you
             add, starts this account&apos;s history.
           </p>
