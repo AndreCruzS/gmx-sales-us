@@ -75,7 +75,7 @@ const CITY_COORDS: Record<string, [number, number]> = {
 const COVERED_ZERO = "var(--map-covered)";
 const PAPER = "var(--map-paper)";
 const GROUND = "var(--map-ground)";
-const REST_HUE = "#8a9299";
+const REST_HUE = "var(--cat-rest)";
 /** The legend's intensity strip, hue-agnostic: the first market's blue is as
  *  good a demonstrator as any. */
 const LEGEND_STEPS = [25, 44, 63, 81, 100] as const;

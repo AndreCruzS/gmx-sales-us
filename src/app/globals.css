@@ -122,10 +122,10 @@
      volume mix leans on --map-ground, so a state's colour deepens FROM the
      surface it lies on, and the seams between states are the card behind. */
   --map-ground: #ffffff;
-  --map-line: #fbfcfc;
-  --map-paper: #e2e7ea;
-  --map-covered: #d6dde2;
-  --map-pin: #2c6e6b;
+  --map-line: #ffffff;
+  --map-paper: #ebe8e2;
+  --map-covered: #dcd8d0;
+  --map-pin: #2b2a2a;
 }
 
 /* ON A PHONE NOTHING GOES UNDER 12px. The report's 11px labels are a desk
@@ -616,39 +616,20 @@ main h1,
    are. The ramp used to carry a second, lifted set for that ground; whether
    these eight want one is a question about the dark scheme, not about her
    choice, and it is open. */
+/* 2026-11-29: Andre chose the Maximo-tuned set ("vamos no B") over the
+   eight above's original values: the same full colour, turned warm, with
+   the largest market in the brand's vermilion. The map's ground went from
+   blue-grey to sand and its pins to ink with it. */
 :root {
-  --cat-1: #2a78d6;
-  --cat-2: #eb6834;
-  --cat-3: #1baf7a;
-  --cat-4: #eda100;
-  --cat-5: #e87ba4;
-  --cat-6: #008300;
-  --cat-7: #4a3aa7;
-  --cat-8: #e34948;
-  --cat-rest: #8a9299;
-}
-/* PREVIEW ONLY (2026-11-28, not for publish): the market colours and the map
-   re-drawn as wood and earth, for Andre and Bia to compare with the validated
-   set at /palette-compare.html. Switched on by ?palette=maximo. The frozen
-   values above are untouched; drop this block, or promote it, once they
-   choose. */
-:root[data-palette="maximo"] {
-  /* Round 2 (Andre, 2026-11-28: Bianca wants colour with LIFE, never muted):
-     full-chroma hues, tuned warm so they sit with the brand's yellow and
-     terracotta instead of fighting them. */
-  --cat-1: #e4502a; /* vermilion, terracotta turned up */
-  --cat-2: #0f9aa3; /* teal */
-  --cat-3: #f2b20f; /* gold, the signal with body */
-  --cat-4: #3fa85b; /* leaf green */
-  --cat-5: #d9478a; /* berry */
-  --cat-6: #2f72dc; /* cobalt */
-  --cat-7: #7d54d6; /* violet */
-  --cat-8: #a8401c; /* brick */
+  --cat-1: #e4502a;
+  --cat-2: #0f9aa3;
+  --cat-3: #f2b20f;
+  --cat-4: #3fa85b;
+  --cat-5: #d9478a;
+  --cat-6: #2f72dc;
+  --cat-7: #7d54d6;
+  --cat-8: #a8401c;
   --cat-rest: #a8a39a;
-  --map-paper: #ebe8e2;
-  --map-covered: #dcd8d0;
-  --map-line: #ffffff;
-  --map-pin: #2b2a2a;
 }
 .sales-row {
   display: block;

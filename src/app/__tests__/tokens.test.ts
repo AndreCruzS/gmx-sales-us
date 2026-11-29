@@ -44,8 +44,9 @@ export function contrast(a: string, b: string): number {
 
 const t = rootTokens(css);
 
-// What leadership validated and Andre kept (2026-11-28): the map, Bianca's
-// eight customer colours, and the Action items board's status cells.
+// What leadership validated and Andre kept (2026-11-28): the Action items
+// board's status cells. The eight market colours and the map were re-tuned
+// to the brand on 2026-11-29 (Andre: "vamos no B") and are pinned as chosen.
 const FROZEN: Record<string, string> = {
   "--pk-waiting-fill": "#3d6aa8",
   "--pk-waiting-ink": "#fbfcfc",
@@ -60,20 +61,20 @@ const FROZEN: Record<string, string> = {
   "--pk-band-1": "#2c6e6b",
   "--pk-band-2": "#a2456e",
   "--pk-band-3": "#3d6aa8",
-  "--cat-1": "#2a78d6",
-  "--cat-2": "#eb6834",
-  "--cat-3": "#1baf7a",
-  "--cat-4": "#eda100",
-  "--cat-5": "#e87ba4",
-  "--cat-6": "#008300",
-  "--cat-7": "#4a3aa7",
-  "--cat-8": "#e34948",
-  "--cat-rest": "#8a9299",
+  "--cat-1": "#e4502a",
+  "--cat-2": "#0f9aa3",
+  "--cat-3": "#f2b20f",
+  "--cat-4": "#3fa85b",
+  "--cat-5": "#d9478a",
+  "--cat-6": "#2f72dc",
+  "--cat-7": "#7d54d6",
+  "--cat-8": "#a8401c",
+  "--cat-rest": "#a8a39a",
   "--map-ground": "#ffffff",
-  "--map-line": "#fbfcfc",
-  "--map-paper": "#e2e7ea",
-  "--map-covered": "#d6dde2",
-  "--map-pin": "#2c6e6b",
+  "--map-line": "#ffffff",
+  "--map-paper": "#ebe8e2",
+  "--map-covered": "#dcd8d0",
+  "--map-pin": "#2b2a2a",
 };
 
 describe("frozen colours", () => {

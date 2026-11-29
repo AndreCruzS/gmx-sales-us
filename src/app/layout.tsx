@@ -60,22 +60,7 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${anybody.variable} ${plexSans.variable} ${plexMono.variable}`}
-      suppressHydrationWarning
     >
-      {/* PREVIEW ONLY (2026-11-28, not for publish): the proposed map palette,
-          on when the frame is named for it (/palette-compare.html) or the
-          address says ?palette=maximo. Goes away with the block in
-          globals.css once Andre and Bia choose. */}
-      {process.env.NODE_ENV !== "production" && (
-        <head>
-          <script
-            dangerouslySetInnerHTML={{
-              __html:
-                'try{if(window.name==="palette-maximo"||/[?&]palette=maximo/.test(location.search)){window.name="palette-maximo";document.documentElement.setAttribute("data-palette","maximo")}}catch(e){}',
-            }}
-          />
-        </head>
-      )}
       <body
         className="min-h-dvh"
         style={{ fontFamily: "var(--font-text)" }}
