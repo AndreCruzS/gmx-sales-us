@@ -1016,6 +1016,170 @@ update sell_through_uploads u
 
 commit;
 
+-- Display Walls ---------------------------------------------------------------
+
+-- The module's own people. Role `wall`: they have Display Walls and nothing
+-- else in Maximo Channel. Their development password is whatever Bianca's is —
+-- copied as a hash, so no second literal lives in this file.
+insert into auth.users
+  (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+   confirmation_token, email_change, email_change_token_new, recovery_token)
+select '00000000-0000-0000-0000-000000000000', v.id, 'authenticated', 'authenticated', v.email,
+       (select encrypted_password from auth.users where email = 'bianca@gmxgroup.com'), now(),
+       '{"provider":"email","providers":["email"]}'::jsonb,
+       jsonb_build_object('full_name', v.full_name), now(), now(), '', '', '', ''
+from (values
+  ('a0000000-0000-0000-0000-000000000020'::uuid, 'gabriela@gmxgroup.com', 'Gabriela Sousa'),
+  ('a0000000-0000-0000-0000-000000000021'::uuid, 'alexm@maximowood.com',  'Alex Mattos'),
+  ('a0000000-0000-0000-0000-000000000022'::uuid, 'kelcy@maximowood.com',  'Kelcy Design'),
+  ('a0000000-0000-0000-0000-000000000023'::uuid, 'david@installer.test',  'David Freitas')
+) as v(id, email, full_name)
+on conflict (id) do nothing;
+
+insert into memberships (id, org_id, user_id, role) values
+  ('c0000000-0000-0000-0000-000000000020', '11111111-1111-1111-1111-111111111111',
+   'a0000000-0000-0000-0000-000000000020', 'wall'),
+  ('c0000000-0000-0000-0000-000000000021', '11111111-1111-1111-1111-111111111111',
+   'a0000000-0000-0000-0000-000000000021', 'wall'),
+  ('c0000000-0000-0000-0000-000000000022', '11111111-1111-1111-1111-111111111111',
+   'a0000000-0000-0000-0000-000000000022', 'wall'),
+  ('c0000000-0000-0000-0000-000000000023', '11111111-1111-1111-1111-111111111111',
+   'a0000000-0000-0000-0000-000000000023', 'wall')
+on conflict (id) do nothing;
+
+-- Who is in the module. Gabriela and Alex run it; Bianca reads it and sits on
+-- no team; Deon is a rep AND on the module's Sales team — the case a role
+-- column could not hold.
+insert into wall_members (id, org_id, membership_id, is_admin) values
+  ('fa000000-0000-0000-0000-000000000020', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000020', true),
+  ('fa000000-0000-0000-0000-000000000021', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000021', true),
+  ('fa000000-0000-0000-0000-000000000022', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000022', false),
+  ('fa000000-0000-0000-0000-000000000023', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000023', false),
+  ('fa000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000001', false),
+  ('fa000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111',
+   'c0000000-0000-0000-0000-000000000004', false)
+on conflict (id) do nothing;
+
+insert into wall_member_teams (org_id, wall_member_id, team_id)
+select '11111111-1111-1111-1111-111111111111', v.member_id, t.id
+from (values
+  ('fa000000-0000-0000-0000-000000000020'::uuid, 'logistics'),
+  ('fa000000-0000-0000-0000-000000000021'::uuid, 'architecture'),
+  ('fa000000-0000-0000-0000-000000000022'::uuid, 'design'),
+  ('fa000000-0000-0000-0000-000000000023'::uuid, 'installation'),
+  ('fa000000-0000-0000-0000-000000000004'::uuid, 'sales')
+) as v(member_id, team_key)
+join wall_teams t
+  on t.key = v.team_key and t.org_id = '11111111-1111-1111-1111-111111111111'
+on conflict (wall_member_id, team_id) do nothing;
+
+-- Four walls: one a priority on step 3, one that sat too long on step 5 after
+-- step 4 was skipped, one finished, and one in the other org — which nobody
+-- here may ever see.
+insert into walls (id, org_id, account_id, sales_rep_id, priority, target_deadline,
+                   legacy_label, created_by) values
+  ('fb000000-0000-0000-0000-0000000000a1', '11111111-1111-1111-1111-111111111111',
+   'd0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000004',
+   true, current_date + 13, null, 'c0000000-0000-0000-0000-000000000004'),
+  ('fb000000-0000-0000-0000-0000000000a2', '11111111-1111-1111-1111-111111111111',
+   'd0000000-0000-0000-0000-000000000110', 'c0000000-0000-0000-0000-000000000004',
+   false, null, 'Display Wall #020', 'c0000000-0000-0000-0000-000000000004'),
+  ('fb000000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-111111111111',
+   'd0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000003',
+   false, null, 'ORDER #003', 'c0000000-0000-0000-0000-000000000020'),
+  ('fb000000-0000-0000-0000-0000000000a4', '22222222-2222-2222-2222-222222222222',
+   'd2000000-0000-0000-0000-000000000001', null, false, null, null, null)
+on conflict (id) do nothing;
+
+-- Their steps and history. plan: one letter per step — C completed, S skipped,
+-- I in progress, - pending. gap: days each closed step took. tail: days since
+-- the last one closed.
+do $$
+declare
+  w        record;
+  n        int;
+  v_ch     text;
+  v_org    uuid;
+  v_t      timestamptz;
+  v_actor  uuid;
+  v_actors uuid[] := array[
+    'c0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000021',
+    'c0000000-0000-0000-0000-000000000022', 'c0000000-0000-0000-0000-000000000020',
+    'c0000000-0000-0000-0000-000000000021', 'c0000000-0000-0000-0000-000000000020',
+    'c0000000-0000-0000-0000-000000000020', 'c0000000-0000-0000-0000-000000000023']::uuid[];
+begin
+  for w in
+    select * from (values
+      ('fb000000-0000-0000-0000-0000000000a1'::uuid, 'CCI-----', 3, 4),
+      ('fb000000-0000-0000-0000-0000000000a2'::uuid, 'CCCSI---', 5, 20),
+      ('fb000000-0000-0000-0000-0000000000a3'::uuid, 'CCCCCCCC', 6, 10),
+      ('fb000000-0000-0000-0000-0000000000a4'::uuid, 'I-------', 1, 2)
+    ) as t(id, plan, gap, tail)
+  loop
+    continue when exists (select 1 from public.wall_steps where wall_id = w.id);
+    select org_id into v_org from public.walls where id = w.id;
+    v_t := now() - make_interval(
+      days => w.tail + w.gap * length(replace(replace(replace(w.plan, 'I', ''), '-', ''), 'S', '')));
+    update public.walls set created_at = v_t where id = w.id;
+    insert into public.wall_events (org_id, wall_id, kind, actor_id, created_at)
+    values (v_org, w.id, 'wall_created',
+            case when v_org = '11111111-1111-1111-1111-111111111111' then v_actors[1] end, v_t);
+
+    for n in 1..8 loop
+      v_ch := substr(w.plan, n, 1);
+      v_actor := case when v_org = '11111111-1111-1111-1111-111111111111' then v_actors[n] end;
+      if v_ch = 'C' then
+        insert into public.wall_steps (org_id, wall_id, step_no, status, assignee_id,
+                                       started_at, finished_at, finished_by)
+        values (v_org, w.id, n, 'completed', v_actor, v_t,
+                v_t + make_interval(days => w.gap), v_actor);
+        insert into public.wall_events (org_id, wall_id, step_no, kind, params, actor_id, created_at)
+        values (v_org, w.id, n, 'step_started', '{"auto": true}', null, v_t),
+               (v_org, w.id, n, 'step_completed', jsonb_build_object('days', w.gap), v_actor,
+                v_t + make_interval(days => w.gap));
+        v_t := v_t + make_interval(days => w.gap);
+      elsif v_ch = 'S' then
+        insert into public.wall_steps (org_id, wall_id, step_no, status, finished_at,
+                                       finished_by, skip_reason)
+        values (v_org, w.id, n, 'skipped', v_t, 'c0000000-0000-0000-0000-000000000020',
+                'No marketing material for this wall');
+        insert into public.wall_events (org_id, wall_id, step_no, kind, params, actor_id, created_at)
+        values (v_org, w.id, n, 'step_skipped',
+                '{"reason": "No marketing material for this wall"}',
+                'c0000000-0000-0000-0000-000000000020', v_t);
+      elsif v_ch = 'I' then
+        insert into public.wall_steps (org_id, wall_id, step_no, status, assignee_id, started_at)
+        values (v_org, w.id, n, 'in_progress', v_actor, v_t);
+        insert into public.wall_events (org_id, wall_id, step_no, kind, params, actor_id, created_at)
+        values (v_org, w.id, n, 'step_started', '{"auto": true}', null, v_t);
+      else
+        insert into public.wall_steps (org_id, wall_id, step_no) values (v_org, w.id, n);
+      end if;
+    end loop;
+
+    if w.plan = 'CCCCCCCC' then
+      update public.walls
+         set completed_at = v_t, completed_by = 'c0000000-0000-0000-0000-000000000020'
+       where id = w.id;
+      insert into public.wall_events (org_id, wall_id, kind, actor_id, created_at)
+      values (v_org, w.id, 'wall_completed', 'c0000000-0000-0000-0000-000000000020', v_t);
+    end if;
+  end loop;
+end;
+$$;
+
+insert into wall_comments (id, org_id, wall_id, author_id, body, created_at) values
+  ('fc000000-0000-0000-0000-0000000000a1', '11111111-1111-1111-1111-111111111111',
+   'fb000000-0000-0000-0000-0000000000a1', 'c0000000-0000-0000-0000-000000000021',
+   'Waiting on the counter measurements before the second render.', now() - interval '2 days')
+on conflict (id) do nothing;
+
 -- Test helpers (local/CI only — seed is never applied to production) ----------
 
 create schema if not exists tests;
