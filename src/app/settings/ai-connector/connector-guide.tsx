@@ -9,8 +9,8 @@ function steps(tab: Tab, address: string): { list: ReactNode[]; note: ReactNode 
     return {
       list: [
         <>In Muse, open <b>Settings → Connectors</b> and tap <b>Add custom connector</b>.</>,
-        <>Name it <b>GMX Sales</b> and paste the address above.</>,
-        <>Tap <b>Connect</b>, sign in with your GMX Sales account and tap <b>Allow</b>.</>,
+        <>Name it <b>Maximo Channel</b> and paste the address above.</>,
+        <>Tap <b>Connect</b>, sign in with your Maximo Channel account and tap <b>Allow</b>.</>,
         <>Back in Muse, ask &quot;What&apos;s on my agenda today?&quot; to check it works.</>,
       ],
       note: (
@@ -24,13 +24,13 @@ function steps(tab: Tab, address: string): { list: ReactNode[]; note: ReactNode 
   return {
     list: [
       <>In Claude, open <b>Settings → Connectors</b>.</>,
-      <>Find <b>GMX Sales</b> (your admin added it) and tap <b>Connect</b>.</>,
-      <>Sign in with your GMX Sales account and tap <b>Allow</b>.</>,
-      <>In a chat, tap <b>+ → Connectors</b> and check GMX Sales is on.</>,
+      <>Find <b>Maximo Channel</b> (your admin added it; it may still be listed as GMX Sales) and tap <b>Connect</b>.</>,
+      <>Sign in with your Maximo Channel account and tap <b>Allow</b>.</>,
+      <>In a chat, tap <b>+ → Connectors</b> and check Maximo Channel is on.</>,
     ],
     note: (
       <>
-        Don&apos;t see GMX Sales? Ask your Claude admin to add it as a custom connector with the
+        Don&apos;t see Maximo Channel? Ask your Claude admin to add it as a custom connector with the
         address above, with personal sign-in.
       </>
     ),
@@ -143,7 +143,7 @@ export function ConnectorGuide({ address }: { address: string }) {
         </ul>
         <p className="sales-eyebrow">Changed your mind?</p>
         <p className="aic-text">
-          Say &quot;undo that&quot; — it reverses what it just did. To disconnect, remove GMX Sales
+          Say &quot;undo that&quot; — it reverses what it just did. To disconnect, remove Maximo Channel
           in your agent&apos;s connector settings.
         </p>
       </div>
@@ -151,7 +151,7 @@ export function ConnectorGuide({ address }: { address: string }) {
       <div className="card card-pad">
         <p className="sales-eyebrow aic-eyebrow">Showing someone?</p>
         <p className="aic-text">
-          On a phone: open GMX Sales, tap your name, then AI connector. On a computer: the ✦ at the
+          On a phone: open Maximo Channel, tap your name, then AI connector. On a computer: the ✦ at the
           top right.
         </p>
       </div>

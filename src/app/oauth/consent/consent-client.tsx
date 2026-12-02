@@ -104,7 +104,7 @@ export function ConsentClient({
 
           {phase.kind === "ready" && allowed && phase.host !== null && (
             <>
-              <h1 className="t-title text-xl">Allow {name} to act as you on GMX Sales?</h1>
+              <h1 className="t-title text-xl">Allow {name} to act as you on Maximo Channel?</h1>
               <p className="t-hint">
                 It will see and record what you can see and record in the app, as you. You can
                 disconnect it any time from {name}.

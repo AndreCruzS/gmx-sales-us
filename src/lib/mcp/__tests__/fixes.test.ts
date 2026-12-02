@@ -36,7 +36,7 @@ describe("tool() error mapping", () => {
     const r = await run(async () => {
       throw new Error("boom");
     });
-    expect(r.content[0].text).toBe("Something went wrong on GMX Sales — try again.");
+    expect(r.content[0].text).toBe("Something went wrong on Maximo Channel — try again.");
   });
 });
 

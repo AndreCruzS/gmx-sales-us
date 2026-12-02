@@ -5,7 +5,7 @@ import { PRIORITY_LABEL } from "@/lib/domain/pk-follow-up";
 const D = DEFAULT_DEADLINE_DAYS;
 
 /** Read by the agent when it connects (MCP `instructions`). Short on purpose. */
-export const SERVER_INSTRUCTIONS = `You are acting inside GMX Sales as the person who signed you in. Everything you read or write is limited to what that person may see and do.
+export const SERVER_INSTRUCTIONS = `You are acting inside Maximo Channel as the person who signed you in. Everything you read or write is limited to what that person may see and do.
 
 How to work:
 - Call platform_guide once before your first write. It lists what can be recorded, the fields each record needs, and the rules.
@@ -15,7 +15,7 @@ How to work:
 - If a request is not something the tools can do, say so plainly and point the person to the app. Never send a field a tool does not list: it is dropped without a word. If part of a request has no tool, do the rest and name the part left undone.`;
 
 /** The long version: what exists, what each record needs, the rules. */
-export const PLATFORM_GUIDE = `GMX Sales platform guide
+export const PLATFORM_GUIDE = `Maximo Channel platform guide
 
 You work for a sales rep (or manager) at GMX, a hardwood decking and cladding supplier that sells through distributors to lumber dealers. You record what the person tells you, on their behalf, in their name.
 

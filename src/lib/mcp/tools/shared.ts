@@ -12,7 +12,7 @@ export function dbRow(r: object): never {
 
 /** The app's rule (roles.ts givesWorkToOthers), said to the person. */
 export const ONLY_ADMINS_ASSIGN =
-  "In GMX Sales only an admin gives work to someone else, so I can't either. I can plan it for you instead, or an admin can hand it over.";
+  "In Maximo Channel only an admin gives work to someone else, so I can't either. I can plan it for you instead, or an admin can hand it over.";
 
 export const STALE = "This changed since you read it — read it again.";
 
@@ -81,7 +81,7 @@ export function dbProblem(e: { code?: string; message?: string }, kind?: string)
  * them — the agent could not refer to those accounts (found 2026-11-05).
  */
 export const dbId = () =>
-  z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "not a GMX Sales id");
+  z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "not a Maximo Channel id");
 
 /**
  * Whether the OWNER of an item gives work to others (admin or assistant): the

@@ -309,7 +309,7 @@ export function TabBar() {
             MW badge alone — badge plus wordmark was a logo twice (Andre, 12-02).
             The phone's bar has five slots and none to spare, so it is shown
             from 1024px only. */}
-        <Link href="/" className="tabbar-brand" aria-label="Maximo Sales — home">
+        <Link href="/" className="tabbar-brand" aria-label="Maximo Channel — home">
           <MaximoBadge size={32} />
         </Link>
         {[today].map(({ href, label, Icon }) => {

@@ -120,7 +120,7 @@ export function NavBar() {
       ? "Account"
       : pathname.startsWith("/dashboard/rep/")
         ? "Rep"
-        : "Maximo Sales");
+        : "Maximo Channel");
   const isRoot = ROOTS.has(pathname);
 
   // On a root screen the demo puts the person there, not the page name: a rep

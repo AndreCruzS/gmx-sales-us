@@ -3363,27 +3363,36 @@ input[type="datetime-local"] {
     color: var(--ink);
   }
 
+  /* THE DESK'S TABS ARE WORDS ON THE BAR, NOT CHIPS (Andre, 2026-12-02: the
+     graphite fill was "fundão pretão"). The current one is ink, a weight up,
+     and stands on a thick stroke of the highlighter that rests on the bar's
+     own rule; the rest are muted and still 5.5:1. The stroke is a background,
+     sized to the icon and the word, not to the tab's padding. */
   .tab {
     flex-direction: row;
     justify-content: flex-start;
+    align-self: stretch;
     gap: 9px;
-    height: 38px;
+    height: auto;
     padding: 0 14px;
-    border-radius: var(--r-control);
+    border-radius: 0;
     font-size: var(--text-md);
     font-weight: 500;
-    color: var(--ink-secondary);
+    color: var(--muted);
+    background: linear-gradient(transparent, transparent) no-repeat 14px 100% /
+      calc(100% - 28px) 4px;
   }
   .tab-desk {
     display: flex;
   }
   .tab:hover {
-    background: var(--sand);
+    color: var(--ink);
+    background-image: linear-gradient(var(--sand), var(--sand));
   }
-  /* Selected is a graphite fill — the report's active chip. */
   .tab[data-active="true"] {
-    background: var(--graphite);
-    color: var(--paper);
+    color: var(--ink);
+    font-weight: 600;
+    background-image: linear-gradient(var(--signal), var(--signal));
     box-shadow: none;
   }
 
@@ -3397,6 +3406,7 @@ input[type="datetime-local"] {
      geometry — 38 solid next to them looked inflated. */
   .tab-capture {
     order: 10;
+    align-self: center;
     margin-bottom: 0;
     width: 32px;
     height: 32px;
@@ -3408,6 +3418,7 @@ input[type="datetime-local"] {
   }
   .tab-capture:hover {
     background: var(--accent-strong);
+    color: var(--on-accent);
     filter: brightness(1.05);
   }
   .tab-capture .tab-capture-label {

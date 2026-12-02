@@ -49,7 +49,7 @@ export function tool<A>(
         if (/invalid (time|date)/i.test(e.message)) return fail(BAD_DATE);
       }
       console.error("[mcp] tool failed:", e);
-      return fail("Something went wrong on GMX Sales — try again.");
+      return fail("Something went wrong on Maximo Channel — try again.");
     }
   };
 }

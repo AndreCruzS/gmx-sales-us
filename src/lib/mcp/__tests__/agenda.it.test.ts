@@ -7,7 +7,7 @@ import { contextFor, useLocalStack } from "./it-helpers";
 const run = Date.now().toString(36);
 const text = (r: { content: { text: string }[] }) => r.content[0].text;
 const ONLY_ADMINS =
-  "In GMX Sales only an admin gives work to someone else, so I can't either. I can plan it for you instead, or an admin can hand it over.";
+  "In Maximo Channel only an admin gives work to someone else, so I can't either. I can plan it for you instead, or an admin can hand it over.";
 
 describe.skipIf(!process.env.MCP_IT)("agenda tools (local stack)", () => {
   let tj: AgentContext;

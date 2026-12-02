@@ -22,7 +22,7 @@ describe("loadMe", () => {
   it("rejects a token without org_id", async () => {
     const err = await loadMe(stub({}), { sub: "u1" }).catch((e) => e);
     expect(err).toBeInstanceOf(AgentAuthError);
-    expect(err.message).toBe("Your GMX Sales account has no active organisation.");
+    expect(err.message).toBe("Your Maximo Channel account has no active organisation.");
   });
   it("rejects when there is no active membership", async () => {
     await expect(loadMe(stub({}), claims)).rejects.toThrow("no active organisation");

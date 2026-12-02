@@ -129,7 +129,7 @@ export function registerDiscoveryTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "About me",
       description:
-        "Who the person is on GMX Sales: name, role, organisation, territory, email, today's date and weekday in their time zone, and which agent you are. Call it first when you need to resolve 'today', 'tomorrow' or 'this week', or to know whose records you are acting on.",
+        "Who the person is on Maximo Channel: name, role, organisation, territory, email, today's date and weekday in their time zone, and which agent you are. Call it first when you need to resolve 'today', 'tomorrow' or 'this week', or to know whose records you are acting on.",
       inputSchema: z.object({}),
     },
     tool<Record<string, never>>(getCtx, (ctx) => aboutMe(ctx)),
@@ -140,7 +140,7 @@ export function registerDiscoveryTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Platform guide",
       description:
-        "The rules of GMX Sales for agents: what can be recorded, the fields each record needs, how PK follow-ups are prioritised, what needs the person's confirmation, and what is not available yet. Read it once before your first write.",
+        "The rules of Maximo Channel for agents: what can be recorded, the fields each record needs, how PK follow-ups are prioritised, what needs the person's confirmation, and what is not available yet. Read it once before your first write.",
       inputSchema: z.object({}),
     },
     tool<Record<string, never>>(getCtx, () => platformGuide()),

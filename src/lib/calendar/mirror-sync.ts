@@ -105,7 +105,7 @@ function payloadFor(v: VisitRow, own: boolean): TeamEventPayload {
     title: mirrorTitle(v, own),
     description: [
       v.objective ? `Purpose: ${humanize(v.objective)}` : null,
-      "Your GMX agenda — changes are made in Maximo Sales.",
+      "Your GMX agenda — changes are made in Maximo Channel.",
     ]
       .filter(Boolean)
       .join("\n"),

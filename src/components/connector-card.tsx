@@ -61,7 +61,7 @@ export function ConnectorCard() {
 
   return (
     <section className="card card-pad aic-home" aria-label="AI connector">
-      <h2 className="aic-home-title">✦ Use GMX Sales from your AI agent</h2>
+      <h2 className="aic-home-title">✦ Use Maximo Channel from your AI agent</h2>
       <p className="aic-text">
         Connect Muse or Claude once. Then tell it about your day — &quot;left a PK at Big Creek,
         six people&quot; — and it records it here, as you.

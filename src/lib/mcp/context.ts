@@ -55,7 +55,7 @@ export async function loadMe(
   db: SupabaseClient<Database>,
   claims: Record<string, unknown>,
 ): Promise<Me> {
-  const noOrg = new AgentAuthError("Your GMX Sales account has no active organisation.");
+  const noOrg = new AgentAuthError("Your Maximo Channel account has no active organisation.");
   const sub = typeof claims.sub === "string" ? claims.sub : "";
   const orgId = typeof claims.org_id === "string" ? claims.org_id : "";
   if (!sub || !orgId) throw noOrg;

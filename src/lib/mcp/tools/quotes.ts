@@ -66,7 +66,7 @@ const NEEDS_ACTION =
 // neither tool had an owner. Same rule as a follow-up: only an admin (or an
 // assistant) gives one to a colleague, and only after the person's yes.
 const ONLY_ADMINS_GIVE =
-  "In GMX Sales only an admin gives a quote to someone else, so I can't either. I can record it in your name, or an admin can hand it over.";
+  "In Maximo Channel only an admin gives a quote to someone else, so I can't either. I can record it in your name, or an admin can hand it over.";
 const GIVES = "This records a quote in someone else's name.";
 
 /** An active colleague's name, or null when the id is not one. */

@@ -35,12 +35,12 @@ import { SwRegister } from "@/components/sw-register";
 import { TabBar } from "@/components/tab-bar";
 
 export const metadata: Metadata = {
-  title: "Maximo Sales",
+  title: "Maximo Channel",
   description: "Record once — update everything.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "Maximo Sales",
+    title: "Maximo Channel",
     statusBarStyle: "default",
   },
 };

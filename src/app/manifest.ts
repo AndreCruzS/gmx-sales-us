@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Maximo Sales",
-    short_name: "Maximo Sales",
+    name: "Maximo Channel",
+    short_name: "Maximo Channel",
     description: "Record once — update everything.",
     start_url: "/",
     display: "standalone",
