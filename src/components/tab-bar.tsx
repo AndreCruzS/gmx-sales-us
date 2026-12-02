@@ -25,7 +25,7 @@ import { isAdmin, manages } from "@/lib/domain/roles";
 import { underReps } from "./reps-menu";
 import { useReviewCount } from "@/lib/review/count";
 import { SyncBadge } from "./sync-badge";
-import { MaximoBadge, MaximoWordmark } from "./maximo-logo";
+import { MaximoBadge } from "./maximo-logo";
 import { SignOutButton } from "./sign-out";
 import { useAgentAccess } from "@/lib/mcp/use-agent-access";
 import {
@@ -305,13 +305,12 @@ export function TabBar() {
       )}
 
       <nav className="tabbar" aria-label="Primary">
-        {/* The brand opens the desk's top bar (Maximo identity, 2026-11-28).
+        {/* The brand opens the desk's top bar (Maximo identity, 2026-11-28): the
+            MW badge alone — badge plus wordmark was a logo twice (Andre, 12-02).
             The phone's bar has five slots and none to spare, so it is shown
             from 1024px only. */}
         <Link href="/" className="tabbar-brand" aria-label="Maximo Sales — home">
-          <MaximoBadge size={28} />
-          <MaximoWordmark height={15} />
-          <span className="tabbar-product">Sales</span>
+          <MaximoBadge size={32} />
         </Link>
         {[today].map(({ href, label, Icon }) => {
           const TabIcon = iconOf(label, Icon);

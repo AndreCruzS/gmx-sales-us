@@ -3315,18 +3315,9 @@ input[type="datetime-local"] {
 .tabbar-tools {
   display: none;
 }
-/* THE BRAND IN THE BAR: the wordmark, then the product in the data face —
-   "MAXIMO  SALES", the way the report's eyebrow reads. Desk only. */
+/* THE BRAND IN THE BAR: the MW badge alone (Andre, 2026-12-02). Desk only. */
 .tabbar-brand {
   display: none;
-}
-.tabbar-product,
-.login-product {
-  font-family: var(--font-data);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .login-brand {
   display: flex;
@@ -3334,9 +3325,6 @@ input[type="datetime-local"] {
   align-items: center;
   gap: 12px;
   color: var(--ink);
-}
-.login-product {
-  font-size: var(--text-sm);
 }
 /* Contacts is the desk's destination: on the phone a rep reaches a person
    through the account they stand in front of, and a sixth slot would crowd
@@ -3373,11 +3361,6 @@ input[type="datetime-local"] {
     gap: 10px;
     margin-right: 18px;
     color: var(--ink);
-  }
-  .tabbar-product {
-    font-size: var(--text-2xs);
-    padding-left: 10px;
-    border-left: 1px solid var(--sand);
   }
 
   .tab {
