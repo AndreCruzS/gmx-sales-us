@@ -3365,8 +3365,9 @@ input[type="datetime-local"] {
 
   /* THE DESK'S TABS ARE WORDS ON THE BAR, NOT CHIPS (Andre, 2026-12-02: the
      graphite fill was "fundão pretão"). The current one is ink, a weight up,
-     and stands on a thick stroke of the highlighter that rests on the bar's
-     own rule; the rest are muted and still 5.5:1. The stroke is a background,
+     and is underlined by a thick stroke of the highlighter, close under the
+     item and clear of the bar's rule (Andre: it belongs to the item, not to the
+     line below); the rest are muted and still 5.5:1. The stroke is a background,
      sized to the icon and the word, not to the tab's padding. */
   .tab {
     flex-direction: row;
@@ -3379,7 +3380,7 @@ input[type="datetime-local"] {
     font-size: var(--text-md);
     font-weight: 500;
     color: var(--muted);
-    background: linear-gradient(transparent, transparent) no-repeat 14px 100% /
+    background: linear-gradient(transparent, transparent) no-repeat 14px calc(100% - 9px) /
       calc(100% - 28px) 4px;
   }
   .tab-desk {
