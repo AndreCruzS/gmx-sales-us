@@ -144,6 +144,13 @@
   }
 }
 
+/* THE PAGE KEEPS ROOM FOR ITS SCROLLBAR, SHOWN OR NOT (Andre, 3 Dec). Without
+   it a list that grows past the window brings the scrollbar in and the whole
+   page steps a few pixels to the left; a filter that shortens the list steps it
+   back. Reserved, the content stays where it is. */
+html {
+  scrollbar-gutter: stable;
+}
 body {
   background: var(--surface-page);
   color: var(--ink-primary);
@@ -8891,7 +8898,7 @@ textarea.pkd-select {
 }
 .dw-eyebrow,
 .dw-label,
-.dw-kpis dt,
+.dw-kpi-label,
 .dw-facts dt,
 .dw-list-head {
   font-family: var(--font-fig);
@@ -8933,6 +8940,42 @@ textarea.pkd-select {
   line-height: 1.45;
   color: var(--graphite);
 }
+/* THE DEADLINE SET AT THE START, in sight on every step (Andre, 3 Dec): a
+   label, the date in the figure face, and how far it is. Late takes the alert
+   colour; a project with none says so instead of showing nothing. */
+.dw-deadline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dw-deadline-label {
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dw-deadline-date {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+.dw-deadline-note {
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+.dw-deadline[data-state="late"] .dw-deadline-date,
+.dw-deadline[data-state="late"] .dw-deadline-note {
+  color: var(--terra-deep);
+}
+.dw-deadline[data-state="none"] .dw-deadline-note {
+  color: var(--muted);
+}
 .dw-new {
   width: auto;
 }
@@ -8971,11 +9014,31 @@ textarea.pkd-select {
   box-shadow: inset 0 0 0 1px var(--graphite);
 }
 /* the highlighter as a fill: ink on yellow, never yellow as text */
-.dw-tag-prio,
+.dw-tag-act,
 .dw-prio-toggle[aria-pressed="true"] {
   background: var(--signal);
   box-shadow: none;
   color: var(--ink);
+}
+/* PRIORITY IS A QUIET MARK IN THE ALERT COLOUR (Andre, 3 Dec). Six solid
+   yellow tags down a list were six highlighters, and the highlighter only
+   works at ~1% of the page: the tag wears the alert tint (signal, thinned),
+   a size down, and leaves the solid yellow to the one thing to act on. */
+.dw-tag-prio {
+  padding: 3px 7px;
+  background: var(--warn-tint);
+  color: var(--ink);
+  font-weight: 500;
+}
+/* NEW: opened and not yet moved off the first step (Andre, 3 Dec). The same
+   small tag as Priority, in the neutral tone: it states where the project
+   stands, it is not a call to act, so it takes no alert colour. */
+.dw-tag-new {
+  padding: 3px 7px;
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--sand);
+  color: var(--graphite);
+  font-weight: 500;
 }
 
 /* ── The figures above the list: a line on a strong rule ── */
@@ -8987,16 +9050,31 @@ textarea.pkd-select {
   border-top: var(--rule-strong);
   border-bottom: 1px solid var(--sand);
 }
-.dw-kpis > div {
+/* A figure is a button: pressed, the list is what it counts. No box and no
+   fill — the highlighter under the figure in force is the whole mark, and the
+   label darkens under the pointer so it reads as something to press. */
+.dw-kpi {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
-}
-.dw-kpis dd {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
   color: var(--graphite);
 }
-.dw-kpis [data-warn] dd {
+.dw-kpi[data-warn] .fig-xl {
   color: var(--terra);
+}
+.dw-kpi:hover .dw-kpi-label,
+.dw-kpi[aria-pressed="true"] .dw-kpi-label {
+  color: var(--ink);
+}
+.dw-kpi:focus-visible {
+  outline: 2px solid var(--graphite);
+  outline-offset: 4px;
 }
 
 /* ── Filters ── */
@@ -9006,7 +9084,6 @@ textarea.pkd-select {
   align-items: center;
   gap: 8px;
 }
-.dw-filters select,
 .dw-field select,
 .dw-assign select {
   min-height: 42px;
@@ -9017,8 +9094,13 @@ textarea.pkd-select {
   background: var(--paper);
   color: var(--ink);
 }
-.dw-filters select {
-  flex: 1 1 140px;
+/* The narrowings are words that open a sheet, as everywhere else in the app
+   (Andre, 3 Dec): no boxes. They wrap on a phone instead of scrolling, since a
+   scrolling row would clip the sheet a chip opens. */
+.dw-filter-chips {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 .dw-check {
   display: inline-flex;
@@ -9038,6 +9120,15 @@ textarea.pkd-select {
   padding-block: 9px;
 }
 
+/* The pager under the list: the app's own, with room above it. */
+.pager.dw-pager {
+  padding-top: 14px;
+}
+.dw-pager .pager-btn {
+  width: 34px;
+  height: 34px;
+}
+
 /* ── The list: one wall a line ── */
 .dw-list {
   border-top: var(--rule-strong);
@@ -9051,7 +9142,7 @@ textarea.pkd-select {
   grid-template-areas:
     "wall days"
     "step step"
-    "with with";
+    "with due";
   gap: 8px 12px;
   padding: 14px 0;
   border-bottom: 1px solid var(--sand);
@@ -9080,6 +9171,28 @@ textarea.pkd-select {
 }
 .dw-row-days {
   grid-area: days;
+}
+.dw-row-due {
+  grid-area: due;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+/* the date is a figure; "in 4 days" and "No deadline" are words, in the text face */
+.dw-row-due .dw-row-meta {
+  font-family: var(--font-text);
+}
+/* past its day: the alert colour, as "overdue" beside it */
+.dw-row-due[data-state="late"],
+.dw-row-due[data-state="late"] .dw-row-meta {
+  color: var(--terra-deep);
+}
+.dw-row-due[data-state="late"] {
+  font-weight: 700;
 }
 .dw-row-wall,
 .dw-row-step,
@@ -9382,6 +9495,72 @@ textarea.pkd-select {
 .dw-comment-form textarea {
   resize: vertical;
 }
+/* "@" IN A COMMENT offers the people on the panel: the app's own sheet, under
+   a rule, hairlines between the names, the one the keyboard is on washed. */
+.dw-comment-box {
+  position: relative;
+  /* The form lines its children up at the start, so the box has to ask for the
+     whole width itself or the textarea stays as narrow as its own columns. */
+  align-self: stretch;
+}
+.dw-comment-box textarea {
+  display: block;
+  width: 100%;
+}
+.dw-mention-list {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 30;
+  width: min(320px, 100%);
+  max-height: 264px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--ink);
+  box-shadow: var(--shadow-float);
+}
+.dw-mention-list li + li {
+  border-top: 1px solid var(--sand);
+}
+.dw-mention-list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  color: var(--ink);
+}
+.dw-mention-list li[aria-selected="true"] button,
+.dw-mention-list button:hover {
+  background: var(--wash);
+}
+.dw-mention-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.dw-mention-team {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* A name called in a posted comment; the highlighter only when it is the reader. */
+.dw-mention {
+  font-weight: 600;
+  color: var(--ink);
+}
+.dw-mention[data-me] {
+  background: var(--warn-tint);
+  box-shadow: 0 0 0 2px var(--warn-tint);
+}
 .dw-history-list li {
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
@@ -9394,7 +9573,7 @@ textarea.pkd-select {
 
 @media (min-width: 640px) {
   .dw-kpis {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .dw-search {
     flex: 1 1 200px;
@@ -9491,18 +9670,14 @@ textarea.pkd-select {
   .dw-back:hover {
     color: var(--ink);
   }
-  .dw-filters select,
   .dw-field select,
   .dw-assign select {
     font-size: var(--text-md);
   }
-  .dw-filters select {
-    flex: 0 1 170px;
-  }
   .dw-list-head,
   .dw-row {
     display: grid;
-    grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.6fr) minmax(0, 1.1fr) 96px;
+    grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.6fr) minmax(0, 1.1fr) 104px 96px;
     grid-template-areas: none;
     align-items: center;
     gap: 16px;
@@ -9514,6 +9689,7 @@ textarea.pkd-select {
   .dw-row-wall,
   .dw-row-step,
   .dw-row-with,
+  .dw-row-due,
   .dw-row-days {
     grid-area: auto;
   }

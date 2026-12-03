@@ -20,7 +20,7 @@ import {
 } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
-import { canFinish } from "@/lib/walls/logic";
+import { canFinish, deadlineStanding, isNewWall } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallGeneral } from "./wall-general";
@@ -127,8 +127,10 @@ export function WallProject({ id }: { id: string }) {
     wall.parent_name,
     wall.region,
     wall.sales_rep_id && `Rep ${personName(wall.sales_rep_id, people)}`,
-    wall.target_deadline && `Due ${shortDate(wall.target_deadline, now)}`,
   ].filter(Boolean);
+  // The deadline set at the start stays in sight on every step, with how far
+  // it is: it used to be four quiet letters at the end of the line above.
+  const due = deadlineStanding(wall.target_deadline, now, !!wall.completed_at || !!wall.archived_at);
 
   return (
     <div className="dw-page dw-project">
@@ -140,6 +142,17 @@ export function WallProject({ id }: { id: string }) {
         <div>
           <h1 className="t-page">{wall.account_name}</h1>
           <p className="dw-sub">{sub.join(" · ")}</p>
+          <p className="dw-deadline" data-state={due.state}>
+            <span className="dw-deadline-label">Deadline</span>
+            {wall.target_deadline ? (
+              <>
+                <span className="dw-deadline-date">{shortDate(wall.target_deadline, now)}</span>
+                {due.note && <span className="dw-deadline-note">{due.note}</span>}
+              </>
+            ) : (
+              <span className="dw-deadline-note">not set</span>
+            )}
+          </p>
         </div>
         <div className="dw-head-actions">
           {wall.archived_at && <span className="tag">Archived</span>}
@@ -147,7 +160,10 @@ export function WallProject({ id }: { id: string }) {
             <span className="tag tag-solid">Finished {shortDate(wall.completed_at, now)}</span>
           )}
           {!wall.completed_at && !wall.archived_at && allClosed && (
-            <span className="tag dw-tag-prio">Ready to finish</span>
+            <span className="tag dw-tag-act">Ready to finish</span>
+          )}
+          {isNewWall({ ...wall, current_step_no: allClosed ? null : current }, defs) && (
+            <span className="tag dw-tag-new">New</span>
           )}
           {access.admin && !wall.archived_at && !wall.completed_at ? (
             <button

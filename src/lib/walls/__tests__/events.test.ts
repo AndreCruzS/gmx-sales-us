@@ -46,6 +46,17 @@ describe("personName", () => {
 describe("renderWallEvent", () => {
   const line = (e: WallEvent) => renderWallEvent(e, ctx);
   it("wall_created", () => expect(line(ev("wall_created"))).toBe("Alex Mattos started this wall"));
+  it("wall_imported names what the prototype called it and the stage it was in", () => {
+    expect(
+      line(
+        ev("wall_imported", {
+          actor_id: null,
+          params: { label: "Display Wall #014", stage: "Measurements received" },
+        }),
+      ),
+    ).toBe("Brought over from the prototype (Display Wall #014), where it was at “Measurements received”");
+    expect(line(ev("wall_imported", { actor_id: null }))).toBe("Brought over from the prototype");
+  });
   it("step_started by itself", () => {
     expect(line(ev("step_started", { step_no: 2, params: { auto: true } }))).toBe(
       "2 · Surfaces & Measurements started",

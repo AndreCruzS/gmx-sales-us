@@ -48,6 +48,13 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
   switch (e.kind) {
     case "wall_created":
       return `${who} started this wall`;
+    case "wall_imported": {
+      // Written by the import of the prototype's walls, not by a person. The
+      // stage is the prototype's own word for where the wall stood.
+      const label = p.label ? ` (${String(p.label)})` : "";
+      const stage = p.stage ? `, where it was at “${String(p.stage)}”` : "";
+      return `Brought over from the prototype${label}${stage}`;
+    }
     case "step_started":
       return p.auto === false ? `${who} started ${step} out of order` : `${step} started`;
     case "step_completed":

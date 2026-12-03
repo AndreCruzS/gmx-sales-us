@@ -9,23 +9,40 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
+import { ChipSelect } from "@/components/chip-select";
 import { PlusIcon, SearchIcon } from "@/components/icons";
+import { Pager, usePaged, usePageSize } from "@/components/pager";
 import { personName } from "@/lib/walls/events";
-import { daysLabel } from "@/lib/walls/format";
+import { daysLabel, shortDate } from "@/lib/walls/format";
 import {
   canStartWall,
   daysInStep,
+  deadlineStanding,
   dealerOf,
+  emptyListNote,
   filterWalls,
+  isNewWall,
   isOverdue,
   kpis,
   sortWalls,
   wallState,
+  wallsByStat,
+  wallsInView,
 } from "@/lib/walls/logic";
+import type { WallStat } from "@/lib/walls/logic";
 import type { WallBoardRow } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallRailMini } from "./wall-rail";
 import { wallSections } from "./wall-sidebar";
+
+const STATS: { stat: WallStat; label: string }[] = [
+  { stat: "total", label: "Total" },
+  { stat: "fresh", label: "New" },
+  { stat: "priority", label: "Priority" },
+  { stat: "inProgress", label: "In progress" },
+  { stat: "done", label: "Finished" },
+  { stat: "overdue", label: "Overdue" },
+];
 
 const uniq = (values: (string | null)[]) =>
   [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
@@ -40,9 +57,14 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
   const [stepNo, setStepNo] = useState("");
   const [q, setQ] = useState("");
   const [archived, setArchived] = useState(false);
+  const [stat, setStat] = useState<WallStat>("total");
 
   const rows = useMemo(() => board ?? [], [board]);
-  const live = useMemo(() => rows.filter((r) => archived || !r.archived_at), [rows, archived]);
+  // The archive is a view of its own; a pressed figure narrows the walls in play.
+  const live = useMemo(
+    () => (archived ? wallsInView(rows, true) : wallsByStat(rows, stat, defs, now)),
+    [rows, archived, stat, defs, now],
+  );
   const shown = useMemo(
     () =>
       sortWalls(
@@ -59,6 +81,10 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
     [live, region, dealer, repId, stepNo, q, priorityOnly, now],
   );
   const k = useMemo(() => kpis(rows, defs, now), [rows, defs, now]);
+  // A page at a time, as every list in the app (Andre, 3 Dec): the count under
+  // the list says how many there are, which a long scroll never does.
+  const size = usePageSize(15, 10);
+  const { slice, page, pages, from, setPage, total } = usePaged(shown, size);
 
   const stepName = (no: number | null) => defs.find((d) => d.step_no === no)?.name ?? "";
   const teamOf = (no: number | null) => {
@@ -94,69 +120,97 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
         {canStartWall(access, defs) && (
           <Link href="/walls/new" className="btn-secondary dw-new">
             <PlusIcon size={15} strokeWidth={2.5} />
-            New wall
+            New project
           </Link>
         )}
       </header>
 
-      <dl className="dw-kpis">
-        <div>
-          <dd className="fig-xl">
-            <span className="hl">{k.total}</span>
-          </dd>
-          <dt>Total</dt>
-        </div>
-        <div>
-          <dd className="fig-xl">{k.priority}</dd>
-          <dt>Priority</dt>
-        </div>
-        <div>
-          <dd className="fig-xl">{k.inProgress}</dd>
-          <dt>In progress</dt>
-        </div>
-        <div>
-          <dd className="fig-xl">{k.done}</dd>
-          <dt>Finished</dt>
-        </div>
-        <div data-warn={k.overdue > 0 || undefined}>
-          <dd className="fig-xl">{k.overdue}</dd>
-          <dt>Overdue</dt>
-        </div>
-      </dl>
+      {/* THE FIGURES ARE ALSO THE QUICKEST FILTER (Andre, 3 Dec): press one and
+          the list is the projects it counts; press it again, or Total, for all
+          of them. The highlighter marks the one in force. */}
+      <div className="dw-kpis" role="group" aria-label="Narrow the list by a figure">
+        {STATS.map(({ stat: s, label }) => {
+          const on = !archived && stat === s;
+          return (
+            <button
+              key={s}
+              type="button"
+              className="dw-kpi"
+              aria-pressed={on}
+              data-warn={(s === "overdue" && k.overdue > 0) || undefined}
+              onClick={() => {
+                setArchived(false);
+                setStat(stat === s && !archived ? "total" : s);
+              }}
+            >
+              <span className="fig-xl">{on ? <span className="hl">{k[s]}</span> : k[s]}</span>
+              <span className="dw-kpi-label">{label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       <div className="dw-filters">
-        <select aria-label="Region" value={region} onChange={(e) => setRegion(e.target.value)}>
-          <option value="">Every region</option>
-          {uniq(live.map((r) => r.region)).map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-        <select aria-label="Dealer" value={dealer} onChange={(e) => setDealer(e.target.value)}>
-          <option value="">Every dealer</option>
-          {uniq(live.map((r) => dealerOf(r))).map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-        <select aria-label="Sales rep" value={repId} onChange={(e) => setRepId(e.target.value)}>
-          <option value="">Every rep</option>
-          {uniq(live.map((r) => r.sales_rep_id)).map((id) => (
-            <option key={id} value={id}>
-              {personName(id, people)}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Step" value={stepNo} onChange={(e) => setStepNo(e.target.value)}>
-          <option value="">Every step</option>
-          {defs.map((d) => (
-            <option key={d.step_no} value={d.step_no}>
-              {d.step_no} · {d.name}
-            </option>
-          ))}
-        </select>
-        <label className="dw-check">
-          <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-          Archived
-        </label>
+        {/* The app's own dropdown, a word that opens a sheet (Andre, 3 Dec):
+            native selects were boxes among words. Each choice says how many
+            walls it holds. */}
+        <div className="chip-row dw-filter-chips">
+          <ChipSelect
+            label="Narrow to one region"
+            allLabel="Every region"
+            value={region}
+            options={uniq(live.map((r) => r.region)).map((v) => ({
+              id: v,
+              label: v,
+              hint: String(live.filter((r) => r.region === v).length),
+            }))}
+            onChange={setRegion}
+          />
+          <ChipSelect
+            label="Narrow to one dealer"
+            allLabel="Every dealer"
+            value={dealer}
+            options={uniq(live.map((r) => dealerOf(r))).map((v) => ({
+              id: v,
+              label: v,
+              hint: String(live.filter((r) => dealerOf(r) === v).length),
+            }))}
+            onChange={setDealer}
+          />
+          <ChipSelect
+            label="Narrow to one sales rep"
+            allLabel="Every rep"
+            value={repId}
+            options={uniq(live.map((r) => r.sales_rep_id)).map((id) => ({
+              id,
+              label: personName(id, people),
+              hint: String(live.filter((r) => r.sales_rep_id === id).length),
+            }))}
+            onChange={setRepId}
+          />
+          <ChipSelect
+            label="Narrow to one step"
+            allLabel="Every step"
+            value={stepNo}
+            options={defs.map((d) => ({
+              id: String(d.step_no),
+              label: `${d.step_no} · ${d.name}`,
+              hint: String(live.filter((r) => r.current_step_no === d.step_no).length),
+            }))}
+            onChange={setStepNo}
+          />
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={archived}
+            onClick={() => {
+              setStat("total");
+              setArchived((v) => !v);
+            }}
+          >
+            Archived
+          </button>
+        </div>
         <label className="search-field dw-search">
           <SearchIcon size={16} />
           <input
@@ -174,66 +228,92 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
           Loading the walls…
         </p>
       ) : shown.length === 0 ? (
-        <p className="dw-note">
-          {rows.length === 0
-            ? "No display wall yet."
-            : priorityOnly && live.every((r) => !r.priority)
-              ? "No wall is marked as priority."
-              : "No wall matches these filters."}
-        </p>
+        <p className="dw-note">{emptyListNote({ rows, live, archivedView: archived, priorityOnly })}</p>
       ) : (
-        <div className="dw-list" role="table" aria-label="Display walls">
-          <div className="dw-list-head" role="row">
-            <span role="columnheader">Wall</span>
-            <span role="columnheader">Step</span>
-            <span role="columnheader">With</span>
-            <span role="columnheader" className="dw-num">
-              On it
-            </span>
+        <>
+          <div className="dw-list" role="table" aria-label="Display wall projects">
+            <div className="dw-list-head" role="row">
+              <span role="columnheader">Project</span>
+              <span role="columnheader">Step</span>
+              <span role="columnheader">With</span>
+              <span role="columnheader">Deadline</span>
+              <span role="columnheader" className="dw-num">
+                On it
+              </span>
+            </div>
+            {slice.map((r) => {
+              const state = wallState(r);
+              const days = daysInStep(r, now);
+              const overdue = isOverdue(r, defs, now);
+              const due = deadlineStanding(r.target_deadline, now, state === "done" || state === "archived");
+              return (
+                <Link key={r.id} href={`/walls/${r.id}`} className="dw-row" role="row" data-state={state}>
+                  <span role="cell" className="dw-row-wall">
+                    <span className="dw-row-name">
+                      {r.account_name}
+                      {isNewWall(r, defs) && <span className="tag dw-tag-new">New</span>}
+                      {r.priority && state !== "done" && <span className="tag dw-tag-prio">Priority</span>}
+                    </span>
+                    <span className="dw-row-meta">
+                      {[
+                        r.code,
+                        r.legacy_label,
+                        r.region,
+                        r.sales_rep_id && personName(r.sales_rep_id, people),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                  <span role="cell" className="dw-row-step">
+                    <span className="dw-row-where">{where(r)}</span>
+                    <WallRailMini steps={r.steps} />
+                  </span>
+                  <span role="cell" className="dw-row-with">
+                    {state === "open" ? (
+                      <>
+                        {teamOf(r.current_step_no)}
+                        {r.current_assignee_id && (
+                          <span className="dw-row-meta">{personName(r.current_assignee_id, people)}</span>
+                        )}
+                      </>
+                    ) : state === "ready" ? (
+                      "An admin"
+                    ) : (
+                      ""
+                    )}
+                  </span>
+                  <span role="cell" className="dw-row-due" data-state={due.state}>
+                    {r.target_deadline ? (
+                      <>
+                        {shortDate(r.target_deadline, now)}
+                        {due.note && <span className="dw-row-meta">{due.note}</span>}
+                      </>
+                    ) : (
+                      <span className="dw-row-meta">No deadline</span>
+                    )}
+                  </span>
+                  <span role="cell" className="dw-row-days dw-num" data-overdue={overdue || undefined}>
+                    {state === "open" && days !== null ? daysLabel(days) : ""}
+                    {overdue && <span className="dw-row-late">overdue</span>}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
-          {shown.map((r) => {
-            const state = wallState(r);
-            const days = daysInStep(r, now);
-            const overdue = isOverdue(r, defs, now);
-            return (
-              <Link key={r.id} href={`/walls/${r.id}`} className="dw-row" role="row" data-state={state}>
-                <span role="cell" className="dw-row-wall">
-                  <span className="dw-row-name">
-                    {r.account_name}
-                    {r.priority && state !== "done" && <span className="tag dw-tag-prio">Priority</span>}
-                  </span>
-                  <span className="dw-row-meta">
-                    {[r.code, r.legacy_label, r.region, r.sales_rep_id && personName(r.sales_rep_id, people)]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </span>
-                <span role="cell" className="dw-row-step">
-                  <span className="dw-row-where">{where(r)}</span>
-                  <WallRailMini steps={r.steps} />
-                </span>
-                <span role="cell" className="dw-row-with">
-                  {state === "open" ? (
-                    <>
-                      {teamOf(r.current_step_no)}
-                      {r.current_assignee_id && (
-                        <span className="dw-row-meta">{personName(r.current_assignee_id, people)}</span>
-                      )}
-                    </>
-                  ) : state === "ready" ? (
-                    "An admin"
-                  ) : (
-                    ""
-                  )}
-                </span>
-                <span role="cell" className="dw-row-days dw-num" data-overdue={overdue || undefined}>
-                  {state === "open" && days !== null ? daysLabel(days) : ""}
-                  {overdue && <span className="dw-row-late">overdue</span>}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
+          {pages > 1 && (
+            <Pager
+              className="dw-pager"
+              page={page}
+              pages={pages}
+              from={from}
+              shown={slice.length}
+              total={total}
+              status={`${from + 1}–${from + slice.length} of ${total} projects · page ${page + 1} of ${pages}`}
+              onPage={setPage}
+            />
+          )}
+        </>
       )}
     </div>
   );

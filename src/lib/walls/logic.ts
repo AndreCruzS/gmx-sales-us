@@ -7,6 +7,7 @@
 
 import type {
   StepAction,
+  StepStatus,
   WallAccess,
   WallBoardRow,
   WallStep,
@@ -58,23 +59,66 @@ export function isOverdue(w: WallBoardRow, defs: WallStepDef[], now: Date): bool
 export interface WallKpis {
   total: number;
   priority: number;
+  /** Still on the very first step: opened, not yet moved forward. */
+  fresh: number;
   inProgress: number;
   done: number;
   overdue: number;
 }
 
+/**
+ * NEW (Andre, 3 Dec): a project is new from the moment it is opened until it
+ * moves forward and leaves the very first step. The first step is the lowest
+ * step number the organisation has, never a step's name.
+ */
+export function isNewWall(
+  w: Lifecycle & Pick<WallBoardRow, "current_step_no">,
+  defs: readonly Pick<WallStepDef, "step_no">[],
+): boolean {
+  if (defs.length === 0 || wallState(w) !== "open") return false;
+  return w.current_step_no === Math.min(...defs.map((d) => d.step_no));
+}
+
+export type WallStat = keyof WallKpis;
+
+/**
+ * What each figure counts. ONE table for the count and for the filter a
+ * pressed figure applies (Andre, 3 Dec: "os stats podem performar como
+ * filtros"), so the list under a figure can never hold a different number of
+ * projects than the figure says.
+ */
+const STAT_TEST: Record<WallStat, (r: WallBoardRow, defs: WallStepDef[], now: Date) => boolean> = {
+  total: () => true,
+  fresh: (r, defs) => isNewWall(r, defs),
+  // the priorities still to chase: a finished one is done, not waiting
+  priority: (r) => r.priority && !r.completed_at,
+  inProgress: (r) => !r.completed_at,
+  done: (r) => !!r.completed_at,
+  overdue: (r, defs, now) => isOverdue(r, defs, now),
+};
+
 /** The line of figures above the list. Archived walls count nowhere. */
 export function kpis(rows: WallBoardRow[], defs: WallStepDef[], now: Date): WallKpis {
   const live = rows.filter((r) => !r.archived_at);
-  const done = live.filter((r) => r.completed_at).length;
+  const count = (stat: WallStat) => live.filter((r) => STAT_TEST[stat](r, defs, now)).length;
   return {
-    total: live.length,
-    // the priorities still to chase: a finished one is done, not waiting
-    priority: live.filter((r) => r.priority && !r.completed_at).length,
-    inProgress: live.length - done,
-    done,
-    overdue: live.filter((r) => isOverdue(r, defs, now)).length,
+    total: count("total"),
+    fresh: count("fresh"),
+    priority: count("priority"),
+    inProgress: count("inProgress"),
+    done: count("done"),
+    overdue: count("overdue"),
   };
+}
+
+/** The projects a figure counts, out of the ones in play. */
+export function wallsByStat(
+  rows: readonly WallBoardRow[],
+  stat: WallStat,
+  defs: WallStepDef[],
+  now: Date,
+): WallBoardRow[] {
+  return rows.filter((r) => !r.archived_at && STAT_TEST[stat](r, defs, now));
 }
 
 /** The dealer a wall is filed under: its banner, or the yard when it has none. */
@@ -159,4 +203,74 @@ export function canStartWall(access: WallAccess, defs: WallStepDef[]): boolean {
   if (!access.member) return false;
   const first = defs.find((d) => d.step_no === 1);
   return access.admin || (first !== undefined && access.teamIds.includes(first.team_id));
+}
+
+/**
+ * What the rail writes under a step: a dash before it starts, the days it has
+ * been open, the days it took. A step completed with no start on record (a
+ * wall brought over from the prototype) shows the tick alone — the prototype
+ * never recorded how long it took, and "0d" would be a number nobody measured.
+ */
+export function railFigure(
+  status: StepStatus,
+  startedAt: string | null,
+  finishedAt: string | null,
+  now: Date,
+): string {
+  if (status === "pending") return "—";
+  const mark = status === "completed" ? "✓" : "●";
+  if (!startedAt) return status === "completed" ? mark : `${mark} 0d`;
+  const end = finishedAt ? Date.parse(finishedAt) : now.getTime();
+  return `${mark} ${Math.max(0, Math.floor((end - Date.parse(startedAt)) / DAY))}d`;
+}
+
+/**
+ * The Archived chip is a VIEW, not an addition (Andre, 3 Dec): on, the list is
+ * the archive and nothing else; off, the walls in play.
+ */
+export function wallsInView<T extends Pick<WallBoardRow, "archived_at">>(
+  rows: readonly T[],
+  archivedView: boolean,
+): T[] {
+  return rows.filter((r) => (archivedView ? !!r.archived_at : !r.archived_at));
+}
+
+/** What an empty list says, so that "none yet" is never mistaken for "hidden by a filter". */
+export function emptyListNote(a: {
+  rows: readonly Pick<WallBoardRow, "archived_at">[];
+  live: readonly Pick<WallBoardRow, "priority">[];
+  archivedView: boolean;
+  priorityOnly: boolean;
+}): string {
+  if (a.archivedView) {
+    return a.live.length === 0
+      ? "No archived project for now."
+      : "No archived project matches these filters.";
+  }
+  if (a.rows.length === 0) return "No display wall yet.";
+  if (a.priorityOnly && a.live.every((r) => !r.priority)) return "No wall is marked as priority.";
+  return "No wall matches these filters.";
+}
+
+export interface DeadlineStanding {
+  state: "none" | "ahead" | "today" | "late" | "closed";
+  /** "in 4 days", "tomorrow", "today", "3 days late"; empty when there is nothing to count. */
+  note: string;
+}
+
+/**
+ * THE DEADLINE SET WHEN THE PROJECT WAS OPENED, read against today (Andre, 3
+ * Dec: it must stay in sight on every step, not only in step 1's fields). A
+ * bare date is a whole day on the reader's own calendar, as isOverdue reads it.
+ */
+export function deadlineStanding(deadline: string | null, now: Date, closed: boolean): DeadlineStanding {
+  if (!deadline) return { state: "none", note: "" };
+  if (closed) return { state: "closed", note: "" };
+  const [y, m, d] = deadline.slice(0, 10).split("-").map(Number);
+  const due = new Date(y, m - 1, d).getTime();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const days = Math.round((due - today) / DAY);
+  if (days === 0) return { state: "today", note: "today" };
+  if (days > 0) return { state: "ahead", note: days === 1 ? "tomorrow" : `in ${days} days` };
+  return { state: "late", note: days === -1 ? "1 day late" : `${-days} days late` };
 }

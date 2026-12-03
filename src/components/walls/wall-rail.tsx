@@ -4,6 +4,7 @@
 // a line of the list, and the rail at the top of a project, which is also that
 // page's menu — pick a step and its section is what the page shows.
 
+import { railFigure } from "@/lib/walls/logic";
 import type { StepStatus, WallStep, WallStepDef, WallTeam } from "@/lib/walls/types";
 
 const STATUS_WORD: Record<StepStatus, string> = {
@@ -23,12 +24,6 @@ export function WallRailMini({ steps }: { steps: { no: number; status: StepStatu
       ))}
     </span>
   );
-}
-
-function days(from: string | null, to: string | null, now: Date): number | null {
-  if (!from) return null;
-  const end = to ? Date.parse(to) : now.getTime();
-  return Math.max(0, Math.floor((end - Date.parse(from)) / 86_400_000));
 }
 
 export function WallRail({
@@ -51,9 +46,7 @@ export function WallRail({
       {defs.map((d) => {
         const s = steps.find((x) => x.step_no === d.step_no);
         const status: StepStatus = s?.status ?? "pending";
-        const n = days(s?.started_at ?? null, s?.finished_at ?? null, now);
-        const figure =
-          status === "pending" ? "—" : `${status === "completed" ? "✓" : "●"} ${n ?? 0}d`;
+        const figure = railFigure(status, s?.started_at ?? null, s?.finished_at ?? null, now);
         return (
           <button
             key={d.step_no}

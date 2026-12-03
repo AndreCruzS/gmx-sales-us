@@ -4,12 +4,18 @@ import {
   canFinish,
   canStartWall,
   daysInStep,
+  deadlineStanding,
   filterWalls,
+  isNewWall,
   isOverdue,
+  emptyListNote,
   kpis,
+  railFigure,
   sortWalls,
   stepActions,
   wallState,
+  wallsByStat,
+  wallsInView,
 } from "../logic";
 import type { WallAccess, WallBoardRow, WallStep, WallStepDef } from "../types";
 
@@ -126,7 +132,7 @@ describe("kpis", () => {
     const k = kpis(rows, DEFS, NOW);
     // "f" is a priority wall that is finished: it counts as done, and no longer
     // as a priority to chase (the sidebar's count says the same).
-    expect(k).toEqual({ total: 5, priority: 1, inProgress: 3, done: 2, overdue: 1 });
+    expect(k).toEqual({ total: 5, fresh: 0, priority: 1, inProgress: 3, done: 2, overdue: 1 });
     expect(k.done + k.inProgress).toBe(k.total);
   });
 });
@@ -237,5 +243,139 @@ describe("canFinish / canStartWall", () => {
     expect(canStartWall(access({ teamIds: ["team-1"] }), DEFS)).toBe(true);
     expect(canStartWall(access({ admin: true }), DEFS)).toBe(true);
     expect(canStartWall(access({ teamIds: ["team-3"] }), DEFS)).toBe(false);
+  });
+});
+
+describe("railFigure", () => {
+  const now = new Date("2026-12-03T12:00:00Z");
+  it("a step not started shows a dash", () => {
+    expect(railFigure("pending", null, null, now)).toBe("—");
+  });
+  it("a step in progress counts its days up to now", () => {
+    expect(railFigure("in_progress", "2026-12-01T12:00:00Z", null, now)).toBe("● 2d");
+  });
+  it("a completed step shows how long it took", () => {
+    expect(railFigure("completed", "2026-11-20T12:00:00Z", "2026-11-25T12:00:00Z", now)).toBe("✓ 5d");
+  });
+  it("a completed step with no start on record shows the tick alone, never an invented 0d", () => {
+    expect(railFigure("completed", null, "2026-11-25T12:00:00Z", now)).toBe("✓");
+  });
+});
+
+describe("the Archived view", () => {
+  const rows = [
+    row({ id: "a" }),
+    row({ id: "b", archived_at: "2026-11-30T12:00:00Z" }),
+    row({ id: "c", priority: true }),
+  ];
+  it("off: the walls in play, none of the archived", () => {
+    expect(wallsInView(rows, false).map((r) => r.id)).toEqual(["a", "c"]);
+  });
+  it("on: the archived walls and nothing else", () => {
+    expect(wallsInView(rows, true).map((r) => r.id)).toEqual(["b"]);
+  });
+  it("says there is none yet when nothing was ever archived", () => {
+    const live = wallsInView([rows[0]], true);
+    expect(emptyListNote({ rows: [rows[0]], live, archivedView: true, priorityOnly: false })).toBe(
+      "No archived project for now.",
+    );
+  });
+  it("tells an empty archive from filters that hide what is in it", () => {
+    const live = wallsInView(rows, true);
+    expect(emptyListNote({ rows, live, archivedView: true, priorityOnly: false })).toBe(
+      "No archived project matches these filters.",
+    );
+  });
+  it("keeps the other three notes as they were", () => {
+    expect(emptyListNote({ rows: [], live: [], archivedView: false, priorityOnly: false })).toBe(
+      "No display wall yet.",
+    );
+    const noPrio = [rows[0]];
+    expect(emptyListNote({ rows: noPrio, live: noPrio, archivedView: false, priorityOnly: true })).toBe(
+      "No wall is marked as priority.",
+    );
+    expect(emptyListNote({ rows, live: wallsInView(rows, false), archivedView: false, priorityOnly: false })).toBe(
+      "No wall matches these filters.",
+    );
+  });
+});
+
+describe("a new project", () => {
+  // DEFS starts at step 1; a wall is new for as long as it has not left it.
+  const first = Math.min(...DEFS.map((d) => d.step_no));
+  it("is new while it stands on the very first step", () => {
+    expect(isNewWall(row({ current_step_no: first }), DEFS)).toBe(true);
+  });
+  it("stops being new the moment it moves forward", () => {
+    expect(isNewWall(row({ current_step_no: first + 1 }), DEFS)).toBe(false);
+  });
+  it("is not new once finished, archived, or waiting only to be finished", () => {
+    expect(isNewWall(row({ current_step_no: first, completed_at: daysAgo(1) }), DEFS)).toBe(false);
+    expect(isNewWall(row({ current_step_no: first, archived_at: daysAgo(1) }), DEFS)).toBe(false);
+    expect(isNewWall(row({ current_step_no: null }), DEFS)).toBe(false);
+  });
+  it("goes by the lowest step number, never by a step's name", () => {
+    const defs = DEFS.map((d) => ({ ...d, step_no: d.step_no + 10, name: "Renamed" }));
+    expect(isNewWall(row({ current_step_no: first + 10 }), defs)).toBe(true);
+    expect(isNewWall(row({ current_step_no: first }), defs)).toBe(false);
+  });
+  it("is counted on the line of figures", () => {
+    const rows = [
+      row({ id: "a", current_step_no: first }),
+      row({ id: "b", current_step_no: first, priority: true }),
+      row({ id: "c", current_step_no: first + 1 }),
+      row({ id: "d", current_step_no: first, archived_at: daysAgo(1) }),
+    ];
+    expect(kpis(rows, DEFS, NOW).fresh).toBe(2);
+  });
+});
+
+describe("a figure pressed is a filter", () => {
+  const rows = [
+    row({ id: "new", current_step_no: 1, current_step_started_at: daysAgo(1) }),
+    row({ id: "prio", priority: true }),
+    row({ id: "late", current_step_started_at: daysAgo(20) }),
+    row({ id: "done", completed_at: daysAgo(3), current_step_no: null }),
+    row({ id: "done-prio", priority: true, completed_at: daysAgo(9), current_step_no: null }),
+  ];
+  const ids = (stat: Parameters<typeof wallsByStat>[1]) =>
+    wallsByStat(rows, stat, DEFS, NOW).map((r) => r.id);
+  it("Total narrows nothing", () => {
+    expect(ids("total")).toEqual(["new", "prio", "late", "done", "done-prio"]);
+  });
+  it("each figure keeps the projects it counts", () => {
+    expect(ids("fresh")).toEqual(["new"]);
+    expect(ids("priority")).toEqual(["prio"]);
+    expect(ids("inProgress")).toEqual(["new", "prio", "late"]);
+    expect(ids("done")).toEqual(["done", "done-prio"]);
+    expect(ids("overdue")).toEqual(["late"]);
+  });
+  it("never shows a different number of projects than the figure says", () => {
+    const k = kpis(rows, DEFS, NOW);
+    for (const stat of ["total", "fresh", "priority", "inProgress", "done", "overdue"] as const) {
+      expect(ids(stat)).toHaveLength(k[stat]);
+    }
+  });
+});
+
+describe("the deadline set at the start", () => {
+  // read on the reader's own calendar, as isOverdue reads it
+  const now = new Date(2026, 11, 3, 15, 0, 0);
+  it("says how far ahead it is", () => {
+    expect(deadlineStanding("2026-12-07", now, false)).toEqual({ state: "ahead", note: "in 4 days" });
+    expect(deadlineStanding("2026-12-04", now, false)).toEqual({ state: "ahead", note: "tomorrow" });
+  });
+  it("is today on its own day, not late", () => {
+    expect(deadlineStanding("2026-12-03", now, false)).toEqual({ state: "today", note: "today" });
+  });
+  it("says how late once the day is over", () => {
+    expect(deadlineStanding("2026-12-02", now, false)).toEqual({ state: "late", note: "1 day late" });
+    expect(deadlineStanding("2026-11-30", now, false)).toEqual({ state: "late", note: "3 days late" });
+  });
+  it("a finished or archived project keeps the date and stops counting", () => {
+    expect(deadlineStanding("2026-11-30", now, true)).toEqual({ state: "closed", note: "" });
+  });
+  it("none was set", () => {
+    expect(deadlineStanding(null, now, false)).toEqual({ state: "none", note: "" });
   });
 });

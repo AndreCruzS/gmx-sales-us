@@ -48,7 +48,7 @@ export default function NewWallPage() {
 
   if (!canStartWall(access, defs)) {
     return (
-      <p className="dw-note">Only the Sales team or a Display Walls admin starts a wall.</p>
+      <p className="dw-note">Only the Sales team or a Display Walls admin starts a project.</p>
     );
   }
 
@@ -73,7 +73,7 @@ export default function NewWallPage() {
       await reloadBoard().catch(() => undefined);
       router.replace(`/walls/${id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The wall could not be started");
+      setError(err instanceof Error ? err.message : "The project could not be started");
       setBusy(false);
     }
   }
@@ -81,7 +81,7 @@ export default function NewWallPage() {
   return (
     <form className="dw-page dw-form" onSubmit={submit}>
       <header className="dw-head">
-        <h1 className="t-page">New wall</h1>
+        <h1 className="t-page">New project</h1>
       </header>
 
       <section className="dw-field">
@@ -195,7 +195,7 @@ export default function NewWallPage() {
       )}
 
       <button type="submit" className="btn-primary" disabled={!account || busy}>
-        {busy ? "Starting…" : "Start the wall"}
+        {busy ? "Starting…" : "Start the project"}
       </button>
     </form>
   );
