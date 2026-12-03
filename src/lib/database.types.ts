@@ -7066,6 +7066,126 @@ export type Database = {
           },
         ]
       }
+      wall_files: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          doc_id: string
+          file_name: string
+          height_px: number | null
+          id: string
+          kind: string
+          mime_type: string
+          org_id: string
+          size_bytes: number
+          storage_path: string
+          surface_id: string | null
+          thumb_path: string | null
+          updated_at: string
+          version_no: number
+          view_path: string | null
+          wall_id: string
+          width_px: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          doc_id: string
+          file_name: string
+          height_px?: number | null
+          id?: string
+          kind: string
+          mime_type: string
+          org_id: string
+          size_bytes: number
+          storage_path: string
+          surface_id?: string | null
+          thumb_path?: string | null
+          updated_at?: string
+          version_no?: number
+          view_path?: string | null
+          wall_id: string
+          width_px?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          doc_id?: string
+          file_name?: string
+          height_px?: number | null
+          id?: string
+          kind?: string
+          mime_type?: string
+          org_id?: string
+          size_bytes?: number
+          storage_path?: string
+          surface_id?: string | null
+          thumb_path?: string | null
+          updated_at?: string
+          version_no?: number
+          view_path?: string | null
+          wall_id?: string
+          width_px?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_files_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_files_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_files_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_files_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_files_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_files_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_files_surface_id_fkey"
+            columns: ["surface_id"]
+            isOneToOne: false
+            referencedRelation: "wall_surfaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_files_wall_id_fkey"
+            columns: ["wall_id"]
+            isOneToOne: false
+            referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wall_member_teams: {
         Row: {
           created_at: string
@@ -7359,6 +7479,104 @@ export type Database = {
           },
           {
             foreignKeyName: "wall_steps_wall_id_fkey"
+            columns: ["wall_id"]
+            isOneToOne: false
+            referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wall_surfaces: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          depth_in: number | null
+          height_in: number | null
+          id: string
+          kind: string
+          name: string
+          notes: string | null
+          org_id: string
+          position: number
+          updated_at: string
+          wall_id: string
+          width_in: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          depth_in?: number | null
+          height_in?: number | null
+          id?: string
+          kind?: string
+          name: string
+          notes?: string | null
+          org_id: string
+          position: number
+          updated_at?: string
+          wall_id: string
+          width_in?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          depth_in?: number | null
+          height_in?: number | null
+          id?: string
+          kind?: string
+          name?: string
+          notes?: string | null
+          org_id?: string
+          position?: number
+          updated_at?: string
+          wall_id?: string
+          width_in?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_surfaces_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_surfaces_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_surfaces_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_surfaces_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_surfaces_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_surfaces_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_surfaces_wall_id_fkey"
             columns: ["wall_id"]
             isOneToOne: false
             referencedRelation: "walls"
@@ -9712,6 +9930,24 @@ export type Database = {
         Returns: string
       }
       wall_detail: { Args: { p_wall_id: string }; Returns: Json }
+      wall_file_add: {
+        Args: {
+          p_ext: string
+          p_file_name: string
+          p_has_view: boolean
+          p_height_px: number
+          p_id: string
+          p_kind: string
+          p_mime_type: string
+          p_replaces_id?: string
+          p_size_bytes: number
+          p_surface_id: string
+          p_wall_id: string
+          p_width_px: number
+        }
+        Returns: string
+      }
+      wall_file_remove: { Args: { p_file_id: string }; Returns: string[] }
       wall_finish: { Args: { p_wall_id: string }; Returns: undefined }
       wall_me: { Args: never; Returns: Json }
       wall_people: {
@@ -9738,6 +9974,11 @@ export type Database = {
       wall_step_assign: {
         Args: { p_assignee_id: string; p_step_no: number; p_wall_id: string }
         Returns: undefined
+      }
+      wall_surface_remove: { Args: { p_surface_id: string }; Returns: string[] }
+      wall_surface_save: {
+        Args: { p_patch: Json; p_surface_id: string; p_wall_id: string }
+        Returns: string
       }
       wall_update: {
         Args: { p_patch: Json; p_wall_id: string }
