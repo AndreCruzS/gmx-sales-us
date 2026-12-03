@@ -6169,7 +6169,9 @@ input[type="datetime-local"] {
   gap: 10px;
   margin-right: auto;
 }
-/* The checkbox menu (check-menu.tsx): a quiet button, a short list. */
+/* The checkbox menu (check-menu.tsx), in the chip's voice (2026-12-03): a word
+   with its chevron, ink over the yellow stroke while something is ticked; the
+   list is the same sheet under a rule that a chip-select opens. */
 .ckm {
   position: relative;
 }
@@ -6177,47 +6179,57 @@ input[type="datetime-local"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 6px 10px 6px 12px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-control);
-  background: var(--surface-card);
-  color: var(--ink-primary);
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: transparent linear-gradient(transparent, transparent) no-repeat 14px
+    calc(100% - 6px) / calc(100% - 28px) 4px;
+  color: var(--muted);
   font-size: var(--text-sm);
+  font-weight: 500;
   cursor: pointer;
 }
+.ckm-btn:hover,
+.ckm-btn[aria-expanded="true"] {
+  color: var(--ink);
+  background-image: linear-gradient(var(--sand), var(--sand));
+}
 .ckm-btn[data-on] {
-  border-color: var(--accent);
-  background: var(--surface-accent);
-  color: var(--accent-ink);
+  color: var(--ink);
   font-weight: 600;
+  background-image: linear-gradient(var(--signal), var(--signal));
 }
 .ckm-btn svg {
   width: 12px;
   height: 12px;
-  color: var(--ink-muted);
+  color: currentColor;
+  transition: transform 120ms ease;
+}
+.ckm-btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 .ckm-pop {
   position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
+  top: calc(100% + 2px);
+  left: 14px;
   z-index: 30;
   display: flex;
   flex-direction: column;
   min-width: 210px;
-  padding: 6px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-card);
-  background: var(--surface-card);
+  border-top: 2px solid var(--ink);
+  background: var(--paper);
   box-shadow: var(--shadow-float);
+}
+.ckm-opt + .ckm-opt {
+  border-top: 1px solid var(--rule);
 }
 .ckm-opt {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
-  padding: 4px 8px;
-  border-radius: var(--r-tag);
+  min-height: 40px;
+  padding: 6px 14px;
   font-size: var(--text-sm);
   color: var(--ink-primary);
   cursor: pointer;
@@ -6239,14 +6251,16 @@ input[type="datetime-local"] {
 }
 .ckm-clear {
   align-self: flex-start;
-  margin: 4px 8px 2px;
+  margin: 8px 14px;
   font-size: var(--text-xs);
 }
 .dl-owe-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 4px var(--block-inset) 12px;
+  gap: 4px 0;
+  padding: 0 var(--block-inset) 8px;
+  /* steps back by the menus' padding: the first word at the content edge */
+  margin-inline-start: -14px;
 }
 .dl-todos-empty {
   padding: 4px var(--block-inset) 16px;
@@ -6360,8 +6374,11 @@ button.dl-owe-row:hover {
   font-size: var(--text-xs);
   color: var(--ink-muted);
 }
-.dl-owe-more {
-  margin: 2px var(--block-inset) 10px;
+/* The pager on a group's floor: a hairline above it, inside the card's inset. */
+.pager.dl-owe-pager {
+  margin: 0 var(--block-inset);
+  padding: 8px 0 10px;
+  border-top: 1px solid var(--rule);
 }
 .dl-owe-pk {
   display: flex;
