@@ -17,7 +17,7 @@ const people = [
   person("m-blank", "  "),
 ];
 const defs: WallStepDef[] = [
-  { step_no: 2, key: "measurements", name: "Walls & Measurements", team_id: "t2", sla_days: 14 },
+  { step_no: 2, key: "measurements", name: "Surfaces & Measurements", team_id: "t2", sla_days: 14 },
   { step_no: 6, key: "signage", name: "Plaques & Signage", team_id: "t6", sla_days: 14 },
 ];
 const ctx = { people, defs };
@@ -48,7 +48,7 @@ describe("renderWallEvent", () => {
   it("wall_created", () => expect(line(ev("wall_created"))).toBe("Alex Mattos started this wall"));
   it("step_started by itself", () => {
     expect(line(ev("step_started", { step_no: 2, params: { auto: true } }))).toBe(
-      "2 · Walls & Measurements started",
+      "2 · Surfaces & Measurements started",
     );
   });
   it("step_started out of order", () => {
@@ -58,13 +58,13 @@ describe("renderWallEvent", () => {
   });
   it("step_completed with how long it took", () => {
     expect(line(ev("step_completed", { step_no: 2, params: { days: 5 } }))).toBe(
-      "Alex Mattos completed 2 · Walls & Measurements (5 days)",
+      "Alex Mattos completed 2 · Surfaces & Measurements (5 days)",
     );
     expect(line(ev("step_completed", { step_no: 2, params: { days: 1.2 } }))).toBe(
-      "Alex Mattos completed 2 · Walls & Measurements (1 day)",
+      "Alex Mattos completed 2 · Surfaces & Measurements (1 day)",
     );
     expect(line(ev("step_completed", { step_no: 2, params: { days: 0.3 } }))).toBe(
-      "Alex Mattos completed 2 · Walls & Measurements (under a day)",
+      "Alex Mattos completed 2 · Surfaces & Measurements (under a day)",
     );
   });
   it("step_skipped with the reason", () => {
@@ -77,10 +77,10 @@ describe("renderWallEvent", () => {
   });
   it("step_assigned, and cleared", () => {
     expect(line(ev("step_assigned", { step_no: 2, params: { assignee_id: "m-gabi" } }))).toBe(
-      "Alex Mattos gave 2 · Walls & Measurements to Gabriela Sousa",
+      "Alex Mattos gave 2 · Surfaces & Measurements to Gabriela Sousa",
     );
     expect(line(ev("step_assigned", { step_no: 2, params: { assignee_id: null } }))).toBe(
-      "Alex Mattos cleared who has 2 · Walls & Measurements",
+      "Alex Mattos cleared who has 2 · Surfaces & Measurements",
     );
   });
   it("wall_completed, wall_reopened", () => {

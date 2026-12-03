@@ -308,7 +308,7 @@ insert into wall_step_definitions (org_id, step_no, key, name, team_id)
 select t.org_id, v.step_no, v.key, v.name, t.id
 from (values
   (1, 'general',      'General & Intake',     'sales'),
-  (2, 'measurements', 'Walls & Measurements', 'architecture'),
+  (2, 'measurements', 'Surfaces & Measurements', 'architecture'),
   (3, 'renderings',   'Photos & Renderings',  'design'),
   (4, 'marketing',    'Marketing',            'marketing'),
   (5, 'takeoff',      'Take-Off',             'technical_ops'),

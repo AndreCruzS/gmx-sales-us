@@ -19,7 +19,7 @@ export function personName(id: string | null | undefined, people: WallPerson[]):
   return people.find((x) => x.membership_id === id)?.full_name?.trim() || "Someone";
 }
 
-/** "2 · Walls & Measurements". */
+/** "2 · Surfaces & Measurements". */
 export function stepLabel(no: number | null, defs: WallStepDef[]): string {
   const d = defs.find((x) => x.step_no === no);
   return d ? `${d.step_no} · ${d.name}` : `step ${no ?? "?"}`;
