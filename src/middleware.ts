@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { gate } from "@/lib/supabase/gate";
+import { wallOnlyFromJwt } from "@/lib/supabase/jwt";
 
 // Session refresh + auth gate. The offline SYNC path never passes through
 // here (D3) — this guards page navigation only. Who may pass is decided in
@@ -33,12 +34,24 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // A wall-only person (role `wall`) stays inside /walls. getUser() above has
+  // just validated this session with the auth server, so its token's claims
+  // can be read here without a database round trip.
+  let wallOnly = false;
+  if (user !== null) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    wallOnly = wallOnlyFromJwt(session?.access_token);
+  }
+
   const code = request.nextUrl.searchParams.get("code");
   const decision = gate({
     pathname: request.nextUrl.pathname,
     search: request.nextUrl.search,
     signedIn: user !== null,
     code,
+    wallOnly,
   });
 
   if (decision.kind === "exchange") {

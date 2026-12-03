@@ -18,6 +18,7 @@ import { SignOutButton } from "./sign-out";
 import { SyncBadge } from "./sync-badge";
 import { useReviewCount } from "@/lib/review/count";
 import { useAgentAccess } from "@/lib/mcp/use-agent-access";
+import { useWallAccess } from "@/lib/walls/use-wall-access";
 
 const TITLES: Record<string, string> = {
   "/": "Home",
@@ -38,13 +39,27 @@ const TITLES: Record<string, string> = {
   "/dashboard/rep": "Rep",
   "/weekly": "Weekly review",
   "/settings/ai-connector": "AI connector",
+  "/walls": "Display Walls",
+  "/walls/priority": "Display Walls",
+  "/walls/new": "New wall",
 };
 
 // The tab-bar destinations — these are roots, so they carry no back button.
 // Kept in step with TABS in tab-bar.tsx: /record, /review and /dashboard are
 // reached from somewhere now rather than tapped into, so they need the way
 // back that a root does not. /tasks is the desk's own tab (2026-11-13).
-const ROOTS = new Set(["/", "/visits", "/tasks", "/dealers", "/reps", "/accounts", "/quotes", "/contacts"]);
+const ROOTS = new Set([
+  "/",
+  "/visits",
+  "/tasks",
+  "/dealers",
+  "/reps",
+  "/accounts",
+  "/quotes",
+  "/contacts",
+  "/walls",
+  "/walls/priority",
+]);
 
 /** "deon@gmxgroup.com" → "Deon". The cache never holds a display name. */
 function nameFromEmail(email: string): string {
@@ -91,6 +106,10 @@ export function NavBar() {
 
   // Every active member may connect an agent, so they get a menu under their name.
   const agentAccess = useAgentAccess(profile?.email);
+  const wall = useWallAccess();
+  // Role `wall`: Display Walls and nothing else (2026-12-02). No account search,
+  // no review count, no sync chip — those are the sales book's.
+  const wallOnly = profile?.role === "wall";
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -120,7 +139,9 @@ export function NavBar() {
       ? "Account"
       : pathname.startsWith("/dashboard/rep/")
         ? "Rep"
-        : "Maximo Channel");
+        : pathname.startsWith("/walls/")
+          ? "Display wall"
+          : "Maximo Channel");
   const isRoot = ROOTS.has(pathname);
 
   // On a root screen the demo puts the person there, not the page name: a rep
@@ -175,6 +196,15 @@ export function NavBar() {
                   >
                     AI connector
                   </Link>
+                  {wall?.member && (
+                    <Link
+                      href="/walls"
+                      className="navbar-popover-item"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Display Walls
+                    </Link>
+                  )}
                   <SignOutButton className="navbar-popover-item" label="Sign out" />
                 </div>
               )}
@@ -200,7 +230,7 @@ export function NavBar() {
               a rep would have no way of learning a draft is waiting except by
               being on Home. It follows them here instead, on every screen, and
               only when there is actually something to answer for. */}
-          {reviewCount > 0 && !pathname.startsWith("/review") && (
+          {!wallOnly && reviewCount > 0 && !pathname.startsWith("/review") && (
             <Link
               href="/review"
               className="navbar-icon navbar-review"
@@ -213,12 +243,12 @@ export function NavBar() {
             </Link>
           )}
           {/* search lives on the Accounts tab now — the icon is a shortcut */}
-          {!pathname.startsWith("/accounts") && (
+          {!wallOnly && !pathname.startsWith("/accounts") && (
             <Link href="/accounts" className="navbar-icon" aria-label="Find an account">
               <SearchIcon size={19} />
             </Link>
           )}
-          <SyncBadge />
+          {!wallOnly && <SyncBadge />}
           {/* the way out lives on ROOT screens only — deep in a form it
               would be a misclick with a price */}
           {isRoot && <SignOutButton />}

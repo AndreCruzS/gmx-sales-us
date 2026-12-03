@@ -16,3 +16,18 @@ export function orgIdFromJwt(token: string): string | null {
     return null;
   }
 }
+
+/** True when the token carries `wall_only: true` — the person has Display
+ *  Walls and nothing else (custom_access_token_hook, 2026-12-02). Read by the
+ *  route gate only; the database is what refuses them the rest. Never throws:
+ *  a missing or malformed token is simply not wall-only. */
+export function wallOnlyFromJwt(token: string | null | undefined): boolean {
+  try {
+    const part = (token ?? "").split(".")[1] ?? "";
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)).wall_only === true;
+  } catch {
+    return false;
+  }
+}

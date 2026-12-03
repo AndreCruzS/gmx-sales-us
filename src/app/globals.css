@@ -8740,3 +8740,672 @@ textarea.pkd-select {
     pointer-events: auto;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DISPLAY WALLS (2026-12-02) — a module of Maximo Channel.
+
+   Same hand as the rest: rules, not cards; words in the text face, figures and
+   eyebrows in the data face; one stroke of the highlighter per view. Everything
+   here is prefixed dw- so the module can be read, and removed, on its own.
+
+   Layout (Andre, 2 Dec: accepted, and "easy to change later"):
+   · the desk: the module's own sidebar on the left, the screen on the right;
+   · the phone: no sidebar — its two sections are tabs at the top of the list,
+     or the bottom bar itself for a person who has only this module.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* A person with only Display Walls: the phone's bar carries the module's two
+   sections; the desk's bar carries one item and the sidebar does the rest. */
+.tab-phone {
+  display: flex;
+}
+.tabbar-walls {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.dw-side {
+  display: none;
+}
+.dw-note {
+  padding: 32px 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.dw-error {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-tag);
+  background: var(--clay);
+  color: var(--terra-deep);
+  font-size: var(--text-sm);
+}
+.dw-eyebrow,
+.dw-label,
+.dw-kpis dt,
+.dw-facts dt,
+.dw-list-head {
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dw-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 24px;
+}
+.dw-tabs {
+  display: flex;
+  gap: 8px;
+}
+.dw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dw-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dw-sub {
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--graphite);
+}
+.dw-new {
+  width: auto;
+}
+.dw-btn {
+  width: auto;
+  min-height: 44px;
+  padding: 10px 22px;
+  font-size: var(--text-md);
+}
+.dw-page button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dw-link {
+  align-self: flex-start;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* the phone already has a back arrow in its header */
+.dw-back {
+  display: none;
+}
+/* the highlighter as a fill: ink on yellow, never yellow as text */
+.dw-tag-prio,
+.dw-prio-toggle[aria-pressed="true"] {
+  background: var(--signal);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+/* ── The figures above the list: a line on a strong rule ── */
+.dw-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 12px;
+  padding: 14px 0;
+  border-top: var(--rule-strong);
+  border-bottom: 1px solid var(--sand);
+}
+.dw-kpis > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dw-kpis dd {
+  color: var(--graphite);
+}
+.dw-kpis [data-warn] dd {
+  color: var(--terra);
+}
+
+/* ── Filters ── */
+.dw-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dw-filters select,
+.dw-field select,
+.dw-assign select {
+  min-height: 42px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--muted);
+  border-radius: var(--r-tag);
+  background: var(--paper);
+  color: var(--ink);
+}
+.dw-filters select {
+  flex: 1 1 140px;
+}
+.dw-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+.dw-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--graphite);
+}
+.dw-search {
+  flex: 1 1 100%;
+  padding-block: 9px;
+}
+
+/* ── The list: one wall a line ── */
+.dw-list {
+  border-top: var(--rule-strong);
+}
+.dw-list-head {
+  display: none;
+}
+.dw-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "wall days"
+    "step step"
+    "with with";
+  gap: 8px 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--sand);
+  color: var(--ink);
+}
+.dw-row:hover {
+  background: var(--wash);
+  box-shadow: var(--hover-bleed);
+}
+.dw-row[data-state="done"] .dw-row-name,
+.dw-row[data-state="archived"] .dw-row-name,
+.dw-row[data-state="done"] .dw-row-where,
+.dw-row[data-state="archived"] .dw-row-where {
+  color: var(--muted);
+}
+.dw-row-wall {
+  grid-area: wall;
+}
+.dw-row-step {
+  grid-area: step;
+}
+.dw-row-with {
+  grid-area: with;
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+.dw-row-days {
+  grid-area: days;
+}
+.dw-row-wall,
+.dw-row-step,
+.dw-row-with {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.dw-row-with:empty {
+  display: none;
+}
+.dw-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.dw-row-meta {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.dw-row-where {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.dw-num {
+  text-align: right;
+}
+.dw-row-days {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.dw-row-days[data-overdue] {
+  color: var(--terra-deep);
+  font-weight: 700;
+}
+.dw-row-late {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Eight marks: filled = done, the highlighter = in progress, hatched = skipped */
+.dw-mini {
+  display: inline-flex;
+  gap: 3px;
+}
+.dw-mini-mark {
+  width: 15px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--sand);
+}
+.dw-mini-mark[data-status="completed"] {
+  background: var(--graphite);
+}
+.dw-mini-mark[data-status="in_progress"] {
+  background: var(--signal);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.dw-mini-mark[data-status="skipped"] {
+  background: repeating-linear-gradient(135deg, var(--muted) 0 2px, var(--paper) 2px 4px);
+}
+
+/* ── The rail: the wall's status, and the project page's menu ──
+   The chosen step is underlined by the highlighter, like the current tab of
+   the desk's bar. On a phone a step is its number and its figure; its name is
+   the heading of the section below. */
+.dw-rail {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  border-top: var(--rule-strong);
+  border-bottom: 1px solid var(--sand);
+}
+.dw-rail-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 4px 13px;
+  text-align: left;
+  color: var(--muted);
+  background: linear-gradient(transparent, transparent) no-repeat 4px calc(100% - 4px) /
+    calc(100% - 8px) 4px;
+}
+.dw-rail-step:hover {
+  background-color: var(--wash);
+}
+.dw-rail-step[data-active="true"] {
+  background-image: linear-gradient(var(--signal), var(--signal));
+}
+.dw-rail-no {
+  font-family: var(--font-display);
+  font-stretch: 110%;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+.dw-rail-name,
+.dw-rail-team,
+.dw-rail-wide {
+  display: none;
+}
+.dw-rail-fig {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+.dw-rail-step[data-status="completed"] {
+  color: var(--graphite);
+}
+.dw-rail-step[data-status="in_progress"] {
+  color: var(--ink);
+}
+.dw-rail-step[data-status="in_progress"] .dw-rail-fig {
+  font-weight: 700;
+}
+
+/* ── One wall ── */
+.dw-cols {
+  display: grid;
+  gap: 28px;
+}
+.dw-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.dw-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.dw-standing {
+  font-family: var(--font-fig);
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+.dw-standing[data-status="in_progress"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.dw-skip-reason {
+  margin-top: 8px;
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+.dw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.dw-assign {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dw-skip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--wash);
+}
+.dw-skip .dw-actions {
+  margin-top: 0;
+}
+.dw-later {
+  max-width: 62ch;
+  padding-top: 14px;
+  border-top: 1px solid var(--sand);
+}
+
+/* General: what the account says, then what the team fills in */
+.dw-general {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--sand);
+}
+.dw-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px 24px;
+}
+.dw-facts dd {
+  margin-top: 3px;
+  font-size: var(--text-md);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.dw-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px 20px;
+}
+.dw-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.dw-field-wide {
+  grid-column: 1 / -1;
+}
+
+/* New wall */
+.dw-form {
+  max-width: 560px;
+}
+.dw-picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: var(--rule-strong);
+  border-bottom: 1px solid var(--sand);
+}
+.dw-hits {
+  border-top: 1px solid var(--sand);
+}
+.dw-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--sand);
+  text-align: left;
+}
+.dw-hit:hover {
+  background: var(--wash);
+  box-shadow: var(--hover-bleed);
+}
+
+/* Comments and history */
+.dw-comments,
+.dw-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: var(--rule-strong);
+}
+.dw-comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dw-comment-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+.dw-comment-by time,
+.dw-history-list time {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dw-comment-body {
+  margin-top: 2px;
+  font-size: var(--text-md);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dw-comment-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dw-comment-form textarea {
+  resize: vertical;
+}
+.dw-history-list li {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--sand);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+@media (min-width: 640px) {
+  .dw-kpis {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .dw-search {
+    flex: 1 1 200px;
+  }
+  .dw-rail-step {
+    padding: 12px 10px 15px;
+    background-position: 10px calc(100% - 5px);
+    background-size: calc(100% - 20px) 4px;
+  }
+  .dw-rail-step + .dw-rail-step {
+    border-left: 1px solid var(--sand);
+  }
+  .dw-rail-name {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .dw-rail-fig {
+    font-size: var(--text-xs);
+  }
+  .dw-rail-wide {
+    display: inline;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tab-phone {
+    display: none;
+  }
+  /* A project is a board, not a phone column: it takes the desk's width
+     (sub-screens are otherwise capped at 920px). */
+  .navbar:not([data-root]) ~ main > .dw-shell {
+    max-width: none;
+  }
+  /* ...and its way back is the "Projects" link above its name, so the desk
+     does not also need the sub-screen header (a back arrow and a title). */
+  .navbar:has(~ main > .dw-shell) {
+    display: none;
+  }
+  .dw-shell {
+    display: grid;
+    grid-template-columns: 184px minmax(0, 1fr);
+    align-items: start;
+    gap: 40px;
+  }
+  .dw-shell > .dw-note {
+    grid-column: 1 / -1;
+  }
+  .dw-side {
+    display: block;
+    position: sticky;
+    top: calc(var(--topbar-h) + 24px);
+  }
+  .dw-side-nav {
+    display: flex;
+    flex-direction: column;
+    margin-top: 12px;
+    border-top: var(--rule-strong);
+  }
+  .dw-side-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 11px 2px 11px 14px;
+    border-bottom: 1px solid var(--sand);
+    color: var(--muted);
+    font-size: var(--text-md);
+    font-weight: 500;
+  }
+  .dw-side-item:hover {
+    color: var(--ink);
+  }
+  /* the current section: ink, a weight up, the highlighter down its edge */
+  .dw-side-item[data-active="true"] {
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 4px 0 0 var(--signal);
+  }
+  .dw-side-count {
+    font-family: var(--font-fig);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-xs);
+  }
+  .dw-tabs {
+    display: none;
+  }
+  .dw-back {
+    display: inline;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .dw-back:hover {
+    color: var(--ink);
+  }
+  .dw-filters select,
+  .dw-field select,
+  .dw-assign select {
+    font-size: var(--text-md);
+  }
+  .dw-filters select {
+    flex: 0 1 170px;
+  }
+  .dw-list-head,
+  .dw-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.6fr) minmax(0, 1.1fr) 96px;
+    grid-template-areas: none;
+    align-items: center;
+    gap: 16px;
+  }
+  .dw-list-head {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--sand);
+  }
+  .dw-row-wall,
+  .dw-row-step,
+  .dw-row-with,
+  .dw-row-days {
+    grid-area: auto;
+  }
+  .dw-row-with:empty {
+    display: flex;
+  }
+  .dw-rail-team {
+    display: block;
+    font-size: var(--text-2xs);
+    color: var(--muted);
+  }
+  .dw-cols {
+    grid-template-columns: minmax(0, 1fr) 330px;
+    align-items: start;
+    gap: 40px;
+  }
+  .dw-assign {
+    margin-left: auto;
+  }
+}

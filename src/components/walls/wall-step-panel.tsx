@@ -1,0 +1,195 @@
+"use client";
+
+// One step of a wall: who it belongs to, who has it, how long it has taken,
+// and the buttons this person may press. Only the buttons the database would
+// accept are drawn (stepActions mirrors wall_step_action); a refusal can still
+// come back — somebody else was faster — and is shown as the sentence it is.
+
+import { useState } from "react";
+import { assignStep, stepAction } from "@/lib/walls/data";
+import { personName } from "@/lib/walls/events";
+import { daysLabel, shortDate } from "@/lib/walls/format";
+import { stepActions } from "@/lib/walls/logic";
+import type { WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
+import { useWallShell } from "./wall-context";
+
+const daysBetween = (from: string, to: number) =>
+  Math.max(0, Math.floor((to - Date.parse(from)) / 86_400_000));
+
+export function WallStepPanel({
+  wall,
+  step,
+  def,
+  now,
+  onChanged,
+}: {
+  wall: WallInfo;
+  step: WallStep;
+  def: WallStepDef;
+  now: Date;
+  onChanged: () => Promise<void>;
+}) {
+  const { access, teams, people } = useWallShell();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [skipping, setSkipping] = useState(false);
+  const [reason, setReason] = useState("");
+
+  const actions = stepActions(step, def, access, wall);
+  const team = teams.find((t) => t.id === def.team_id);
+  // Who may be given this step: its team, and the admins who can do any step.
+  const candidates = people
+    .filter((p) => p.is_member && (p.team_ids.includes(def.team_id) || p.is_admin))
+    .sort((a, b) => personName(a.membership_id, people).localeCompare(personName(b.membership_id, people)));
+
+  async function run(fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      setSkipping(false);
+      setReason("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That did not go through");
+    } finally {
+      // Refresh either way: after a refusal the page is showing stale steps.
+      await onChanged().catch(() => undefined);
+      setBusy(false);
+    }
+  }
+
+  let standing: string;
+  if (step.status === "in_progress") {
+    const n = step.started_at ? daysBetween(step.started_at, now.getTime()) : 0;
+    standing = `In progress ${n === 0 ? "since today" : `for ${daysLabel(n)}`}${
+      step.started_at ? `, started ${shortDate(step.started_at, now)}` : ""
+    }`;
+  } else if (step.status === "completed") {
+    const n =
+      step.started_at && step.finished_at ? daysBetween(step.started_at, Date.parse(step.finished_at)) : null;
+    standing = `Completed ${shortDate(step.finished_at, now)} by ${personName(step.finished_by, people)}${
+      n === null ? "" : n === 0 ? ", the same day" : `, in ${daysLabel(n)}`
+    }`;
+  } else if (step.status === "skipped") {
+    standing = `Skipped ${shortDate(step.finished_at, now)} by ${personName(step.finished_by, people)}`;
+  } else {
+    standing = "Not started";
+  }
+
+  return (
+    <section className="dw-step" data-status={step.status}>
+      <header className="dw-step-head">
+        <div>
+          <h2 className="t-section">
+            {def.step_no} · {def.name}
+          </h2>
+          <p className="dw-sub">
+            {team?.name ?? "No team"} ·{" "}
+            {step.assignee_id ? personName(step.assignee_id, people) : "nobody assigned"}
+          </p>
+        </div>
+        <p className="dw-standing" data-status={step.status}>
+          {standing}
+        </p>
+      </header>
+
+      {step.status === "skipped" && step.skip_reason && (
+        <p className="dw-skip-reason">Why it was skipped: “{step.skip_reason}”</p>
+      )}
+
+      {actions.length > 0 && (
+        <div className="dw-actions">
+          {actions.includes("complete") && (
+            <button
+              type="button"
+              className="btn-primary dw-btn"
+              disabled={busy}
+              onClick={() => run(() => stepAction(wall.id, step.step_no, "complete"))}
+            >
+              Mark complete
+            </button>
+          )}
+          {actions.includes("start") && (
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => run(() => stepAction(wall.id, step.step_no, "start"))}
+            >
+              Start now
+            </button>
+          )}
+          {actions.includes("reopen") && (
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => run(() => stepAction(wall.id, step.step_no, "reopen"))}
+            >
+              Reopen
+            </button>
+          )}
+          {actions.includes("skip") && !skipping && (
+            <button type="button" className="btn-secondary" disabled={busy} onClick={() => setSkipping(true)}>
+              Skip…
+            </button>
+          )}
+          {actions.includes("assign") && (
+            <label className="dw-assign">
+              <span className="dw-label">With</span>
+              <select
+                value={step.assignee_id ?? ""}
+                disabled={busy}
+                onChange={(e) => run(() => assignStep(wall.id, step.step_no, e.target.value || null))}
+              >
+                <option value="">Nobody</option>
+                {candidates.map((p) => (
+                  <option key={p.membership_id} value={p.membership_id}>
+                    {personName(p.membership_id, people)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+
+      {skipping && (
+        <form
+          className="dw-skip"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => stepAction(wall.id, step.step_no, "skip", reason));
+          }}
+        >
+          <label className="dw-field">
+            <span className="dw-label">Why is this step skipped?</span>
+            <input
+              className="field"
+              autoFocus
+              value={reason}
+              placeholder="This wall has no signage"
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <div className="dw-actions">
+            <button type="submit" className="btn-secondary" disabled={busy || !reason.trim()}>
+              Skip this step
+            </button>
+            <button type="button" className="dw-link" onClick={() => setSkipping(false)}>
+              Cancel
+            </button>
+          </div>
+          <p className="t-hint">The reason stays in the history and on the step.</p>
+        </form>
+      )}
+
+      {error && (
+        <p className="dw-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

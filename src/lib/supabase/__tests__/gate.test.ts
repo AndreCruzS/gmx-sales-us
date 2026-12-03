@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { gate as rawGate, safeNext } from "../gate";
 
-const gate = (r: { pathname: string; signedIn: boolean; code: string | null; search?: string }) =>
+const gate = (r: {
+  pathname: string;
+  signedIn: boolean;
+  code: string | null;
+  search?: string;
+  wallOnly?: boolean;
+}) =>
   rawGate({ search: "", ...r });
 
 describe("the auth gate (Andre, 2026-10-14: Google sign-in sat on the page until a refresh)", () => {
@@ -88,5 +94,47 @@ describe("safeNext", () => {
     expect(safeNext("/oauth/consent\\..\\evil")).toBeNull();
     expect(safeNext("/oauth/consent?x=\\evil")).toBeNull();
     expect(safeNext("/oauth/consentx")).toBeNull();
+  });
+});
+
+// Display Walls (2026-12-02): a person whose role is `wall` has the module and
+// nothing else. The database is what refuses them the rest (tests/38); the
+// gate only keeps them from landing on screens that would be empty.
+describe("a wall-only session stays inside /walls", () => {
+  const wall = (pathname: string) => gate({ pathname, signedIn: true, code: null, wallOnly: true });
+  const toWalls = { kind: "redirect", pathname: "/walls" };
+
+  it("is sent to the module from Home and from any sales screen", () => {
+    expect(wall("/")).toEqual(toWalls);
+    expect(wall("/accounts/abc")).toEqual(toWalls);
+    expect(wall("/tasks")).toEqual(toWalls);
+    expect(wall("/settings/ai-connector")).toEqual(toWalls);
+  });
+  it("and from the API routes, the consent page and the login page", () => {
+    expect(wall("/api/voice/process")).toEqual(toWalls);
+    expect(wall("/oauth/consent")).toEqual(toWalls);
+    expect(wall("/login")).toEqual(toWalls);
+  });
+  it("passes inside the module", () => {
+    expect(wall("/walls")).toEqual({ kind: "pass" });
+    expect(wall("/walls/abc")).toEqual({ kind: "pass" });
+    expect(wall("/walls/new")).toEqual({ kind: "pass" });
+  });
+  it("is not fooled by a path that merely starts the same", () => {
+    expect(wall("/wallstreet")).toEqual(toWalls);
+  });
+  it("still gets the files a page is made of", () => {
+    expect(wall("/icons/icon-192.png")).toEqual({ kind: "pass" });
+    expect(wall("/icon.svg")).toEqual({ kind: "pass" });
+  });
+  it("everybody else walks into the module like any other screen", () => {
+    expect(gate({ pathname: "/walls", signedIn: true, code: null })).toEqual({ kind: "pass" });
+    expect(gate({ pathname: "/walls", signedIn: true, code: null, wallOnly: false })).toEqual({ kind: "pass" });
+  });
+  it("a stranger is still a stranger", () => {
+    expect(gate({ pathname: "/walls", signedIn: false, code: null, wallOnly: true })).toEqual({
+      kind: "redirect",
+      pathname: "/login",
+    });
   });
 });

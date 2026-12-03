@@ -137,6 +137,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
       if (!resolved || stopped) return;
       setProfile(resolved);
+      // A wall-only person (role `wall`) has Display Walls, which is online-only,
+      // and none of the sales book the sync would ask for.
+      if (resolved.role === "wall") return;
       unsubscribe = layer.sync.subscribe(setStatus);
       layer.sync.start();
     }

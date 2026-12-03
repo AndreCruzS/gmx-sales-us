@@ -28,7 +28,10 @@ import { SyncBadge } from "./sync-badge";
 import { MaximoBadge } from "./maximo-logo";
 import { SignOutButton } from "./sign-out";
 import { useAgentAccess } from "@/lib/mcp/use-agent-access";
+import { useWallAccess } from "@/lib/walls/use-wall-access";
+import { WallIcon } from "./walls/wall-icon";
 import {
+  AlertIcon,
   BuildingIcon,
   CalendarIcon,
   ChartIcon,
@@ -155,6 +158,7 @@ export function TabBar() {
   const pathname = usePathname();
   const { profile } = useOffline();
   const agentAccess = useAgentAccess(profile?.email);
+  const wall = useWallAccess();
   const reviewCount = useReviewCount();
   // Three states, not two: a menu that is on its way out is still on screen.
   const [addState, setAddState] = useState<"closed" | "open" | "closing">(
@@ -215,6 +219,48 @@ export function TabBar() {
   useEffect(() => stopTimer, [stopTimer]);
 
   if (pathname === "/login") return null;
+
+  // DISPLAY WALLS ONLY (2026-12-02). A person whose role is `wall` has the
+  // module and nothing else: the desk's bar shows one item, already selected,
+  // and the module's own sidebar does the rest. The phone has no room for a
+  // sidebar, so there the bar itself carries the module's two sections. No
+  // search, no review, no sync chip — those belong to the sales book, which the
+  // database refuses this person anyway.
+  if (profile?.role === "wall") {
+    const onPriority = pathname.startsWith("/walls/priority");
+    return (
+      <nav className="tabbar tabbar-walls" aria-label="Primary">
+        <Link href="/walls" className="tabbar-brand" aria-label="Maximo Channel — Display Walls">
+          <MaximoBadge size={32} />
+        </Link>
+        <Link href="/walls" className="tab tab-desk" data-active="true" aria-current="page">
+          <WallIcon size={21} />
+          Display Walls
+        </Link>
+        <Link
+          href="/walls"
+          className="tab tab-phone"
+          data-active={!onPriority}
+          aria-current={!onPriority ? "page" : undefined}
+        >
+          <WallIcon size={21} />
+          Projects
+        </Link>
+        <Link
+          href="/walls/priority"
+          className="tab tab-phone"
+          data-active={onPriority}
+          aria-current={onPriority ? "page" : undefined}
+        >
+          <AlertIcon size={21} />
+          Priority
+        </Link>
+        <span className="tabbar-tools">
+          <SignOutButton />
+        </span>
+      </nav>
+    );
+  }
 
   // The week has its own tab now, so Home no longer claims /visits. /routine
   // still has no tab of its own — it is a chore list a rep opens from Home and
@@ -414,6 +460,21 @@ export function TabBar() {
             {labelOf(label)}
           </Link>
         ))}
+
+        {/* Display Walls (2026-12-02): one more destination for whoever is in
+            the module, next to what they already have. Desk only — the phone's
+            five slots are spoken for; there it is in the avatar's menu. */}
+        {wall?.member && (
+          <Link
+            href="/walls"
+            className="tab tab-desk"
+            data-active={pathname.startsWith("/walls")}
+            aria-current={pathname.startsWith("/walls") ? "page" : undefined}
+          >
+            <WallIcon size={21} />
+            Display Walls
+          </Link>
+        )}
 
         {/* THE DESK'S TOOL SHELF, top right beside Add: the review badge, the
             account search, the sync chip. The phone never shows this — its

@@ -27,7 +27,7 @@ export function safeNext(raw: string | null | undefined): string | null {
 
 export type GateDecision =
   | { kind: "pass" }
-  | { kind: "redirect"; pathname: "/" | "/login"; next?: string }
+  | { kind: "redirect"; pathname: "/" | "/login" | "/walls"; next?: string }
   | { kind: "exchange" };
 
 export function gate(req: {
@@ -35,6 +35,10 @@ export function gate(req: {
   search: string;
   signedIn: boolean;
   code: string | null;
+  /** The session's token carries `wall_only` (role `wall`): Display Walls and
+   *  nothing else. The database refuses them the rest; this keeps them from
+   *  landing on screens that would only be empty. */
+  wallOnly?: boolean;
 }): GateDecision {
   const isLogin = req.pathname.startsWith("/login");
   if (!req.signedIn && req.code) return { kind: "exchange" };
@@ -42,6 +46,12 @@ export function gate(req: {
     return req.pathname.startsWith("/oauth/")
       ? { kind: "redirect", pathname: "/login", next: req.pathname + req.search }
       : { kind: "redirect", pathname: "/login" };
+  }
+  if (req.signedIn && req.wallOnly) {
+    const inside = req.pathname === "/walls" || req.pathname.startsWith("/walls/");
+    // The files a page is made of (icons, the manifest) are nobody's secret.
+    const file = /\.[a-z0-9]{2,5}$/i.test(req.pathname) && !req.pathname.startsWith("/api/");
+    return inside || file ? { kind: "pass" } : { kind: "redirect", pathname: "/walls" };
   }
   if (req.signedIn && isLogin) {
     const next = safeNext(new URLSearchParams(req.search).get("next"));
