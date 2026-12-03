@@ -64,7 +64,11 @@ select is((select count(*) from pk_member_names()), 0::bigint, 'pk_member_names 
 select is(
   (select count(*) from pk_dealer_names(array(select id from _acts))),
   0::bigint, 'pk_dealer_names hands her nothing');
-select is((select count(*) from storage.objects), 0::bigint, 'she reads no stored file');
+-- Since phase 2 the module has a bucket of its own (`walls`), which she reads
+-- as any member does (tests 41, 42). Every OTHER bucket stays closed to her.
+select is(
+  (select count(*) from storage.objects where bucket_id <> 'walls'),
+  0::bigint, 'she reads no stored file outside the module''s own bucket');
 
 -- Controls: the same questions, asked by people the rest of the app is for.
 reset role;
