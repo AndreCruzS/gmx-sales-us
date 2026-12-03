@@ -11,10 +11,14 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 create temp table _seen (rel text primary key, cnt bigint);
 grant select, insert on _seen to authenticated;
+-- Real PK visit ids, gathered before signing in: she reads no activity herself,
+-- so an array built from her own view would be empty and prove nothing.
+create temp table _acts as select id from public.activities limit 50;
+grant select on _acts to authenticated;
 
 do $$
 declare
@@ -58,7 +62,7 @@ select is((select count(*) from pk_board_items()), 0::bigint, 'pk_board_items ha
 select is((select count(*) from pk_board_visits()), 0::bigint, 'pk_board_visits hands her nothing');
 select is((select count(*) from pk_member_names()), 0::bigint, 'pk_member_names hands her nothing');
 select is(
-  (select count(*) from pk_dealer_names(array(select id from activities limit 50))),
+  (select count(*) from pk_dealer_names(array(select id from _acts))),
   0::bigint, 'pk_dealer_names hands her nothing');
 select is((select count(*) from storage.objects), 0::bigint, 'she reads no stored file');
 
@@ -77,5 +81,20 @@ select is(
 
 reset role;
 select tests.clear_auth();
+
+-- THE COUNT ABOVE CANNOT SEE AN EMPTY TABLE. territory_cities is empty on a
+-- clean seed and full in production, and its read rule asked only "same org?"
+-- (review, 2026-12-03). So the rules themselves are read from the catalogue:
+-- every read policy outside the module must ask whether the caller is a member
+-- — the three tables that hold a person's own rows, or follow a parent, aside.
+select is(
+  (select string_agg(tablename || '.' || policyname, ', ' order by tablename, policyname)
+     from pg_policies
+    where schemaname = 'public' and cmd in ('SELECT', 'ALL')
+      and tablename not like 'wall%'
+      and coalesce(qual, '') !~ 'is_active_member|is_admin|can_see_|visible_'
+      and tablename not in ('agent_actions', 'google_connections', 'next_action_note_versions')),
+  null, 'every read policy outside the module asks whether the caller is a member');
+
 select * from finish();
 rollback;

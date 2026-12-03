@@ -9717,7 +9717,7 @@ export type Database = {
       wall_people: {
         Args: never
         Returns: {
-          email: string
+          active: boolean
           full_name: string
           is_admin: boolean
           is_member: boolean

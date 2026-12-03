@@ -12,14 +12,11 @@ export interface EventContext {
   defs: WallStepDef[];
 }
 
-/** "Alex Mattos"; the mailbox, capitalised, when a person has no name on file. */
+/** "Alex Mattos". wall_people() already falls back to the mailbox for a person
+ *  with no name on file, so no address has to reach the client. */
 export function personName(id: string | null | undefined, people: WallPerson[]): string {
   if (!id) return "The system";
-  const p = people.find((x) => x.membership_id === id);
-  if (!p) return "Someone";
-  if (p.full_name?.trim()) return p.full_name.trim();
-  const local = p.email.split("@")[0]?.split(/[._-]/)[0] ?? "";
-  return local ? local.charAt(0).toUpperCase() + local.slice(1) : "Someone";
+  return people.find((x) => x.membership_id === id)?.full_name?.trim() || "Someone";
 }
 
 /** "2 · Walls & Measurements". */

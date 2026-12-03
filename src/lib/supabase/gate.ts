@@ -50,7 +50,8 @@ export function gate(req: {
   if (req.signedIn && req.wallOnly) {
     const inside = req.pathname === "/walls" || req.pathname.startsWith("/walls/");
     // The files a page is made of (icons, the manifest) are nobody's secret.
-    const file = /\.[a-z0-9]{2,5}$/i.test(req.pathname) && !req.pathname.startsWith("/api/");
+    // Only those: a dot at the end of any other path opens nothing.
+    const file = /^\/(icons\/)?[^/]+\.[a-z0-9]{2,5}$/i.test(req.pathname);
     return inside || file ? { kind: "pass" } : { kind: "redirect", pathname: "/walls" };
   }
   if (req.signedIn && isLogin) {

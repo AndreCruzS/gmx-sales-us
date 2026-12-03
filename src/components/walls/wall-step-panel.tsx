@@ -22,16 +22,19 @@ export function WallStepPanel({
   def,
   now,
   onChanged,
+  onError,
 }: {
   wall: WallInfo;
   step: WallStep;
   def: WallStepDef;
   now: Date;
   onChanged: () => Promise<void>;
+  /** A refusal is shown by the page, not here: after one the page moves to the
+   *  step the wall is really on, and this panel is replaced with it. */
+  onError: (message: string | null) => void;
 }) {
   const { access, teams, people } = useWallShell();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState("");
 
@@ -39,19 +42,23 @@ export function WallStepPanel({
   const team = teams.find((t) => t.id === def.team_id);
   // Who may be given this step: its team, and the admins who can do any step.
   const candidates = people
-    .filter((p) => p.is_member && (p.team_ids.includes(def.team_id) || p.is_admin))
+    .filter(
+      (p) =>
+        (p.active && p.is_member && (p.team_ids.includes(def.team_id) || p.is_admin)) ||
+        p.membership_id === step.assignee_id,
+    )
     .sort((a, b) => personName(a.membership_id, people).localeCompare(personName(b.membership_id, people)));
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
-    setError(null);
+    onError(null);
     try {
       await fn();
       setSkipping(false);
       setReason("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That did not go through");
+      onError(e instanceof Error ? e.message : "That did not go through");
     } finally {
       // Refresh either way: after a refusal the page is showing stale steps.
       await onChanged().catch(() => undefined);
@@ -185,11 +192,6 @@ export function WallStepPanel({
         </form>
       )}
 
-      {error && (
-        <p className="dw-error" role="alert">
-          {error}
-        </p>
-      )}
     </section>
   );
 }

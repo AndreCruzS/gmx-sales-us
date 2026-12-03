@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canEditGeneral,
   canFinish,
   canStartWall,
   daysInStep,
@@ -119,10 +120,13 @@ describe("kpis", () => {
     row({ id: "c", completed_at: daysAgo(3), current_step_no: null }),
     row({ id: "d", current_step_no: null, current_step_started_at: null }),
     row({ id: "e", archived_at: daysAgo(1) }),
+    row({ id: "f", priority: true, completed_at: daysAgo(9), current_step_no: null }),
   ];
   it("leaves archived walls out and splits the rest into done and in progress", () => {
     const k = kpis(rows, DEFS, NOW);
-    expect(k).toEqual({ total: 4, priority: 1, inProgress: 3, done: 1, overdue: 1 });
+    // "f" is a priority wall that is finished: it counts as done, and no longer
+    // as a priority to chase (the sidebar's count says the same).
+    expect(k).toEqual({ total: 5, priority: 1, inProgress: 3, done: 2, overdue: 1 });
     expect(k.done + k.inProgress).toBe(k.total);
   });
 });
@@ -220,6 +224,14 @@ describe("canFinish / canStartWall", () => {
     expect(canFinish({ archived_at: null, completed_at: daysAgo(1) }, closed, access({ admin: true }))).toBe(false);
     expect(canFinish({ archived_at: daysAgo(1), completed_at: null }, closed, access({ admin: true }))).toBe(false);
     expect(canFinish({ archived_at: null, completed_at: null }, closed, access({ teamIds: ["team-8"] }))).toBe(false);
+  });
+  it("the general fields are the Sales team's and the admins', while the wall is open", () => {
+    const open = { archived_at: null, completed_at: null };
+    expect(canEditGeneral(access({ teamIds: ["team-1"] }), DEFS, open)).toBe(true);
+    expect(canEditGeneral(access({ admin: true }), DEFS, open)).toBe(true);
+    expect(canEditGeneral(access({ teamIds: ["team-3"] }), DEFS, open)).toBe(false);
+    expect(canEditGeneral(access({ admin: true }), DEFS, { ...open, completed_at: daysAgo(1) })).toBe(false);
+    expect(canEditGeneral(access({ admin: true }), DEFS, { ...open, archived_at: daysAgo(1) })).toBe(false);
   });
   it("the team of step 1 and admins start walls", () => {
     expect(canStartWall(access({ teamIds: ["team-1"] }), DEFS)).toBe(true);

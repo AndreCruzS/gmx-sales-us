@@ -9,7 +9,7 @@ import { useState } from "react";
 import { updateWall } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
-import { canStartWall } from "@/lib/walls/logic";
+import { canEditGeneral } from "@/lib/walls/logic";
 import type { WallInfo } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 
@@ -19,7 +19,7 @@ export function WallGeneral({ wall, onChanged }: { wall: WallInfo; onChanged: ()
   const { access, defs, people } = useWallShell();
   const [saving, setSaving] = useState<Field | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const editable = canStartWall(access, defs) && !wall.archived_at;
+  const editable = canEditGeneral(access, defs, wall);
 
   async function save(field: Field, value: string) {
     const next = value.trim() || null;
@@ -38,8 +38,15 @@ export function WallGeneral({ wall, onChanged }: { wall: WallInfo; onChanged: ()
 
   const byName = (a: string, b: string) =>
     personName(a, people).localeCompare(personName(b, people));
-  const reps = people.filter((p) => p.role !== "wall").map((p) => p.membership_id).sort(byName);
-  const members = people.filter((p) => p.is_member).map((p) => p.membership_id).sort(byName);
+  // Whoever is active, plus whoever holds the field today — somebody who has
+  // since left must still read as himself, not as "Nobody".
+  const offer = (keep: string | null, ok: (p: (typeof people)[number]) => boolean) =>
+    people
+      .filter((p) => (p.active && ok(p)) || p.membership_id === keep)
+      .map((p) => p.membership_id)
+      .sort(byName);
+  const reps = offer(wall.sales_rep_id, (p) => p.role !== "wall");
+  const members = offer(wall.owner_id, (p) => p.is_member);
   const place = [wall.account_address, wall.account_city, wall.account_state].filter(Boolean).join(", ");
 
   return (

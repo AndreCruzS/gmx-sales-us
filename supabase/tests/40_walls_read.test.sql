@@ -10,10 +10,14 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(38);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
+
+-- David left the installer (suspended) and never had a name on file.
+update memberships set status = 'suspended' where id = 'c0000000-0000-0000-0000-000000000023';
+update users set full_name = null where id = 'a0000000-0000-0000-0000-000000000023';
 
 -- ── wall_me ──────────────────────────────────────────────────────────────────
 
@@ -116,6 +120,18 @@ select is(
 select is(
   (select count(*) from wall_people() where membership_id = 'c0000000-0000-0000-0000-000000000007'),
   0::bigint, 'nobody from another org');
+-- Review (2026-12-03): somebody who left is still the person on old history
+-- lines, so he stays in the list, marked; and a person with no name on file is
+-- named after the mailbox, here, so no e-mail has to travel.
+select is(
+  (select active from wall_people() where membership_id = 'c0000000-0000-0000-0000-000000000023'),
+  false, 'a suspended member is still listed, marked as not active');
+select is(
+  (select full_name from wall_people() where membership_id = 'c0000000-0000-0000-0000-000000000023'),
+  'David', 'a person with no name on file is named after the mailbox');
+select is(
+  (select active from wall_people() where membership_id = 'c0000000-0000-0000-0000-000000000020'),
+  true, 'an active member is marked active');
 
 -- ── wall_account_search ──────────────────────────────────────────────────────
 
@@ -145,6 +161,11 @@ select is(
   pg_get_function_result('public.wall_account_search(text)'::regprocedure),
   'TABLE(id uuid, name text, city text, state text, parent_name text, region text, owner_id uuid)',
   'the search hands out a name and a place — no lead source, no strategy, no money');
+
+select is(
+  pg_get_function_result('public.wall_people()'::regprocedure),
+  'TABLE(membership_id uuid, full_name text, role text, active boolean, is_member boolean, is_admin boolean, team_ids uuid[])',
+  'the people list carries names, not e-mail addresses');
 
 select * from finish();
 rollback;

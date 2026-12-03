@@ -84,9 +84,11 @@ export interface WallTeam {
 
 export interface WallPerson {
   membership_id: string;
+  /** Worked out in the database; no e-mail address reaches the client. */
   full_name: string | null;
-  email: string;
   role: string;
+  /** False for somebody who left: still the name on old lines, never offered. */
+  active: boolean;
   is_member: boolean;
   is_admin: boolean;
   team_ids: string[];

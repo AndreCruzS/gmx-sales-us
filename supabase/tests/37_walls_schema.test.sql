@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(44);
 
 select has_table('public', 'wall_teams', 'wall_teams exists');
 select has_table('public', 'wall_members', 'wall_members exists');
@@ -68,6 +68,11 @@ select isnt(
   (select code from walls where id = 'fb000000-0000-0000-0000-0000000000e1'),
   (select code from walls where id = 'fb000000-0000-0000-0000-0000000000e2'),
   'two walls never share a code');
+-- Review (2026-12-03): lpad() TRUNCATES, so wall 1000 would have been DW-100.
+select is(private.wall_code(7), 'DW-007', 'a code is padded to three figures');
+select is(private.wall_code(1000), 'DW-1000', 'and grows past them instead of being cut');
+select ok(has_function_privilege('service_role', 'private.next_wall_code()', 'execute'),
+  'the import (service role) can mint a code');
 select throws_ok(
   $$ insert into wall_steps (org_id, wall_id, step_no, status) values
        ('11111111-1111-1111-1111-111111111111', 'fb000000-0000-0000-0000-0000000000e1', 2, 'skipped') $$,

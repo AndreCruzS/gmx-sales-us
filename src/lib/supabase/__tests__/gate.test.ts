@@ -127,6 +127,12 @@ describe("a wall-only session stays inside /walls", () => {
     expect(wall("/icons/icon-192.png")).toEqual({ kind: "pass" });
     expect(wall("/icon.svg")).toEqual({ kind: "pass" });
   });
+  it("but a dot at the end of a sales path opens nothing (review, 2026-12-03)", () => {
+    expect(wall("/accounts/abc.pdf")).toEqual(toWalls);
+    expect(wall("/settings/google.abc")).toEqual(toWalls);
+    expect(wall("/api/x.json")).toEqual(toWalls);
+    expect(wall("/api/voice/process.json")).toEqual(toWalls);
+  });
   it("everybody else walks into the module like any other screen", () => {
     expect(gate({ pathname: "/walls", signedIn: true, code: null })).toEqual({ kind: "pass" });
     expect(gate({ pathname: "/walls", signedIn: true, code: null, wallOnly: false })).toEqual({ kind: "pass" });

@@ -54,7 +54,7 @@ export default function NewWallPage() {
 
   const hits = found && found.q === term ? found.hits : null;
   const reps = people
-    .filter((p) => p.role !== "wall")
+    .filter((p) => p.active && p.role !== "wall")
     .sort((a, b) => personName(a.membership_id, people).localeCompare(personName(b.membership_id, people)));
 
   async function submit(e: React.FormEvent) {

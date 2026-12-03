@@ -3,7 +3,12 @@
 // What every screen of the module needs and none should fetch twice: who I am
 // here, the eight steps, the teams, the people (for names — a wall-only person
 // cannot read a user), and the board.
+//
+// THE BOARD IS NOT A SNAPSHOT. Other people close steps all day, so it is read
+// again on every move inside the module and whenever the tab is looked at
+// again — not only after this tab's own action (review, 2026-12-03).
 
+import { usePathname } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -15,7 +20,7 @@ import {
 } from "react";
 import { useOffline } from "@/components/offline-provider";
 import { fetchBoard, fetchPeople, fetchStepDefs, fetchTeams } from "@/lib/walls/data";
-import { useWallAccess } from "@/lib/walls/use-wall-access";
+import { useWallAccessState } from "@/lib/walls/use-wall-access";
 import type {
   WallAccess,
   WallBoardRow,
@@ -52,39 +57,60 @@ type Loaded = { defs: WallStepDef[]; teams: WallTeam[]; people: WallPerson[] };
 
 export function WallShellProvider({ children }: { children: ReactNode }) {
   const { profile } = useOffline();
-  const access = useWallAccess();
+  const pathname = usePathname();
+  const { access, failed, retry } = useWallAccessState();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [board, setBoard] = useState<WallBoardRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const member = access?.member === true;
 
   const reloadBoard = useCallback(async () => {
     setBoard(await fetchBoard(true));
   }, []);
 
+  // The steps, the teams and the people: once.
   useEffect(() => {
     if (!member) return;
     let stale = false;
-    void (async () => {
-      try {
-        const [defs, teams, people, rows] = await Promise.all([
-          fetchStepDefs(),
-          fetchTeams(),
-          fetchPeople(),
-          fetchBoard(true),
-        ]);
+    Promise.all([fetchStepDefs(), fetchTeams(), fetchPeople()])
+      .then(([defs, teams, people]) => {
         if (stale) return;
         setLoaded({ defs, teams, people });
-        setBoard(rows);
         setError(null);
-      } catch (e) {
+      })
+      .catch((e: unknown) => {
         if (!stale) setError(e instanceof Error ? e.message : "Could not load Display Walls");
-      }
-    })();
+      });
     return () => {
       stale = true;
     };
-  }, [member]);
+  }, [member, attempt]);
+
+  // The board: on every move inside the module, and when the tab is looked at
+  // again. A failed refresh keeps what is on screen.
+  useEffect(() => {
+    if (!member) return;
+    let stale = false;
+    const read = () => {
+      fetchBoard(true)
+        .then((rows) => {
+          if (!stale) setBoard(rows);
+        })
+        .catch(() => undefined);
+    };
+    read();
+    const onLook = () => {
+      if (document.visibilityState === "visible") read();
+    };
+    document.addEventListener("visibilitychange", onLook);
+    window.addEventListener("focus", onLook);
+    return () => {
+      stale = true;
+      document.removeEventListener("visibilitychange", onLook);
+      window.removeEventListener("focus", onLook);
+    };
+  }, [member, pathname]);
 
   const value = useMemo<WallShell | null>(
     () =>
@@ -94,11 +120,26 @@ export function WallShellProvider({ children }: { children: ReactNode }) {
     [access, member, loaded, profile, board, reloadBoard],
   );
 
-  if (error) {
+  if (error || failed) {
     return (
-      <p className="dw-note" role="alert">
-        Display Walls could not be loaded: {error}
-      </p>
+      <div className="dw-note" role="alert">
+        <p>
+          {error
+            ? `Display Walls could not be loaded: ${error}`
+            : "Display Walls could not be reached. It needs a connection."}
+        </p>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+            retry();
+          }}
+        >
+          Try again
+        </button>
+      </div>
     );
   }
   if (access && !access.member) {

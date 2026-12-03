@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(62);
+select plan(69);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -259,12 +259,45 @@ select isnt(
 select throws_ok(
   $$ select wall_step_action((select id from _w where k = 'a'), 8, 'complete') $$,
   '23514', null, 'an archived wall takes no step action');
+select throws_ok(
+  $$ select wall_update((select id from _w where k = 'a'),
+                        '{"archived": true, "next_action": "slipped in"}') $$,
+  '23514', null, 'an archived wall takes no field edit, even beside the archive key');
+select throws_ok(
+  $$ select wall_update((select id from _w where k = 'a'),
+                        '{"archived": false, "priority": false}') $$,
+  '23514', null, 'restoring is the one thing an archived wall takes, and alone');
 select wall_update((select id from _w where k = 'a'), '{"archived": false}');
 select is(
   (select array_agg(kind order by seq) from wall_events
     where wall_id = (select id from _w where k = 'a')
       and kind in ('priority_set', 'wall_archived', 'wall_unarchived')),
   array['priority_set', 'wall_archived', 'wall_unarchived'], 'priority and archive are in the history');
+
+-- ── A finished wall is closed; a reopened step starts its clock again ────────
+-- (review, 2026-12-03; on the seeded walls: a3 is finished, a2 has old steps)
+
+select throws_ok(
+  $$ select wall_update('fb000000-0000-0000-0000-0000000000a3', '{"next_action": "too late"}') $$,
+  '23514', null, 'a finished wall takes no field edit');
+select throws_ok(
+  $$ select wall_step_assign('fb000000-0000-0000-0000-0000000000a3', 8,
+                             'c0000000-0000-0000-0000-000000000023') $$,
+  '23514', null, 'nor a new assignee');
+select lives_ok(
+  $$ select wall_update('fb000000-0000-0000-0000-0000000000a3', '{"archived": true}') $$,
+  'but it can be archived');
+select wall_step_action('fb000000-0000-0000-0000-0000000000a2', 1, 'reopen');
+select cmp_ok(
+  (select started_at from wall_steps
+    where wall_id = 'fb000000-0000-0000-0000-0000000000a2' and step_no = 1),
+  '>', now() - interval '1 minute', 'a reopened step starts its clock again');
+select wall_step_action('fb000000-0000-0000-0000-0000000000a2', 1, 'complete');
+select cmp_ok(
+  (select (params ->> 'days')::numeric from wall_events
+    where wall_id = 'fb000000-0000-0000-0000-0000000000a2' and step_no = 1
+      and kind = 'step_completed' order by seq desc limit 1),
+  '<', 1::numeric, 'so its second pass is not charged the first one again');
 
 -- ── Assigning ────────────────────────────────────────────────────────────────
 

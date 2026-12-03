@@ -149,7 +149,7 @@ export function WallProject({ id }: { id: string }) {
           {!wall.completed_at && !wall.archived_at && allClosed && (
             <span className="tag dw-tag-prio">Ready to finish</span>
           )}
-          {access.admin && !wall.archived_at ? (
+          {access.admin && !wall.archived_at && !wall.completed_at ? (
             <button
               type="button"
               className="chip dw-prio-toggle"
@@ -204,6 +204,7 @@ export function WallProject({ id }: { id: string }) {
                 def={def}
                 now={now}
                 onChanged={refresh}
+                onError={setError}
               />
               {def.step_no === 1 ? (
                 <WallGeneral wall={wall} onChanged={refresh} />

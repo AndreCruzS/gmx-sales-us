@@ -37,12 +37,19 @@ export function daysInStep(
   return Math.max(0, Math.floor((now.getTime() - Date.parse(w.current_step_started_at)) / DAY));
 }
 
+/** "2026-12-10", on the reader's own calendar. */
+function localDay(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 /** Over the step's SLA, or past the target deadline — while the wall is still open. */
 export function isOverdue(w: WallBoardRow, defs: WallStepDef[], now: Date): boolean {
   const state = wallState(w);
   if (state === "archived" || state === "done") return false;
-  // A date with no time is a whole day: overdue only once that day is over.
-  if (w.target_deadline && w.target_deadline < now.toISOString().slice(0, 10)) return true;
+  // A date with no time is a whole day, and it is over when it is over WHERE
+  // THE READER IS: the UTC date flagged a wall the evening before in California.
+  if (w.target_deadline && w.target_deadline < localDay(now)) return true;
   const days = daysInStep(w, now);
   const sla = defs.find((d) => d.step_no === w.current_step_no)?.sla_days;
   return days !== null && sla !== undefined && days > sla;
@@ -62,7 +69,8 @@ export function kpis(rows: WallBoardRow[], defs: WallStepDef[], now: Date): Wall
   const done = live.filter((r) => r.completed_at).length;
   return {
     total: live.length,
-    priority: live.filter((r) => r.priority).length,
+    // the priorities still to chase: a finished one is done, not waiting
+    priority: live.filter((r) => r.priority && !r.completed_at).length,
     inProgress: live.length - done,
     done,
     overdue: live.filter((r) => isOverdue(r, defs, now)).length,
@@ -138,6 +146,12 @@ export function canFinish(wall: Lifecycle, steps: WallStep[], access: WallAccess
     steps.length > 0 &&
     steps.every((s) => s.status === "completed" || s.status === "skipped")
   );
+}
+
+/** The general fields: whoever starts walls, while the wall is open. A finished
+ *  or archived wall takes no edit (wall_update refuses it). */
+export function canEditGeneral(access: WallAccess, defs: WallStepDef[], wall: Lifecycle): boolean {
+  return canStartWall(access, defs) && !wall.archived_at && !wall.completed_at;
 }
 
 /** Step 1 is the Sales team's, so starting a wall and its general fields are too. */

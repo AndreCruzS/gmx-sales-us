@@ -189,6 +189,9 @@ async function handler(req: Request) {
     .eq("user_id", session.user.id)
     .eq("org_id", orgId)
     .eq("status", "active")
+    // Not a wall-only person (2026-12-03): this route sits outside the route
+    // gate and reads a mailbox into the sales book with the service role.
+    .neq("role", "wall")
     .single();
   if (!membership) {
     return NextResponse.json({ error: "no membership" }, { status: 403 });

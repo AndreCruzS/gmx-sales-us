@@ -2,19 +2,19 @@ import { describe, expect, it } from "vitest";
 import { personName, renderWallEvent } from "../events";
 import type { WallEvent, WallPerson, WallStepDef } from "../types";
 
-const person = (id: string, full_name: string | null, email: string): WallPerson => ({
+const person = (id: string, full_name: string | null): WallPerson => ({
   membership_id: id,
   full_name,
-  email,
   role: "wall",
+  active: true,
   is_member: true,
   is_admin: false,
   team_ids: [],
 });
 const people = [
-  person("m-alex", "Alex Mattos", "alexm@maximowood.com"),
-  person("m-gabi", "Gabriela Sousa", "gabriela@gmxgroup.com"),
-  person("m-kelcy", null, "kelcy.design@maximowood.com"),
+  person("m-alex", "Alex Mattos"),
+  person("m-gabi", "Gabriela Sousa"),
+  person("m-blank", "  "),
 ];
 const defs: WallStepDef[] = [
   { step_no: 2, key: "measurements", name: "Walls & Measurements", team_id: "t2", sla_days: 14 },
@@ -35,9 +35,9 @@ const ev = (kind: string, over: Partial<WallEvent> = {}): WallEvent => ({
 });
 
 describe("personName", () => {
-  it("uses the full name, and the mailbox when there is none", () => {
+  it("uses the name the database hands over (it never sends an address)", () => {
     expect(personName("m-alex", people)).toBe("Alex Mattos");
-    expect(personName("m-kelcy", people)).toBe("Kelcy");
+    expect(personName("m-blank", people)).toBe("Someone");
     expect(personName(null, people)).toBe("The system");
     expect(personName("m-gone", people)).toBe("Someone");
   });
