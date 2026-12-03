@@ -314,7 +314,7 @@ function OrdersView() {
               aria-label="Search orders"
             />
           </label>
-          <div className="chip-row shrink-0" role="group" aria-label="Which orders">
+          <div className="chip-row chips-beside shrink-0" role="group" aria-label="Which orders">
             {(
               [
                 ["open", "Open"],

@@ -33,6 +33,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { AccountsMenu } from "@/components/accounts-menu";
 import { useOffline } from "@/components/offline-provider";
 import { ChipSelect } from "@/components/chip-select";
 import { PlusIcon, SearchIcon } from "@/components/icons";
@@ -422,6 +423,9 @@ export default function ContactsPage() {
 
   return (
     <div className="stack pt-2">
+      {/* This list is a reading of the Accounts board: the way back is here. */}
+      <AccountsMenu />
+
       <section>
         <div className="flex items-center gap-2">
           <label className="field flex min-w-0 flex-1 items-center gap-2">
@@ -569,7 +573,7 @@ export default function ContactsPage() {
           The row must not clip — the chip-select's panel is absolute (see
           chip-select). */}
       {rows.length > 0 && (
-        <section className="dealer-scope walk" aria-label="Narrow the directory">
+        <section className="dealer-scope walk chips-on-rule" aria-label="Narrow the directory">
           {levels.map(({ stage, picked }, i) => (
             <Fragment key={stage.dim}>
               {i > 0 && (

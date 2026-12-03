@@ -17,6 +17,12 @@
 // rows read as labels, not as filters); several can be ticked in each, and
 // nothing ticked means all. The kind counts answer for the people picked.
 //
+// EACH GROUP TURNS A PAGE AT A TIME (Andre, 2026-12-03: "essa lista de dealers
+// na pagina de dealers precisa de uma paginacao"). Late alone ran to hundreds
+// of rows and pushed the dealers table eleven thousand pixels down. The app's
+// own pager, one per group, so "Late 207" still says how many there are while
+// the screen shows ten. It replaced Later's "Show the other N".
+//
 // A row says when, which dealer (and its tier), what, which kind and whose
 // — and, when somebody else typed it, who did ("entered by André"), because
 // the desk often writes up a rep's promise for them after a joint visit.
@@ -25,6 +31,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CheckMenu } from "@/components/check-menu";
 import { DealerItemForm } from "@/components/dealer-item-form";
+import { Pager, usePaged, usePageSize } from "@/components/pager";
 import type { Tier } from "@/lib/domain/dealer-tiers";
 import { ITEM_TYPES, ITEM_TYPE_LABEL, isLate, type ItemType } from "@/lib/domain/dealer-items";
 import { displayAccountName } from "@/lib/format";
@@ -74,8 +81,39 @@ function addDays(iso: string, n: number): string {
 type Group = "late" | "week" | "later";
 const GROUPS: readonly Group[] = ["late", "week", "later"];
 const GROUP_LABEL: Record<Group, string> = { late: "Late", week: "This week", later: "Later" };
-/** Later can be long; it opens with this many and a "show the rest". */
-const LATER_SHOWN = 8;
+
+/** One urgency group: its count, a page of its rows, the pager on its floor. */
+function OweGroup({
+  group,
+  list,
+  row,
+}: {
+  group: Group;
+  list: readonly DealerItem[];
+  row: (i: DealerItem) => React.ReactNode;
+}) {
+  const size = usePageSize(10, 6);
+  const { slice, page, pages, from, setPage, total } = usePaged(list, size);
+  return (
+    <div className="dl-owe-group" data-group={group}>
+      <p className="dl-owe-label">
+        {GROUP_LABEL[group]} <span>{QTY.format(list.length)}</span>
+      </p>
+      <ul className="dl-owe-list">{slice.map(row)}</ul>
+      {pages > 1 && (
+        <Pager
+          className="dl-owe-pager"
+          page={page}
+          pages={pages}
+          from={from}
+          shown={slice.length}
+          total={total}
+          onPage={setPage}
+        />
+      )}
+    </div>
+  );
+}
 
 export function DealersTodos({
   items,
@@ -102,7 +140,6 @@ export function DealersTodos({
   const [kinds, setKinds] = useState<Set<ItemType>>(() => new Set());
   const [whos, setWhos] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState(false);
-  const [allLater, setAllLater] = useState(false);
 
   const pk = useMemo(() => items.filter(isPkItem), [items]);
   const owed = useMemo(() => items.filter((i) => !isPkItem(i)), [items]);
@@ -245,24 +282,9 @@ export function DealersTodos({
             : "Nothing matches these filters."}
         </p>
       ) : (
-        GROUPS.map((g) => {
-          const list = groups[g];
-          if (list.length === 0) return null;
-          const cut = g === "later" && !allLater ? list.slice(0, LATER_SHOWN) : list;
-          return (
-            <div key={g} className="dl-owe-group" data-group={g}>
-              <p className="dl-owe-label">
-                {GROUP_LABEL[g]} <span>{QTY.format(list.length)}</span>
-              </p>
-              <ul className="dl-owe-list">{cut.map(row)}</ul>
-              {cut.length < list.length && (
-                <button type="button" className="t-action dl-owe-more" onClick={() => setAllLater(true)}>
-                  Show the other {QTY.format(list.length - cut.length)}
-                </button>
-              )}
-            </div>
-          );
-        })
+        GROUPS.map((g) =>
+          groups[g].length === 0 ? null : <OweGroup key={g} group={g} list={groups[g]} row={row} />,
+        )
       )}
 
       {pk.length > 0 && (
