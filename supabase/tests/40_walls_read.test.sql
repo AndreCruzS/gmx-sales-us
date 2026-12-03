@@ -21,7 +21,7 @@ update users set full_name = null where id = 'a0000000-0000-0000-0000-0000000000
 
 -- ── wall_me ──────────────────────────────────────────────────────────────────
 
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select is(wall_me() ->> 'member', 'true', 'Gabriela is in the module');
 select is(wall_me() ->> 'admin', 'true', 'and runs it');
 select is(wall_me() ->> 'wall_only', 'true', 'and has nothing else');
@@ -140,7 +140,7 @@ select throws_ok(
   '42501', null, 'Design does not start walls, so it does not search accounts');
 
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select cmp_ok(
   (select count(*) from wall_account_search('buffalo')), '>', 0::bigint,
   'an admin finds any account of the org');

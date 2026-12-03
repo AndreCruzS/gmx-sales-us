@@ -58,7 +58,7 @@ select throws_ok(
   '42501', null, 'the design team does not start walls');
 
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 insert into _w select 'b', wall_create('d0000000-0000-0000-0000-000000000003');
 select isnt((select id from _w where k = 'b'), null, 'a module admin starts a wall on any account of the org');
 
@@ -106,7 +106,7 @@ select throws_ok(
   '42501', null, 'a team member cannot skip a step');
 
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select throws_ok(
   $$ select wall_step_action((select id from _w where k = 'a'), 4, 'skip') $$,
   '23514', null, 'a skip needs a reason');
@@ -145,7 +145,7 @@ select throws_ok(
   '42501', null, 'nor start one out of order');
 
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select throws_ok(
   $$ select wall_step_action((select id from _w where k = 'a'), 5, 'reopen') $$,
   '23514', null, 'a step in progress has nothing to reopen');
@@ -194,7 +194,7 @@ select throws_ok(
   '42501', null, 'only a module admin finishes a wall');
 
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select lives_ok(
   $$ select wall_finish((select id from _w where k = 'a')) $$, 'an admin finishes the wall');
 select is(
@@ -252,7 +252,7 @@ select throws_ok(
   '42501', null, 'Design cannot edit the general fields');
 
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select wall_update((select id from _w where k = 'a'), '{"priority": true}');
 select is(
   (select priority from walls where id = (select id from _w where k = 'a')),
@@ -337,7 +337,7 @@ select throws_ok(
   '42501', null, 'a Maximo Channel member outside the module changes nothing');
 
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select throws_ok(
   $$ select wall_step_action('fb000000-0000-0000-0000-0000000000a4', 1, 'complete') $$,
   '42501', null, 'and an admin has no say over another org''s wall');

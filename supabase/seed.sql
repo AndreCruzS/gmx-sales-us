@@ -1030,7 +1030,7 @@ select '00000000-0000-0000-0000-000000000000', v.id, 'authenticated', 'authentic
        '{"provider":"email","providers":["email"]}'::jsonb,
        jsonb_build_object('full_name', v.full_name), now(), now(), '', '', '', ''
 from (values
-  ('a0000000-0000-0000-0000-000000000020'::uuid, 'gabriela@gmxgroup.com', 'Gabriela Sousa'),
+  ('a0000000-0000-0000-0000-000000000020'::uuid, 'gabriela.sousa@gmxgroup.com', 'Gabriela Sousa'),
   ('a0000000-0000-0000-0000-000000000021'::uuid, 'alexm@maximowood.com',  'Alex Mattos'),
   ('a0000000-0000-0000-0000-000000000022'::uuid, 'kelcy@maximowood.com',  'Kelcy Design'),
   ('a0000000-0000-0000-0000-000000000023'::uuid, 'david@installer.test',  'David Freitas')

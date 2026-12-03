@@ -18,7 +18,7 @@ delete from wall_events
 
 select has_table('public', 'wall_services', 'the services have their table');
 
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select is(
   wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'services', '[]'::jsonb,
   'a wall starts with nothing said about its services');

@@ -218,10 +218,21 @@ export function WallStepPanel({
             />
           </label>
           <div className="dw-actions">
-            <button type="submit" className="btn-secondary" disabled={busy || !reason.trim()}>
+            {/* Two buttons of one height: the action filled, the way out beside it.
+                Cancel used to be an underlined word pinned to the top of the row,
+                next to a 44px pill (Andre, 3 Dec: "está estranho"). */}
+            <button type="submit" className="btn-primary dw-btn" disabled={busy || !reason.trim()}>
               Skip this step
             </button>
-            <button type="button" className="dw-link" onClick={() => setSkipping(false)}>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => {
+                setSkipping(false);
+                setReason("");
+              }}
+            >
               Cancel
             </button>
           </div>

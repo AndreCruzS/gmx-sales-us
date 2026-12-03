@@ -151,7 +151,7 @@ select is(
 
 -- Gabriela: a module admin.
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select ok((select private.is_wall_admin()), 'Gabriela is a module admin');
 
 -- TJ: a rep with no module row.

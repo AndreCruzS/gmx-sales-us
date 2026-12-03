@@ -55,7 +55,7 @@ select is(
   current_date + 5, 'the wall''s detail carries it too');
 
 reset role;
-select tests.authenticate_as('gabriela@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select lives_ok(
   $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 7, current_date + 20) $$,
   'an admin sets any step''s date, ahead of its turn too');
