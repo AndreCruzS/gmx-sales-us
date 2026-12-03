@@ -280,3 +280,17 @@ describe("the shipping alert in the history", () => {
     );
   });
 });
+
+describe("the prototype's files in the history", () => {
+  it("says what was brought over, once a wall", () => {
+    expect(
+      renderWallEvent(ev("files_imported", { actor_id: null, params: { documents: 9, surfaces: 2 } }), ctx),
+    ).toBe("Brought over 9 documents and 2 surfaces from the prototype");
+    expect(
+      renderWallEvent(ev("files_imported", { actor_id: null, params: { documents: 1, surfaces: 0 } }), ctx),
+    ).toBe("Brought over 1 document from the prototype");
+    expect(
+      renderWallEvent(ev("files_imported", { actor_id: null, params: { documents: 0, surfaces: 1 } }), ctx),
+    ).toBe("Brought over 1 surface from the prototype");
+  });
+});

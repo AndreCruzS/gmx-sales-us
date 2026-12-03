@@ -106,6 +106,15 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       const stage = p.stage ? `, where it was at “${String(p.stage)}”` : "";
       return `Brought over from the prototype${label}${stage}`;
     }
+    case "files_imported": {
+      // Written by the import of the prototype's files, once a wall.
+      const n = (v: unknown, one: string) => {
+        const k = Number(v ?? 0);
+        return k > 0 ? `${k} ${one}${k === 1 ? "" : "s"}` : "";
+      };
+      const what = [n(p.documents, "document"), n(p.surfaces, "surface")].filter(Boolean).join(" and ");
+      return `Brought over ${what || "nothing"} from the prototype`;
+    }
     case "step_started":
       return p.auto === false ? `${who} started ${step} out of order` : `${step} started`;
     case "step_completed":
