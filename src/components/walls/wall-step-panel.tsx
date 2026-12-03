@@ -7,10 +7,10 @@
 
 import { useState } from "react";
 import { ChipSelect } from "@/components/chip-select";
-import { assignStep, stepAction } from "@/lib/walls/data";
+import { assignStep, setStepDue, stepAction } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
-import { stepActions } from "@/lib/walls/logic";
+import { deadlineStanding, stepActions } from "@/lib/walls/logic";
 import type { WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 
@@ -67,6 +67,13 @@ export function WallStepPanel({
     }
   }
 
+  // THE STEP'S OWN DEADLINE (Andre, 3 Dec): whoever produces something says
+  // when it will deliver. Said by the step's team — the same people who may
+  // hand the step to someone — and readable by everyone, with how it stands.
+  const closed = step.status === "completed" || step.status === "skipped";
+  const due = deadlineStanding(step.due_date, now, closed);
+  const canDue = actions.includes("assign");
+
   let standing: string;
   if (step.status === "in_progress") {
     const n = step.started_at ? daysBetween(step.started_at, now.getTime()) : 0;
@@ -101,6 +108,36 @@ export function WallStepPanel({
           {standing}
         </p>
       </header>
+
+      {(step.due_date || canDue) && (
+        <div className="dw-step-due">
+          <p className="dw-deadline" data-state={due.state}>
+            <span className="dw-deadline-label">{closed ? "Was due" : "Deliver by"}</span>
+            {step.due_date ? (
+              <>
+                <span className="dw-deadline-date">{shortDate(step.due_date, now)}</span>
+                {due.note && <span className="dw-deadline-note">{due.note}</span>}
+              </>
+            ) : (
+              <span className="dw-deadline-note">not said yet</span>
+            )}
+          </p>
+          {canDue && (
+            <input
+              type="date"
+              className="field dw-due-input"
+              aria-label="The day this step will deliver"
+              key={step.due_date ?? ""}
+              defaultValue={step.due_date ?? ""}
+              disabled={busy}
+              onBlur={(e) => {
+                const next = e.target.value || null;
+                if (next !== (step.due_date ?? null)) void run(() => setStepDue(wall.id, step.step_no, next));
+              }}
+            />
+          )}
+        </div>
+      )}
 
       {step.status === "skipped" && step.skip_reason && (
         <p className="dw-skip-reason">Why it was skipped: “{step.skip_reason}”</p>

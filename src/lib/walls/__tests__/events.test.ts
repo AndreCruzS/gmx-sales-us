@@ -210,3 +210,62 @@ describe("surfaces and documents in the history", () => {
     ).toBe("Alex Mattos removed version 1 of “Main wall.png” from Proposed renderings");
   });
 });
+
+describe("production services and step dates in the history", () => {
+  it("says where a service stands, in the orders system's own words", () => {
+    expect(
+      renderWallEvent(
+        ev("service_changed", { params: { service: "milling", fields: { status: { from: null, to: "in_progress" } } } }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos set Milling to In progress");
+    expect(
+      renderWallEvent(
+        ev("service_changed", {
+          params: { service: "painting", fields: { status: { from: "pending", to: "not_required" } } },
+        }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos set Painting to Not required");
+  });
+
+  it("says who does it", () => {
+    expect(
+      renderWallEvent(
+        ev("service_changed", {
+          params: {
+            service: "painting",
+            fields: {
+              status: { from: null, to: "pending" },
+              provider: { from: null, to: "third_party" },
+              provider_name: { from: null, to: "Coral Coatings" },
+            },
+          },
+        }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos set Painting to Pending, done by a third party (Coral Coatings)");
+    expect(
+      renderWallEvent(
+        ev("service_changed", {
+          params: { service: "painting", fields: { provider: { from: "third_party", to: "internal" } } },
+        }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos set Painting to be done in-house");
+  });
+
+  it("says when a step promised to deliver, moved the date, or took it back", () => {
+    const at = (params: Record<string, unknown>) =>
+      renderWallEvent(ev("step_due_set", { step_no: 2, params }), ctx);
+    expect(at({ from: null, to: "2026-12-12" })).toBe(
+      "Alex Mattos set 2 · Surfaces & Measurements to deliver by 12 Dec 2026",
+    );
+    expect(at({ from: "2026-12-12", to: "2026-12-15" })).toBe(
+      "Alex Mattos moved 2 · Surfaces & Measurements from 12 Dec 2026 to 15 Dec 2026",
+    );
+    expect(at({ from: "2026-12-12", to: null })).toBe(
+      "Alex Mattos took back the delivery date of 2 · Surfaces & Measurements",
+    );
+  });
+});

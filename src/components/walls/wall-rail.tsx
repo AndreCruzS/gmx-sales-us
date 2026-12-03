@@ -4,7 +4,8 @@
 // a line of the list, and the rail at the top of a project, which is also that
 // page's menu — pick a step and its section is what the page shows.
 
-import { railFigure } from "@/lib/walls/logic";
+import { shortDate } from "@/lib/walls/format";
+import { localDay, railFigure } from "@/lib/walls/logic";
 import type { StepStatus, WallStep, WallStepDef, WallTeam } from "@/lib/walls/types";
 
 const STATUS_WORD: Record<StepStatus, string> = {
@@ -70,6 +71,12 @@ export function WallRail({
                 figure
               )}
             </span>
+            {/* The step's own date, while it is open: when its team said it delivers. */}
+            {s?.due_date && status !== "completed" && status !== "skipped" && (
+              <span className="dw-rail-due" data-late={s.due_date < localDay(now) || undefined}>
+                by {shortDate(s.due_date, now)}
+              </span>
+            )}
             <span className="dw-rail-team">{teams.find((t) => t.id === d.team_id)?.name ?? ""}</span>
           </button>
         );

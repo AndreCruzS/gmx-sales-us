@@ -8985,6 +8985,15 @@ textarea.pkd-select {
   padding: 10px 22px;
   font-size: var(--text-md);
 }
+/* ONE HEIGHT ACROSS THE HEAD'S CONTROLS (Andre, 3 Dec: "porque o botão de
+   archive é maior que os outros ao lado?"). Archive and Finish were the app's
+   44px buttons beside two 36px chips; in this row they take the chips' size. */
+.dw-head-actions .btn-secondary,
+.dw-head-actions .btn-primary {
+  min-height: 36px;
+  padding: 8px 14px;
+  font-size: var(--text-sm);
+}
 .dw-page button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -10212,4 +10221,87 @@ textarea.pkd-select {
 .dw-surface .field,
 .dw-surface-custom .field {
   min-width: 0;
+}
+
+/* ── Display Walls · a step's own deadline, and Production's services ─────────
+   The date a step's team promised sits under the step's head exactly as the
+   project's deadline sits under the project's name: a label, the date in the
+   figure face, how it stands; late takes the alert colour. Who may say it gets
+   the date field beside it. On the rail an open step with a date shows
+   "by 12 Dec" on screens wide enough for it. */
+.dw-step-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+.dw-step-due .dw-deadline {
+  margin-top: 0;
+}
+.dw-due-input {
+  width: auto;
+  min-width: 0;
+  max-width: 190px;
+  padding: 8px 10px;
+  font-family: var(--font-fig);
+  font-size: var(--text-sm);
+}
+.dw-rail-due {
+  display: none;
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  color: var(--graphite);
+  white-space: nowrap;
+}
+.dw-rail-due[data-late] {
+  color: var(--terra);
+  font-weight: 600;
+}
+@media (min-width: 900px) {
+  .dw-rail-due {
+    display: block;
+  }
+}
+
+/* Milling and Painting: the service's name, then its four statuses as words
+   (the one in force wears the stroke), then who does it. */
+.dw-production {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sand);
+}
+.dw-production-line {
+  font-size: var(--text-md);
+  color: var(--ink);
+}
+.dw-service {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.dw-service-name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.dw-service-row {
+  flex-wrap: wrap;
+  overflow: visible;
+  row-gap: 2px;
+}
+.dw-service-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.dw-service-shop {
+  flex: 1 1 200px;
+  max-width: 320px;
+  min-width: 0;
+  padding: 8px 12px;
 }

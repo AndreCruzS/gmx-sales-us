@@ -25,6 +25,7 @@ import { canFinish, deadlineStanding, isNewWall } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallGeneral } from "./wall-general";
+import { WallProduction } from "./wall-production";
 import { WallRail } from "./wall-rail";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
@@ -103,6 +104,7 @@ export function WallProject({ id }: { id: string }) {
   // A wall read by an older database answer has neither list yet.
   const surfaces = data.detail.surfaces ?? [];
   const files = data.detail.files ?? [];
+  const services = data.detail.services ?? [];
   const fileCount = documentCount(files);
   // The step the wall is on: the lowest in progress, else the lowest pending,
   // else the last one (a finished wall opens on Installation).
@@ -258,11 +260,15 @@ export function WallProject({ id }: { id: string }) {
               )}
               <WallStepFiles wall={wall} stepKey={def.key} files={files} onChanged={refresh} />
               {def.key === "production" ? (
-                // Gabi, 3 Dec: a step "só pra marcar", there to be timed. Nothing to fill in.
-                <p className="t-hint dw-later">
-                  Production has nothing to fill in. It marks the time the pieces are being made — cut, painted,
-                  assembled — so that time is counted on its own. Mark it complete when they are ready to ship.
-                </p>
+                // Gabi, 3 Dec: a step there to be timed. Inside it, the two services the
+                // Warehouse runs, as the orders system names them (Andre, the same day).
+                <>
+                  <WallProduction wall={wall} services={services} onChanged={refresh} />
+                  <p className="t-hint dw-later">
+                    Production counts the time the pieces are being made. Mark it complete when they are ready to
+                    ship; Milling and Painting never block that.
+                  </p>
+                </>
               ) : (
                 def.key !== "general" &&
                 def.key !== "measurements" && (

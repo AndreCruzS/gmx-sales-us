@@ -6,7 +6,9 @@
 // system stores English text and cannot.
 
 import { FILE_KINDS } from "./files";
+import { fullDate } from "./format";
 import { inches } from "./measure";
+import { serviceLabel, statusLabel } from "./production";
 import type { WallEvent, WallFileKind, WallPerson, WallStepDef } from "./types";
 
 export interface EventContext {
@@ -69,6 +71,25 @@ function surfaceChanges(fields: unknown): string {
     else clauses.push(`${word} ${inches(c.from as number | null)} → ${inches(c.to as number | null)}`);
   }
   return clauses.join(", ") || "nothing";
+}
+
+/** "set Painting to Pending, done by a third party (Coral Coatings)". */
+function serviceChange(service: unknown, fields: unknown): string {
+  const f = (fields ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+  const label = serviceLabel(service);
+  const shop = f.provider_name?.to ? ` (${String(f.provider_name.to)})` : "";
+  const by = (provider: unknown) => (provider === "internal" ? "in-house" : `by a third party${shop}`);
+  if (f.status) {
+    const who = f.provider?.to ? `, done ${by(f.provider.to)}` : "";
+    return `set ${label} to ${statusLabel(f.status.to)}${who}`;
+  }
+  if (f.provider?.to) return `set ${label} to be done ${by(f.provider.to)}`;
+  if (f.provider_name) {
+    return f.provider_name.to
+      ? `named ${label}’s shop “${String(f.provider_name.to)}”`
+      : `cleared ${label}’s shop`;
+  }
+  return `changed ${label}`;
 }
 
 export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
@@ -134,6 +155,13 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       const versioned = Number(p.version ?? 1) > 1 || Number(p.others ?? 0) > 0;
       const what = versioned ? `version ${String(p.version)} of ` : "";
       return `${who} removed ${what}“${String(p.name ?? "")}” from ${drawer(p.kind)}`;
+    }
+    case "service_changed":
+      return `${who} ${serviceChange(p.service, p.fields)}`;
+    case "step_due_set": {
+      if (p.to === null || p.to === undefined) return `${who} took back the delivery date of ${step}`;
+      if (p.from === null || p.from === undefined) return `${who} set ${step} to deliver by ${fullDate(String(p.to))}`;
+      return `${who} moved ${step} from ${fullDate(String(p.from))} to ${fullDate(String(p.to))}`;
     }
     default:
       // A kind this build does not know yet is still shown, never dropped.

@@ -39,18 +39,24 @@ export function daysInStep(
 }
 
 /** "2026-12-10", on the reader's own calendar. */
-function localDay(d: Date): string {
+export function localDay(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** Over the step's SLA, or past the target deadline — while the wall is still open. */
+/**
+ * Past the target deadline, or the current step is late — while the wall is
+ * still open. A step is late by ITS OWN date when its team said one (Andre, 3
+ * Dec: whoever produces something says when it will deliver); only a step with
+ * no date is judged by the stopwatch, days open against its SLA.
+ */
 export function isOverdue(w: WallBoardRow, defs: WallStepDef[], now: Date): boolean {
   const state = wallState(w);
   if (state === "archived" || state === "done") return false;
   // A date with no time is a whole day, and it is over when it is over WHERE
   // THE READER IS: the UTC date flagged a wall the evening before in California.
   if (w.target_deadline && w.target_deadline < localDay(now)) return true;
+  if (w.current_step_due) return w.current_step_due < localDay(now);
   const days = daysInStep(w, now);
   const sla = defs.find((d) => d.step_no === w.current_step_no)?.sla_days;
   return days !== null && sla !== undefined && days > sla;

@@ -1,0 +1,131 @@
+"use client";
+
+// INSIDE PRODUCTION: Milling and Painting.
+//
+// The step itself is there to be timed. Inside it, the two services the
+// Warehouse may run on a wall's pieces, named and graded as the orders system
+// grades them on an order: each is Not required, Pending, In progress or
+// Completed, done In-house or by a Third party (then the shop is named).
+// Nothing is said about a service until somebody says it; each change is a line
+// in the history; completing the step is never blocked by them.
+
+import { useState } from "react";
+import { setService } from "@/lib/walls/data";
+import { PROVIDERS, SERVICES, SERVICE_STATUSES, serviceOf, servicesLine } from "@/lib/walls/production";
+import { serialQueue } from "@/lib/walls/queue";
+import type { WallInfo, WallService } from "@/lib/walls/types";
+import { useWallShell } from "./wall-context";
+import { isLocked } from "./wall-files";
+
+export function WallProduction({
+  wall,
+  services,
+  onChanged,
+}: {
+  wall: WallInfo;
+  services: WallService[];
+  onChanged: () => Promise<void>;
+}) {
+  const { access, defs } = useWallShell();
+  const [queue] = useState(serialQueue);
+  const [pending, setPending] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  // The step's team (the Warehouse) and admins, while the wall is open.
+  const team = defs.find((d) => d.key === "production")?.team_id;
+  const canWrite =
+    !isLocked(wall) && access.member && (access.admin || (team !== undefined && access.teamIds.includes(team)));
+
+  function run(fn: () => Promise<unknown>) {
+    setPending((n) => n + 1);
+    return queue(async () => {
+      setError(null);
+      try {
+        await fn();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "That did not save");
+      } finally {
+        await onChanged().catch(() => undefined);
+        setPending((n) => n - 1);
+      }
+    });
+  }
+
+  if (!canWrite) {
+    return (
+      <section className="dw-production" aria-label="Production services">
+        <p className="dw-production-line">{servicesLine(services)}</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="dw-production" aria-label="Production services" aria-busy={pending > 0}>
+      {SERVICES.map(({ key, label }) => {
+        const s = serviceOf(services, key);
+        const active = s !== null && s.status !== "not_required";
+        return (
+          <div key={key} className="dw-service">
+            <h3 className="dw-service-name">{label}</h3>
+            <div className="chip-row dw-service-row" role="radiogroup" aria-label={`${label}: where it stands`}>
+              {SERVICE_STATUSES.map((st) => (
+                <button
+                  key={st.key}
+                  type="button"
+                  role="radio"
+                  className="chip"
+                  aria-checked={s?.status === st.key}
+                  onClick={() => s?.status !== st.key && void run(() => setService(wall.id, key, { status: st.key }))}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+            {active && (
+              <div className="dw-service-who">
+                <span className="dw-label">Done</span>
+                <div className="chip-row dw-service-row" role="radiogroup" aria-label={`${label}: who does it`}>
+                  {PROVIDERS.map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      role="radio"
+                      className="chip"
+                      aria-checked={s.provider === p.key}
+                      onClick={() =>
+                        s.provider !== p.key && void run(() => setService(wall.id, key, { provider: p.key }))
+                      }
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                {s.provider === "third_party" && (
+                  <input
+                    type="text"
+                    className="field dw-service-shop"
+                    aria-label={`${label}: the shop's name`}
+                    placeholder="The shop's name"
+                    key={s.provider_name ?? ""}
+                    defaultValue={s.provider_name ?? ""}
+                    onBlur={(e) => {
+                      const name = e.target.value.trim() || null;
+                      if (name !== (s.provider_name ?? null)) {
+                        void run(() => setService(wall.id, key, { provider_name: name }));
+                      }
+                    }}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {error && (
+        <p className="dw-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

@@ -28,6 +28,7 @@ const wall = (target_deadline: string): WallBoardRow => ({
   current_step_no: 3,
   current_step_started_at: "2026-12-09T12:00:00Z",
   current_assignee_id: null,
+  current_step_due: null,
   steps: [],
 });
 

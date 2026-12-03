@@ -25,7 +25,9 @@ export interface WallBoardRow {
   current_step_no: number | null;
   current_step_started_at: string | null;
   current_assignee_id: string | null;
-  steps: { no: number; status: StepStatus }[];
+  /** The date the current step's team promised to deliver by, when it said one. */
+  current_step_due: string | null;
+  steps: { no: number; status: StepStatus; due?: string | null }[];
 }
 
 export interface WallStep {
@@ -36,6 +38,8 @@ export interface WallStep {
   finished_at: string | null;
   finished_by: string | null;
   skip_reason: string | null;
+  /** The step's OWN deadline: the day its team promised to deliver by. */
+  due_date: string | null;
 }
 
 export interface WallInfo {
@@ -110,11 +114,27 @@ export interface WallFile {
   created_at: string;
 }
 
+/** What the Warehouse does inside Production — the orders system's own two services. */
+export type WallServiceKey = "milling" | "painting";
+export type WallServiceStatus = "not_required" | "pending" | "in_progress" | "completed";
+export type WallServiceProvider = "internal" | "third_party";
+
+export interface WallService {
+  service: WallServiceKey;
+  status: WallServiceStatus;
+  provider: WallServiceProvider | null;
+  provider_name: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
 export interface WallDetail {
   wall: WallInfo;
   steps: WallStep[];
   surfaces: WallSurface[];
   files: WallFile[];
+  /** Only the services something has been said about. */
+  services: WallService[];
 }
 
 export interface WallStepDef {

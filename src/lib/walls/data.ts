@@ -31,6 +31,9 @@ import type {
   WallEvent,
   WallFileKind,
   WallPerson,
+  WallServiceKey,
+  WallServiceProvider,
+  WallServiceStatus,
   WallStepDef,
   WallSurface,
   WallTeam,
@@ -199,6 +202,28 @@ export async function createWall(input: {
 
 export async function searchAccounts(q: string): Promise<WallAccountHit[]> {
   return must(await db().rpc("wall_account_search", { p_q: q })) as WallAccountHit[];
+}
+
+// ── A step's own deadline, and the Warehouse's services ──────────────────────
+
+/** The day the step's team promises to deliver by; null takes it back. */
+export async function setStepDue(wallId: string, stepNo: number, due: string | null): Promise<void> {
+  must(
+    await db().rpc("wall_step_due", { p_wall_id: wallId, p_step_no: stepNo, p_due: due as string }),
+  );
+}
+
+/** Milling or Painting: where it stands, who does it, the shop's name. */
+export async function setService(
+  wallId: string,
+  service: WallServiceKey,
+  patch: Partial<{
+    status: WallServiceStatus;
+    provider: WallServiceProvider | null;
+    provider_name: string | null;
+  }>,
+): Promise<void> {
+  must(await db().rpc("wall_service_set", { p_wall_id: wallId, p_service: service, p_patch: patch }));
 }
 
 // ── Surfaces ─────────────────────────────────────────────────────────────────

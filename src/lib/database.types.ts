@@ -7347,6 +7347,95 @@ export type Database = {
           },
         ]
       }
+      wall_services: {
+        Row: {
+          created_at: string
+          id: string
+          org_id: string
+          provider: string | null
+          provider_name: string | null
+          service: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+          wall_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          org_id: string
+          provider?: string | null
+          provider_name?: string | null
+          service: string
+          status: string
+          updated_at?: string
+          updated_by?: string | null
+          wall_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          org_id?: string
+          provider?: string | null
+          provider_name?: string | null
+          service?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          wall_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_services_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_services_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_services_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_services_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_services_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_services_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_services_wall_id_fkey"
+            columns: ["wall_id"]
+            isOneToOne: false
+            referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wall_step_definitions: {
         Row: {
           created_at: string
@@ -7402,6 +7491,7 @@ export type Database = {
         Row: {
           assignee_id: string | null
           created_at: string
+          due_date: string | null
           finished_at: string | null
           finished_by: string | null
           id: string
@@ -7416,6 +7506,7 @@ export type Database = {
         Insert: {
           assignee_id?: string | null
           created_at?: string
+          due_date?: string | null
           finished_at?: string | null
           finished_by?: string | null
           id?: string
@@ -7430,6 +7521,7 @@ export type Database = {
         Update: {
           assignee_id?: string | null
           created_at?: string
+          due_date?: string | null
           finished_at?: string | null
           finished_by?: string | null
           id?: string
@@ -9949,6 +10041,7 @@ export type Database = {
           completed_at: string
           created_at: string
           current_assignee_id: string
+          current_step_due: string
           current_step_no: number
           current_step_started_at: string
           id: string
@@ -10004,6 +10097,10 @@ export type Database = {
           team_ids: string[]
         }[]
       }
+      wall_service_set: {
+        Args: { p_patch: Json; p_service: string; p_wall_id: string }
+        Returns: undefined
+      }
       wall_step_action: {
         Args: {
           p_action: string
@@ -10015,6 +10112,10 @@ export type Database = {
       }
       wall_step_assign: {
         Args: { p_assignee_id: string; p_step_no: number; p_wall_id: string }
+        Returns: undefined
+      }
+      wall_step_due: {
+        Args: { p_due: string; p_step_no: number; p_wall_id: string }
         Returns: undefined
       }
       wall_surface_remove: { Args: { p_surface_id: string }; Returns: string[] }

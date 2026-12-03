@@ -50,6 +50,7 @@ function row(over: Partial<WallBoardRow>): WallBoardRow {
     current_step_no: 3,
     current_step_started_at: daysAgo(4),
     current_assignee_id: null,
+    current_step_due: null,
     steps: [],
     ...over,
   };
@@ -72,6 +73,7 @@ const step = (over: Partial<WallStep>): WallStep => ({
   finished_at: null,
   finished_by: null,
   skip_reason: null,
+  due_date: null,
   ...over,
 });
 
@@ -111,6 +113,19 @@ describe("isOverdue", () => {
   });
   it("is not overdue on the day of the deadline", () => {
     expect(isOverdue(row({ target_deadline: "2026-12-10" }), DEFS, NOW)).toBe(false);
+  });
+  it("is late by the step's own date once that has passed, whatever the stopwatch says", () => {
+    expect(isOverdue(row({ current_step_started_at: daysAgo(2), current_step_due: "2026-12-09" }), DEFS, NOW)).toBe(
+      true,
+    );
+  });
+  it("is on time until the step's own date, even past the SLA: the team said when", () => {
+    expect(isOverdue(row({ current_step_started_at: daysAgo(30), current_step_due: "2026-12-10" }), DEFS, NOW)).toBe(
+      false,
+    );
+    expect(isOverdue(row({ current_step_started_at: daysAgo(30), current_step_due: "2026-12-20" }), DEFS, NOW)).toBe(
+      false,
+    );
   });
   it("a finished or archived wall is never overdue", () => {
     const late = { current_step_started_at: daysAgo(99), target_deadline: "2026-01-01" };

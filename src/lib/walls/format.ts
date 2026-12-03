@@ -13,6 +13,13 @@ export function shortDate(iso: string | null | undefined, now: Date = new Date()
   return d.getFullYear() === now.getFullYear() ? DAY.format(d) : DAY_YEAR.format(d);
 }
 
+/** "12 Dec 2026", always with its year: for a line that will be read months later. */
+export function fullDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00`) : new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : DAY_YEAR.format(d);
+}
+
 export function shortDateTime(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
