@@ -6985,6 +6985,7 @@ export type Database = {
           kind: string
           org_id: string
           params: Json
+          seq: number
           step_no: number | null
           updated_at: string
           wall_id: string
@@ -6996,6 +6997,7 @@ export type Database = {
           kind: string
           org_id: string
           params?: Json
+          seq?: never
           step_no?: number | null
           updated_at?: string
           wall_id: string
@@ -7007,6 +7009,7 @@ export type Database = {
           kind?: string
           org_id?: string
           params?: Json
+          seq?: never
           step_no?: number | null
           updated_at?: string
           wall_id?: string
@@ -9661,6 +9664,84 @@ export type Database = {
       territory_for_state: {
         Args: { p_org: string; p_state: string }
         Returns: string
+      }
+      wall_account_search: {
+        Args: { p_q: string }
+        Returns: {
+          city: string
+          id: string
+          name: string
+          owner_id: string
+          parent_name: string
+          region: string
+          state: string
+        }[]
+      }
+      wall_board: {
+        Args: { p_include_archived?: boolean }
+        Returns: {
+          account_city: string
+          account_id: string
+          account_name: string
+          account_state: string
+          archived_at: string
+          code: string
+          completed_at: string
+          created_at: string
+          current_assignee_id: string
+          current_step_no: number
+          current_step_started_at: string
+          id: string
+          legacy_label: string
+          parent_name: string
+          priority: boolean
+          region: string
+          sales_rep_id: string
+          steps: Json
+          target_deadline: string
+        }[]
+      }
+      wall_create: {
+        Args: {
+          p_account_id: string
+          p_display_type?: string
+          p_priority?: boolean
+          p_sales_rep_id?: string
+          p_target_deadline?: string
+        }
+        Returns: string
+      }
+      wall_detail: { Args: { p_wall_id: string }; Returns: Json }
+      wall_finish: { Args: { p_wall_id: string }; Returns: undefined }
+      wall_me: { Args: never; Returns: Json }
+      wall_people: {
+        Args: never
+        Returns: {
+          email: string
+          full_name: string
+          is_admin: boolean
+          is_member: boolean
+          membership_id: string
+          role: string
+          team_ids: string[]
+        }[]
+      }
+      wall_step_action: {
+        Args: {
+          p_action: string
+          p_reason?: string
+          p_step_no: number
+          p_wall_id: string
+        }
+        Returns: undefined
+      }
+      wall_step_assign: {
+        Args: { p_assignee_id: string; p_step_no: number; p_wall_id: string }
+        Returns: undefined
+      }
+      wall_update: {
+        Args: { p_patch: Json; p_wall_id: string }
+        Returns: undefined
       }
     }
     Enums: {
