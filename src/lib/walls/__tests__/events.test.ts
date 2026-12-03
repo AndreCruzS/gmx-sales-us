@@ -127,3 +127,86 @@ describe("renderWallEvent", () => {
     expect(line(ev("drive_folder_synced"))).toBe("drive folder synced");
   });
 });
+
+describe("surfaces and documents in the history", () => {
+  it("says a surface was added, and removed with its photos", () => {
+    expect(renderWallEvent(ev("surface_added", { params: { surface_id: "s", name: "Main Wall" } }), ctx)).toBe(
+      "Alex Mattos added the surface “Main Wall”",
+    );
+    expect(renderWallEvent(ev("surface_removed", { params: { name: "Main Wall", photos: 2 } }), ctx)).toBe(
+      "Alex Mattos removed the surface “Main Wall” and its 2 photos",
+    );
+    expect(renderWallEvent(ev("surface_removed", { params: { name: "Main Wall", photos: 1 } }), ctx)).toBe(
+      "Alex Mattos removed the surface “Main Wall” and its photo",
+    );
+    expect(renderWallEvent(ev("surface_removed", { params: { name: "Main Wall", photos: 0 } }), ctx)).toBe(
+      "Alex Mattos removed the surface “Main Wall”",
+    );
+  });
+
+  it("says what changed on a surface, one clause a field, measures in inches", () => {
+    expect(
+      renderWallEvent(
+        ev("surface_changed", {
+          params: { name: "Main Wall", fields: { width_in: { from: 115, to: 120 } } },
+        }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos changed “Main Wall”: width 115″ → 120″");
+    expect(
+      renderWallEvent(
+        ev("surface_changed", {
+          params: {
+            name: "Front",
+            fields: {
+              name: { from: "Main Wall", to: "Front" },
+              depth_in: { from: null, to: 12.5 },
+              height_in: { from: 108, to: null },
+              kind: { from: "custom", to: "facade" },
+              notes: { from: null, to: "Brick" },
+            },
+          },
+        }),
+        ctx,
+      ),
+    ).toBe(
+      "Alex Mattos changed “Front”: name “Main Wall” → “Front”, kind custom → facade, height 108″ → —, depth — → 12.5″, notes",
+    );
+  });
+
+  it("says a document was added to its drawer, and removed from it", () => {
+    expect(
+      renderWallEvent(ev("file_added", { params: { kind: "surface_photo", name: "IMG_5894.jpeg" } }), ctx),
+    ).toBe("Alex Mattos added “IMG_5894.jpeg” to Surface photos");
+    expect(
+      renderWallEvent(
+        ev("file_removed", { params: { kind: "surface_photo", name: "IMG_5894.jpeg", version: 1, others: 0 } }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos removed “IMG_5894.jpeg” from Surface photos");
+    expect(renderWallEvent(ev("file_added", { params: { kind: "unheard_of", name: "x.pdf" } }), ctx)).toBe(
+      "Alex Mattos added “x.pdf” to the documents",
+    );
+  });
+
+  it("names the version when a document has more than one", () => {
+    expect(
+      renderWallEvent(
+        ev("file_versioned", { params: { kind: "rendering", name: "Main wall.png", version: 2 } }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos added version 2 of “Main wall.png” in Proposed renderings");
+    expect(
+      renderWallEvent(
+        ev("file_removed", { params: { kind: "rendering", name: "Main wall.png", version: 2, others: 1 } }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos removed version 2 of “Main wall.png” from Proposed renderings");
+    expect(
+      renderWallEvent(
+        ev("file_removed", { params: { kind: "rendering", name: "Main wall.png", version: 1, others: 2 } }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos removed version 1 of “Main wall.png” from Proposed renderings");
+  });
+});

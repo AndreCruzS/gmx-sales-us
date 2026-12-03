@@ -62,9 +62,59 @@ export interface WallInfo {
   region: string | null;
 }
 
+/** What step 2 measures. Measures are INCHES. */
+export interface WallSurface {
+  id: string;
+  position: number;
+  name: string;
+  kind: "wall" | "counter" | "facade" | "custom";
+  width_in: number | null;
+  height_in: number | null;
+  depth_in: number | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** The drawer a document sits in; the drawer decides the step. */
+export type WallFileKind =
+  | "surface_photo"
+  | "drawing"
+  | "rendering"
+  | "before_photo"
+  | "marketing"
+  | "takeoff"
+  | "signage_art"
+  | "shipping"
+  | "during_photo"
+  | "completed_photo"
+  | "additional";
+
+/** ONE VERSION of a document. `doc_id` groups the versions, `version_no` orders them. */
+export interface WallFile {
+  id: string;
+  doc_id: string;
+  version_no: number;
+  kind: WallFileKind;
+  surface_id: string | null;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  storage_path: string;
+  /** The light copy (about 1600 px) and the thumbnail (about 480 px): images only. */
+  view_path: string | null;
+  thumb_path: string | null;
+  width_px: number | null;
+  height_px: number | null;
+  created_by: string | null;
+  created_at: string;
+}
+
 export interface WallDetail {
   wall: WallInfo;
   steps: WallStep[];
+  surfaces: WallSurface[];
+  files: WallFile[];
 }
 
 export interface WallStepDef {

@@ -5,7 +5,9 @@
 // another language, without touching a single stored row. The import-orders
 // system stores English text and cannot.
 
-import type { WallEvent, WallPerson, WallStepDef } from "./types";
+import { FILE_KINDS } from "./files";
+import { inches } from "./measure";
+import type { WallEvent, WallFileKind, WallPerson, WallStepDef } from "./types";
 
 export interface EventContext {
   people: WallPerson[];
@@ -39,6 +41,34 @@ function took(days: unknown): string {
   if (!Number.isFinite(n) || n < 1) return "under a day";
   const whole = Math.round(n);
   return whole === 1 ? "1 day" : `${whole} days`;
+}
+
+function drawer(kind: unknown): string {
+  return FILE_KINDS[kind as WallFileKind]?.label ?? "the documents";
+}
+
+const SURFACE_FIELDS: [string, string][] = [
+  ["name", "name"],
+  ["kind", "kind"],
+  ["width_in", "width"],
+  ["height_in", "height"],
+  ["depth_in", "depth"],
+  ["notes", "notes"],
+];
+
+/** "width 115″ → 120″, notes": one clause a field, in a fixed order. */
+function surfaceChanges(fields: unknown): string {
+  const f = (fields ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+  const clauses: string[] = [];
+  for (const [key, word] of SURFACE_FIELDS) {
+    const c = f[key];
+    if (!c) continue;
+    if (key === "notes") clauses.push(word);
+    else if (key === "name") clauses.push(`${word} “${String(c.from ?? "")}” → “${String(c.to ?? "")}”`);
+    else if (key === "kind") clauses.push(`${word} ${String(c.from ?? "—")} → ${String(c.to ?? "—")}`);
+    else clauses.push(`${word} ${inches(c.from as number | null)} → ${inches(c.to as number | null)}`);
+  }
+  return clauses.join(", ") || "nothing";
 }
 
 export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
@@ -85,6 +115,25 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       if (p.to === null || p.to === undefined) return `${who} cleared ${label}`;
       if (p.from === null || p.from === undefined) return `${who} set ${label} to ${show(p.to)}`;
       return `${who} changed ${label} from ${show(p.from)} to ${show(p.to)}`;
+    }
+    case "surface_added":
+      return `${who} added the surface “${String(p.name ?? "")}”`;
+    case "surface_changed":
+      return `${who} changed “${String(p.name ?? "")}”: ${surfaceChanges(p.fields)}`;
+    case "surface_removed": {
+      const photos = Number(p.photos ?? 0);
+      const and = photos > 1 ? ` and its ${photos} photos` : photos === 1 ? " and its photo" : "";
+      return `${who} removed the surface “${String(p.name ?? "")}”${and}`;
+    }
+    case "file_added":
+      return `${who} added “${String(p.name ?? "")}” to ${drawer(p.kind)}`;
+    case "file_versioned":
+      return `${who} added version ${String(p.version ?? "?")} of “${String(p.name ?? "")}” in ${drawer(p.kind)}`;
+    case "file_removed": {
+      // The version is named only when the document has, or had, more than one.
+      const versioned = Number(p.version ?? 1) > 1 || Number(p.others ?? 0) > 0;
+      const what = versioned ? `version ${String(p.version)} of ` : "";
+      return `${who} removed ${what}“${String(p.name ?? "")}” from ${drawer(p.kind)}`;
     }
     default:
       // A kind this build does not know yet is still shown, never dropped.

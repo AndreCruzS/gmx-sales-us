@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+import {
+  ACCEPT,
+  FILE_KINDS,
+  MAX_BYTES,
+  canWriteKind,
+  contentTypeOf,
+  documents,
+  extOf,
+  filesByStep,
+  isImage,
+  sizeLabel,
+  storagePaths,
+} from "../files";
+import type { WallAccess, WallFile, WallFileKind, WallStepDef } from "../types";
+
+const defs: WallStepDef[] = [
+  { step_no: 1, key: "general", name: "General & Intake", team_id: "t-sales", sla_days: 14 },
+  { step_no: 2, key: "measurements", name: "Surfaces & Measurements", team_id: "t-arch", sla_days: 14 },
+  { step_no: 3, key: "renderings", name: "Photos & Renderings", team_id: "t-design", sla_days: 14 },
+  { step_no: 5, key: "takeoff", name: "Take-Off", team_id: "t-ops", sla_days: 14 },
+  { step_no: 8, key: "installation", name: "Installation", team_id: "t-inst", sla_days: 14 },
+];
+
+const access = (over: Partial<WallAccess>): WallAccess => ({
+  member: true,
+  admin: false,
+  wallOnly: true,
+  membershipId: "m1",
+  teamIds: [],
+  ...over,
+});
+
+let n = 0;
+const file = (over: Partial<WallFile>): WallFile => {
+  n += 1;
+  const id = over.id ?? `f${n}`;
+  return {
+    id,
+    doc_id: id,
+    version_no: 1,
+    kind: "rendering",
+    surface_id: null,
+    file_name: `${id}.png`,
+    mime_type: "image/png",
+    size_bytes: 1000,
+    storage_path: `o/w/${id}/original.png`,
+    view_path: null,
+    thumb_path: null,
+    width_px: null,
+    height_px: null,
+    created_by: "m1",
+    created_at: `2026-12-01T10:00:${String(n).padStart(2, "0")}Z`,
+    ...over,
+  };
+};
+
+describe("extOf", () => {
+  it("takes the file's own extension, lowered", () => {
+    expect(extOf("IMG_6399.HEIC", "image/heic")).toBe("heic");
+    expect(extOf("Take Off Final.pdf", "application/pdf")).toBe("pdf");
+    expect(extOf("weird.name.with.dots.PNG", "image/png")).toBe("png");
+  });
+
+  it("falls back on the type when the name has none it can use", () => {
+    expect(extOf("no-extension", "image/jpeg")).toBe("jpg");
+    expect(extOf("photo.a-very-long-thing", "image/webp")).toBe("webp");
+    expect(extOf("sheet", "text/csv")).toBe("csv");
+    expect(extOf("mystery", "")).toBe("bin");
+  });
+});
+
+describe("contentTypeOf", () => {
+  it("trusts the browser when it names a type, and the extension when it does not", () => {
+    expect(contentTypeOf("a.png", "image/png")).toBe("image/png");
+    expect(contentTypeOf("IMG_1.HEIC", "")).toBe("image/heic");
+    expect(contentTypeOf("plan.pdf", "")).toBe("application/pdf");
+    expect(contentTypeOf("mystery", "")).toBe("application/octet-stream");
+  });
+});
+
+describe("storagePaths", () => {
+  it("is the folder of the file, with its two copies when it has them", () => {
+    expect(storagePaths("o", "w", "f", "png", true)).toEqual({
+      original: "o/w/f/original.png",
+      view: "o/w/f/view.jpg",
+      thumb: "o/w/f/thumb.jpg",
+    });
+    expect(storagePaths("o", "w", "f", "pdf", false)).toEqual({
+      original: "o/w/f/original.pdf",
+      view: null,
+      thumb: null,
+    });
+  });
+});
+
+describe("sizeLabel", () => {
+  it("is in the unit a person would say", () => {
+    expect(sizeLabel(512)).toBe("512 B");
+    expect(sizeLabel(149091)).toBe("146 KB");
+    expect(sizeLabel(29_500_000)).toBe("28.1 MB");
+  });
+});
+
+describe("the drawers", () => {
+  it("are eleven, each with its step and its words", () => {
+    expect(Object.keys(FILE_KINDS)).toHaveLength(11);
+    expect(FILE_KINDS.rendering).toEqual({ stepKey: "renderings", label: "Proposed renderings", images: false });
+    expect(FILE_KINDS.completed_photo.images).toBe(true);
+    expect(FILE_KINDS.additional.stepKey).toBeNull();
+    expect(FILE_KINDS.takeoff.images).toBe(false);
+  });
+
+  it("take photos only where a photo is meant, documents elsewhere", () => {
+    expect(ACCEPT.surface_photo).not.toContain("pdf");
+    expect(ACCEPT.takeoff).toContain("application/pdf");
+    expect(ACCEPT.takeoff).toContain(".xlsx");
+    expect(ACCEPT.surface_photo).toContain(".heic");
+    expect(MAX_BYTES).toBe(52_428_800);
+  });
+
+  it("know an image by its type", () => {
+    expect(isImage("image/heic")).toBe(true);
+    expect(isImage("application/pdf")).toBe(false);
+  });
+});
+
+describe("canWriteKind", () => {
+  const every = Object.keys(FILE_KINDS) as WallFileKind[];
+
+  it("lets an admin into every drawer", () => {
+    expect(every.every((k) => canWriteKind(access({ admin: true }), defs, k))).toBe(true);
+  });
+
+  it("lets a team into its own step's drawers, and anyone into the additional documents", () => {
+    const design = access({ teamIds: ["t-design"] });
+    expect(canWriteKind(design, defs, "rendering")).toBe(true);
+    expect(canWriteKind(design, defs, "before_photo")).toBe(true);
+    expect(canWriteKind(design, defs, "additional")).toBe(true);
+    expect(canWriteKind(design, defs, "takeoff")).toBe(false);
+  });
+
+  it("lets Sales add surface photos, and no drawing", () => {
+    const sales = access({ teamIds: ["t-sales"] });
+    expect(canWriteKind(sales, defs, "surface_photo")).toBe(true);
+    expect(canWriteKind(sales, defs, "drawing")).toBe(false);
+  });
+
+  it("lets nobody outside the module in", () => {
+    expect(every.some((k) => canWriteKind(access({ member: false }), defs, k))).toBe(false);
+  });
+});
+
+describe("documents", () => {
+  it("is one per document, the newest version in front, in the order they first arrived", () => {
+    const a1 = file({ id: "a1" });
+    const b1 = file({ id: "b1" });
+    const a2 = file({ id: "a2", doc_id: "a1", version_no: 2 });
+    const docs = documents([a2, b1, a1]);
+    expect(docs.map((d) => d.docId)).toEqual(["a1", "b1"]);
+    expect(docs[0].current.id).toBe("a2");
+    expect(docs[0].versions.map((v) => v.version_no)).toEqual([2, 1]);
+    expect(docs[1].versions).toHaveLength(1);
+  });
+
+  it("makes the one before current when the newest is gone", () => {
+    const a1 = file({ id: "a1" });
+    const a3 = file({ id: "a3", doc_id: "a1", version_no: 3 });
+    expect(documents([a1, a3]).map((d) => d.current.id)).toEqual(["a3"]);
+    expect(documents([a1]).map((d) => d.current.id)).toEqual(["a1"]);
+  });
+
+  it("still shows a document whose first version was removed", () => {
+    const a2 = file({ id: "a2", doc_id: "gone", version_no: 2 });
+    expect(documents([a2])[0].current.version_no).toBe(2);
+  });
+});
+
+describe("filesByStep", () => {
+  it("groups by step in order, drawers in theirs, additional last, empty ones left out", () => {
+    const groups = filesByStep(
+      [
+        file({ kind: "rendering" }),
+        file({ kind: "surface_photo", surface_id: "s1" }),
+        file({ kind: "additional" }),
+        file({ kind: "drawing" }),
+      ],
+      defs,
+    );
+    expect(groups.map((g) => [g.stepNo, g.kind])).toEqual([
+      [2, "surface_photo"],
+      [2, "drawing"],
+      [3, "rendering"],
+      [null, "additional"],
+    ]);
+  });
+
+  it("counts documents, not versions", () => {
+    const a1 = file({ id: "x1", kind: "rendering" });
+    const a2 = file({ id: "x2", doc_id: "x1", version_no: 2, kind: "rendering" });
+    const groups = filesByStep([a1, a2], defs);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].docs).toHaveLength(1);
+    expect(groups[0].docs[0].current.id).toBe("x2");
+  });
+});
