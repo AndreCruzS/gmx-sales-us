@@ -2477,6 +2477,22 @@ main h1,
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* THE MENU'S MARK ON A CHIP (Andre, 2026-12-03: "podem receber marcacao de
+   filtro ativo como o menu"). A row that asks for it marks its current chip
+   the way the bar marks its current tab: the word in ink, a stroke of the
+   yellow under it, no graphite fill — and no edge round it either (Andre, the
+   same day: "remova a borda do retangulo arredondado dele"), so the current
+   one is the word and its stroke, as on the bar. Opt-in by row (.chips-mark),
+   so the boards that were validated with the dark chip keep it until they are
+   asked to change. Works for a filter (aria-pressed) and a link (aria-current). */
+.chips-mark > .chip[aria-pressed="true"],
+.chips-mark > .chip[aria-current="page"] {
+  background: transparent linear-gradient(var(--signal), var(--signal)) no-repeat 14px
+    calc(100% - 6px) / calc(100% - 28px) 4px;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 600;
+}
 /* The count inside a chip IS a figure — "Slipping 4" — so it keeps the mono
    while the label beside it does not. That split is the rule, not an exception
    to it. */

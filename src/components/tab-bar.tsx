@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useOffline } from "@/components/offline-provider";
 import { isAdmin, manages } from "@/lib/domain/roles";
 import { underReps } from "./reps-menu";
+import { underAccounts } from "./accounts-menu";
 import { useReviewCount } from "@/lib/review/count";
 import { SyncBadge } from "./sync-badge";
 import { MaximoBadge } from "./maximo-logo";
@@ -43,17 +44,16 @@ import {
   type IconProps,
 } from "./icons";
 
-// In the order Andre set for the desk (2026-09-02): Overview · Agenda ·
-// Quotes · Accounts · Contacts — the day, the plan, the money, the doors,
-// the people behind them. Contacts is the desk's destination only: on the
-// phone a rep reaches a person through the account they stand in front of,
-// and a sixth slot would crowd the bar that pays the bills.
+// In the order Andre set (2026-09-02): Home · Agenda · Quotes · Accounts —
+// the day, the plan, the money, the doors. The people behind the doors had a
+// tab of their own on a rep's wide screen until 2026-12-03; now Contacts lives
+// INSIDE Accounts for everybody (accounts-menu.tsx), and the Accounts tab
+// stays lit while on it.
 const TABS = [
   { href: "/", label: "Home", Icon: HomeIcon },
   { href: "/visits", label: "Agenda", Icon: CalendarIcon },
   { href: "/quotes", label: "Quotes", Icon: FileIcon },
   { href: "/accounts", label: "Accounts", Icon: BuildingIcon },
-  { href: "/contacts", label: "Contacts", Icon: UsersIcon },
 ];
 
 // THE DESK'S BOARDS (Andre, 2026-10-02): SALES · REPS · ACCOUNTS · CONTACTS,
@@ -75,8 +75,8 @@ const REPS_TAB = { href: "/reps", label: "Reps", Icon: UsersIcon } as const;
 // Reps · Accounts). Dealers is the action board Bianca and
 // João asked for on 2026-10-27 — tiers, markets, the to-dos. It wears the
 // sheet: Quotes, the only other tab with that icon, is not on the desk's bar.
-// Contacts left the desk's bar to make the room: /contacts is reached from a
-// link on the Accounts board, and the Accounts tab stays lit while on it.
+// Contacts left the desk's bar to make the room: /contacts is reached from
+// the Accounts board, and the Accounts tab stays lit while on it.
 const DEALERS_TAB = { href: "/dealers", label: "Dealers", Icon: FileIcon } as const;
 
 // TASKS (Andre, 2026-11-13): SALES | TASKS | DEALERS | REPS | ACCOUNTS. Every
@@ -150,6 +150,19 @@ const ADMIN_ADD_ITEM: AddItem = {
 // exactly this long so the exit can be seen — unmounting on the click would
 // make it vanish, which is the thing that felt wrong.
 const CLOSE_MS = 300;
+
+/** The tabs to the right of Add, by role. Contacts is on nobody's bar: it is
+ *  a reading of the Accounts board (accounts-menu.tsx). */
+function moneyTabsFor(role: string | null | undefined) {
+  const [, , quotes, accounts] = TABS;
+  if (manages(role)) return [accounts];
+  // An assistant keeps the rep's bar, with Dealers where Quotes sat.
+  return role === "support" ? [DEALERS_TAB, accounts] : [quotes, accounts];
+}
+
+export function moneyTabHrefs(role: string | null | undefined): string[] {
+  return moneyTabsFor(role).map((t) => t.href);
+}
 
 export function TabBar() {
   const pathname = usePathname();
@@ -235,22 +248,20 @@ export function TabBar() {
       ? pathname === "/" || pathname.startsWith("/routine")
       : pathname.startsWith(href);
 
-  const [today, agenda, quotes, accounts, contacts] = TABS;
+  const [today, agenda] = TABS;
   const desk = manages(profile?.role);
   // An assistant keeps the rep's bar, with Dealers where Quotes sat — five
   // slots is all the phone has, and Quotes is still in the Add menu. The
-  // desk's bar is untouched.
-  const assistant = profile?.role === "support";
+  // desk's bar is untouched (moneyTabsFor).
   // The desk's bar: Sales · Dealers · Add · Reps · Accounts. The Agenda and
   // the Quotes are reached from the Reps board, and the Reps tab stays lit
   // while the reader is on either of them — they are that board's readings.
-  // Contacts is reached from the Accounts board the same way, so on the desk
-  // the Accounts tab stays lit on /contacts.
+  // Contacts is reached from the Accounts board the same way, for every role,
+  // so the Accounts tab stays lit on /contacts.
   const repTabs = desk ? [] : [agenda];
-  const moneyTabs = desk ? [accounts] : assistant ? [DEALERS_TAB, accounts, contacts] : [quotes, accounts, contacts];
+  const moneyTabs = moneyTabsFor(profile?.role);
   const tabActive = (href: string) =>
-    isActive(href) || (desk && href === "/accounts" && pathname.startsWith("/contacts"));
-  const deskOnly = (label: string) => !desk && label === "Contacts";
+    href === "/accounts" ? underAccounts(pathname) : isActive(href);
   // ACCOUNTS LEFT THE DESK'S PHONE BAR (Andre, 2026-11-17): with Tasks in it
   // the + was off-centre. The phone reads Sales · Tasks · + · Dealers · Reps;
   // accounts are one tap away through the search in the nav bar, and the
@@ -406,7 +417,7 @@ export function TabBar() {
           <Link
             key={href}
             href={href}
-            className={deskOnly(label) || (desk && href === "/accounts") ? "tab tab-desk" : "tab"}
+            className={desk && href === "/accounts" ? "tab tab-desk" : "tab"}
             data-active={tabActive(href)}
             aria-current={tabActive(href) ? "page" : undefined}
           >
@@ -442,7 +453,18 @@ export function TabBar() {
           )}
           {agentAccess && (
             <Link href="/settings/ai-connector" className="navbar-icon" aria-label="AI connector" title="AI connector">
-              <span aria-hidden="true">✦</span>
+              {/* Drawn, not typed: the ✦ glyph came out at the size of the
+                  text around it, a third of the door beside it. Same box as
+                  the other tools' marks (Andre, 2026-12-03). */}
+              <svg viewBox="0 0 24 24" width={19} height={19} aria-hidden="true" style={{ flexShrink: 0 }}>
+                <path
+                  d="M12 2.5C12.6 8 16 11.4 21.5 12C16 12.6 12.6 16 12 21.5C11.4 16 8 12.6 2.5 12C8 11.4 11.4 8 12 2.5Z"
+                  fill="currentColor"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </Link>
           )}
           <SyncBadge />
