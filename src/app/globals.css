@@ -2485,11 +2485,22 @@ main h1,
    one is the word and its stroke, as on the bar. Opt-in by row (.chips-mark),
    so the boards that were validated with the dark chip keep it until they are
    asked to change. Works for a filter (aria-pressed) and a link (aria-current). */
-.chips-mark > .chip[aria-pressed="true"],
-.chips-mark > .chip[aria-current="page"] {
-  background: transparent linear-gradient(var(--signal), var(--signal)) no-repeat 14px
+/* The ones that are not current lose their edge too (Andre, right after: "dos
+   nao ativos tb"): the row reads as the bar does, quiet words and one marked.
+   Hover lays the sand stroke where the yellow would be, as a tab does. */
+.chips-mark > .chip {
+  background: transparent linear-gradient(transparent, transparent) no-repeat 14px
     calc(100% - 6px) / calc(100% - 28px) 4px;
   box-shadow: none;
+  color: var(--muted);
+}
+.chips-mark > .chip:hover {
+  color: var(--ink);
+  background-image: linear-gradient(var(--sand), var(--sand));
+}
+.chips-mark > .chip[aria-pressed="true"],
+.chips-mark > .chip[aria-current="page"] {
+  background-image: linear-gradient(var(--signal), var(--signal));
   color: var(--ink);
   font-weight: 600;
 }
