@@ -2496,6 +2496,14 @@ main h1,
   padding-inline-start: 0;
   margin-inline-start: -14px;
 }
+/* FILTERS THAT SIT ON THEIR LIST'S RULE (Andre: "os filtros estao muito
+   distantes da barra preta"). As pills they were a row of their own; as words
+   they are the list's tabs, so they stand on the section rule the way the
+   bar's tabs stand on the bar's: the stack's 36px gap comes down to 6, which
+   leaves the yellow stroke 12px above the rule. */
+.stack > .chips-on-rule {
+  margin-bottom: -30px;
+}
 .chips-mark > .chip {
   background: transparent linear-gradient(transparent, transparent) no-repeat 14px
     calc(100% - 6px) / calc(100% - 28px) 4px;
