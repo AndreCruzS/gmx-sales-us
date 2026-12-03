@@ -3,6 +3,7 @@ import {
   ACCEPT,
   FILE_KINDS,
   MAX_BYTES,
+  canManageKind,
   canWriteKind,
   contentTypeOf,
   documents,
@@ -148,6 +149,23 @@ describe("canWriteKind", () => {
 
   it("lets nobody outside the module in", () => {
     expect(every.some((k) => canWriteKind(access({ member: false }), defs, k))).toBe(false);
+  });
+});
+
+describe("canManageKind", () => {
+  it("lets the drawer's team remove anything in it", () => {
+    expect(canManageKind(access({ teamIds: ["t-design"] }), defs, "rendering")).toBe(true);
+    expect(canManageKind(access({ teamIds: ["t-inst"] }), defs, "rendering")).toBe(false);
+  });
+
+  it("leaves other people's additional documents to an admin", () => {
+    expect(canManageKind(access({ teamIds: ["t-design"] }), defs, "additional")).toBe(false);
+    expect(canManageKind(access({ admin: true }), defs, "additional")).toBe(true);
+  });
+
+  it("lets Sales add surface photos without letting it remove Architecture's", () => {
+    expect(canManageKind(access({ teamIds: ["t-sales"] }), defs, "surface_photo")).toBe(false);
+    expect(canManageKind(access({ teamIds: ["t-arch"] }), defs, "surface_photo")).toBe(true);
   });
 });
 

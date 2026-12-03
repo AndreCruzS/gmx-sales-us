@@ -103,6 +103,16 @@ export function canWriteKind(access: WallAccess, defs: WallStepDef[], kind: Wall
   return kind === "surface_photo" && onTeamOf("general");
 }
 
+/**
+ * May this person remove ANY file of the drawer (their own they always may)?
+ * The drawer's team and admins; for the additional documents, admins only.
+ */
+export function canManageKind(access: WallAccess, defs: WallStepDef[], kind: WallFileKind): boolean {
+  if (kind === "additional") return access.member && access.admin;
+  if (kind === "surface_photo") return canWriteKind(access, defs, "drawing");
+  return canWriteKind(access, defs, kind);
+}
+
 /** A document: its versions, newest first, and the one every list shows. */
 export interface WallDocument {
   docId: string;

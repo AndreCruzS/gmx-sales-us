@@ -5,9 +5,10 @@
 // The rail of eight steps at the top is the wall's status AND this page's menu:
 // pick a step and its section is what the page shows; it opens on the step the
 // wall is on. Comments stay on the right whatever step is open; the history
-// closes the page. In this first version only step 1 has a section of its own
-// (the general fields) — measurements, files, take-off, signage and shipping
-// arrive with phase 2, each under its step.
+// closes the page. Step 1 has the general fields, step 2 its surfaces and
+// measures, and every step the documents of its drawers; "Files" in the head
+// lays every document of the wall out at once. The other steps' own fields
+// (take-off, signage, shipping…) arrive one by one with phase 2.
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -25,8 +26,10 @@ import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallGeneral } from "./wall-general";
 import { WallRail } from "./wall-rail";
+import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
 import { WallStepPanel } from "./wall-step-panel";
+import { WallSurfaces } from "./wall-surfaces";
 
 type Loaded = { detail: WallDetail | null; events: WallEvent[]; comments: WallComment[] };
 
@@ -44,6 +47,7 @@ export function WallProject({ id }: { id: string }) {
   const [now] = useState(() => new Date());
   const [data, setData] = useState<Loaded | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
+  const [showFiles, setShowFiles] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,6 +100,10 @@ export function WallProject({ id }: { id: string }) {
   }
 
   const { wall, steps } = data.detail;
+  // A wall read by an older database answer has neither list yet.
+  const surfaces = data.detail.surfaces ?? [];
+  const files = data.detail.files ?? [];
+  const fileCount = documentCount(files);
   // The step the wall is on: the lowest in progress, else the lowest pending,
   // else the last one (a finished wall opens on Installation).
   const current =
@@ -165,6 +173,15 @@ export function WallProject({ id }: { id: string }) {
           {isNewWall({ ...wall, current_step_no: allClosed ? null : current }, defs) && (
             <span className="tag dw-tag-new">New</span>
           )}
+          <button
+            type="button"
+            className="chip dw-files-toggle"
+            aria-pressed={showFiles}
+            onClick={() => setShowFiles((v) => !v)}
+          >
+            Files
+            {fileCount > 0 && <span className="dw-files-n">{fileCount}</span>}
+          </button>
           {access.admin && !wall.archived_at && !wall.completed_at ? (
             <button
               type="button"
@@ -207,11 +224,23 @@ export function WallProject({ id }: { id: string }) {
         </p>
       )}
 
-      <WallRail defs={defs} steps={steps} teams={teams} selected={selected} onSelect={setPicked} now={now} />
+      <WallRail
+        defs={defs}
+        steps={steps}
+        teams={teams}
+        selected={selected}
+        onSelect={(n) => {
+          setPicked(n);
+          setShowFiles(false);
+        }}
+        now={now}
+      />
 
       <div className="dw-cols">
         <div className="dw-panel">
-          {step && def ? (
+          {showFiles ? (
+            <WallFiles wall={wall} files={files} onChanged={refresh} />
+          ) : step && def ? (
             <>
               <WallStepPanel
                 key={`${wall.id}-${step.step_no}`}
@@ -222,12 +251,16 @@ export function WallProject({ id }: { id: string }) {
                 onChanged={refresh}
                 onError={setError}
               />
-              {def.step_no === 1 ? (
-                <WallGeneral wall={wall} onChanged={refresh} />
-              ) : (
+              {/* By the step's KEY, never its number: an organisation may reorder its steps. */}
+              {def.key === "general" && <WallGeneral wall={wall} onChanged={refresh} />}
+              {def.key === "measurements" && (
+                <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
+              )}
+              <WallStepFiles wall={wall} stepKey={def.key} files={files} onChanged={refresh} />
+              {def.key !== "general" && def.key !== "measurements" && (
                 <p className="t-hint dw-later">
-                  This step’s own details — measurements, files, sign-offs — are not in this version yet. For now
-                  the step is tracked here and its material stays where the team keeps it.
+                  This step’s documents live here already. Its own fields — sign-offs, statuses, dates — are not in
+                  this version yet.
                 </p>
               )}
             </>
