@@ -80,6 +80,7 @@ async function loadOptions(me: string, needDealers: boolean): Promise<Options> {
       supabase
         .from("memberships")
         .select("id, status, users(full_name)")
+        .neq("role", "wall")
         .order("id")
         .range(from, to)
         .then((r) => ({ data: r.data as unknown as MemberRow[] | null, error: r.error })),

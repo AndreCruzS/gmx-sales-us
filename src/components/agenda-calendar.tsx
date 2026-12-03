@@ -167,7 +167,9 @@ export function AgendaCalendar({
         supabase
           .from("memberships")
           .select("id, role, users(full_name)")
-          .eq("status", "active"),
+          .eq("status", "active")
+          // not the Display Walls people, who plan no visits
+          .neq("role", "wall"),
       ]);
       if (na.error) throw new Error(na.error.message);
       setRows(

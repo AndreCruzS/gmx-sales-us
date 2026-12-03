@@ -68,6 +68,13 @@ export async function loadMe(
     .eq("status", "active")
     .maybeSingle();
   if (!m) throw noOrg;
+  // A wall-only person's account is for Display Walls (2026-12-02). Every tool
+  // here reads the sales book, which the database refuses them.
+  if (m.role === "wall") {
+    throw new AgentAuthError(
+      "Your account is for Display Walls only; the AI connector is not part of it.",
+    );
+  }
 
   const { data: u } = await db
     .from("users")

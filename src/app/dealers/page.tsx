@@ -202,6 +202,7 @@ export default function DealersPage() {
         supabase
           .from("memberships")
           .select("id, users(full_name)")
+          .neq("role", "wall")
           .order("id")
           .range(from, to)
           .then((r) => ({ data: r.data as unknown as MemberName[] | null, error: r.error })),

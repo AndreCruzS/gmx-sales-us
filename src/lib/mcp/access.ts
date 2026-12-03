@@ -19,6 +19,9 @@ export async function hasActiveMembership(
     .select("id")
     .eq("user_id", userId)
     .eq("status", "active")
+    // A wall-only person has Display Walls and nothing else (2026-12-02): the
+    // connector reads the sales book, which RLS would hand them empty.
+    .neq("role", "wall")
     .limit(1);
   return !error && (data?.length ?? 0) > 0;
 }

@@ -41,6 +41,20 @@ describe.skipIf(!process.env.MCP_IT)("agent token (local stack)", () => {
     expect(info).toBeDefined();
     await expect(contextFrom(info!)).rejects.toThrow(/no active organisation/);
   });
+  it("refuses a wall-only member: the connector is not part of Display Walls", async () => {
+    const { data, error } = await createClient(URL_, ANON).auth.signInWithPassword({
+      email: "kelcy@maximowood.com",
+      password: "password123",
+    });
+    if (error) throw error;
+    const t = data.session!.access_token;
+    const info = await verifyAgentToken(req, t);
+    await expect(
+      loadMe(dbForToken(t), info!.extra!.claims as Record<string, unknown>),
+    ).rejects.toThrow(/Display Walls/);
+    const { hasActiveMembership } = await import("../access");
+    expect(await hasActiveMembership(dbForToken(t), data.user!.id)).toBe(false);
+  });
   it("refuses garbage and missing tokens", async () => {
     expect(await verifyAgentToken(req, "garbage")).toBeUndefined();
     expect(await verifyAgentToken(req, undefined)).toBeUndefined();

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(7);
+select plan(9);
 
 -- 1. User with last_active_org_id set and an active membership → claim = that org.
 update public.users set last_active_org_id = '11111111-1111-1111-1111-111111111111'
@@ -94,6 +94,25 @@ select is((select sqlstate from _rpc where check_name = 'switch_to_foreign_org')
   '42501', 'set_active_org rejects an org without membership');
 select is((select sqlstate from _rpc where check_name = 'switch_to_own_org'),
   '00000', 'set_active_org accepts a member org');
+
+-- Display Walls (2026-12-02): a wall-only person's token says so, so the route
+-- gate can keep her inside the module without a database round trip.
+select is(
+  (public.custom_access_token_hook(jsonb_build_object(
+     'user_id', 'a0000000-0000-0000-0000-000000000022',
+     'claims', '{}'::jsonb
+   )) -> 'claims' -> 'wall_only'),
+  'true'::jsonb,
+  'hook stamps wall_only for a wall-only member'
+);
+select is(
+  (public.custom_access_token_hook(jsonb_build_object(
+     'user_id', 'a0000000-0000-0000-0000-000000000003',
+     'claims', '{"wall_only": true}'::jsonb
+   )) -> 'claims' -> 'wall_only'),
+  null,
+  'hook never leaves wall_only on anyone else, even if it was sent in'
+);
 
 select * from finish();
 rollback;

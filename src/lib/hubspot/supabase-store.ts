@@ -615,7 +615,9 @@ export class HubSpotStore implements HubSpotStorePort, HubSpotAdminStorePort {
       .from("memberships")
       .select("id, users(email)")
       .eq("org_id", this.orgId)
-      .eq("status", "active");
+      .eq("status", "active")
+      // a wall-only person owns no account or deal
+      .neq("role", "wall");
     if (error) throw new Error(`listActiveMembershipEmails failed: ${error.message}`);
     const rows = (data ?? []) as unknown as { id: string; users: { email: string } | null }[];
     return rows.filter((r) => r.users?.email).map((r) => ({ membershipId: r.id, email: r.users!.email }));

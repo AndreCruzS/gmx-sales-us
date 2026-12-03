@@ -9,6 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({
       const q = {
         select: () => q,
         eq: () => q,
+        neq: () => q,
         limit: () => memberships(),
       };
       return q;

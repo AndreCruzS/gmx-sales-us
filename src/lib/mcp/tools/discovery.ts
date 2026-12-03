@@ -99,6 +99,7 @@ export async function find(ctx: AgentContext, args: FindArgs): Promise<CallToolR
       .from("memberships")
       .select("id, role, users!inner(full_name, email)")
       .eq("status", "active")
+      .neq("role", "wall")
       .or(`full_name.ilike.${pat},email.ilike.${pat}`, { referencedTable: "users" })
       .limit(limit);
     if (error) throw error;
