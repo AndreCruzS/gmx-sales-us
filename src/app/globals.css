@@ -2488,6 +2488,14 @@ main h1,
 /* The ones that are not current lose their edge too (Andre, right after: "dos
    nao ativos tb"): the row reads as the bar does, quiet words and one marked.
    Hover lays the sand stroke where the yellow would be, as a tab does. */
+/* With no edge the chip's own 14px of padding shows as an indent, so the row
+   steps back by it: the first WORD starts where the search field and the list
+   below start (Andre: "que o primeiro chip nao tenha esse padding na
+   esquerda"). The padding stays — it is the thumb's target and the hover's. */
+.chip-row.chips-mark {
+  padding-inline-start: 0;
+  margin-inline-start: -14px;
+}
 .chips-mark > .chip {
   background: transparent linear-gradient(transparent, transparent) no-repeat 14px
     calc(100% - 6px) / calc(100% - 28px) 4px;
