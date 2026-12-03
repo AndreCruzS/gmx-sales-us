@@ -11,10 +11,18 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(68);
+select plan(74);
 
 create temp table _s (k text primary key, id uuid);
 grant select, insert on _s to authenticated;
+
+-- A clean slate: a development database may already hold surfaces and
+-- documents on the seed walls (somebody tried the screens). Rolled back below.
+delete from wall_files where wall_id in ('fb000000-0000-0000-0000-0000000000a1', 'fb000000-0000-0000-0000-0000000000a2');
+delete from wall_surfaces where wall_id in ('fb000000-0000-0000-0000-0000000000a1', 'fb000000-0000-0000-0000-0000000000a2');
+delete from wall_events
+ where wall_id in ('fb000000-0000-0000-0000-0000000000a1', 'fb000000-0000-0000-0000-0000000000a2')
+   and (kind like 'surface\_%' or kind like 'file\_%');
 
 -- What "the browser uploaded" looks like: the objects, put there by hand.
 -- f1 a drawing; f2 under ANOTHER wall's folder; f3 a rendering with both
@@ -37,7 +45,8 @@ from (values
   ('fb000000-0000-0000-0000-0000000000a1/fd000000-0000-0000-0000-00000000000a/original.png'),
   ('fb000000-0000-0000-0000-0000000000a2/fd000000-0000-0000-0000-00000000000b/original.png'),
   ('fb000000-0000-0000-0000-0000000000a1/fd000000-0000-0000-0000-00000000000c/original.png'),
-  ('fb000000-0000-0000-0000-0000000000a1/fd000000-0000-0000-0000-00000000000d/original.png')
+  ('fb000000-0000-0000-0000-0000000000a1/fd000000-0000-0000-0000-00000000000d/original.png'),
+  ('fb000000-0000-0000-0000-0000000000a1/fd000000-0000-0000-0000-00000000000e/original.png')
 ) as v(path);
 
 -- A surface and a document on the FINISHED wall, to try the edits against.
@@ -281,6 +290,22 @@ select lives_ok(
 select is(
   (select version_no from wall_files where id = 'fd000000-0000-0000-0000-00000000000d'), 4,
   'takes a number never used before');
+-- Review (2026-12-03): max + 1 handed the number of a removed NEWEST version
+-- out again, so "v4" in the history meant two different files.
+select lives_ok(
+  $$ select wall_file_remove('fd000000-0000-0000-0000-00000000000d') $$,
+  'the newest version is removed');
+select lives_ok(
+  $$ select wall_file_add('fd000000-0000-0000-0000-00000000000e', 'fb000000-0000-0000-0000-0000000000a1',
+       'rendering', null, 'Main wall final b.png', 'image/png', 10, 'png', false, null, null,
+       'fd000000-0000-0000-0000-000000000003') $$,
+  'and another one added');
+select is(
+  (select version_no from wall_files where id = 'fd000000-0000-0000-0000-00000000000e'), 5,
+  'its number is not the removed one''s: a number is never used twice');
+select is(
+  (select last_version from wall_documents where id = 'fd000000-0000-0000-0000-000000000003'), 5,
+  'the document remembers the highest number it has given out');
 
 -- ── A surface, its photos, and who may take them away ────────────────────────
 
@@ -314,6 +339,12 @@ select is(
   (select wall_file_remove('fd000000-0000-0000-0000-000000000006')),
   array['11111111-1111-1111-1111-111111111111/fb000000-0000-0000-0000-0000000000a1/fd000000-0000-0000-0000-000000000006/original.jpg'],
   'the uploader removes their own photo');
+select is(
+  (select count(*) from wall_documents where id = 'fd000000-0000-0000-0000-000000000006'),
+  0::bigint, 'a document with no version left is gone altogether');
+select throws_ok(
+  $$ select wall_file_remove('fd000000-0000-0000-0000-000000000006') $$,
+  '42501', null, 'and cannot be removed a second time');
 
 reset role;
 select tests.authenticate_as('alexm@maximowood.com', 'gmx-us');

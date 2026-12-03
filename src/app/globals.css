@@ -10018,6 +10018,15 @@ textarea.pkd-select {
   font-weight: 600;
   color: var(--ink);
 }
+.dw-doc-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.dw-doc-links .dw-link {
+  align-self: center;
+}
 .dw-doc-open {
   align-self: flex-start;
   min-height: 40px;

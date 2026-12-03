@@ -84,6 +84,24 @@ export function storagePaths(
   };
 }
 
+/**
+ * The same signed link, asking the bucket to hand the file over under ITS OWN
+ * name. Objects are stored as `original.<ext>`, so without this every download
+ * is "original.pdf" and two versions cannot be told apart on disk.
+ */
+export function downloadUrl(signed: string, fileName: string): string {
+  return `${signed}${signed.includes("?") ? "&" : "?"}download=${encodeURIComponent(fileName)}`;
+}
+
+/** Signed links already held: path → link and the moment it stops working. */
+export type SignedCache = Record<string, { url: string; until: number }>;
+
+/** Which of these paths still need a link: not held, or about to run out (ten minutes left). */
+export function unsigned(cache: SignedCache, paths: string[], now: number): string[] {
+  const margin = 10 * 60_000;
+  return [...new Set(paths)].filter((p) => !cache[p] || cache[p].until - now < margin);
+}
+
 export function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

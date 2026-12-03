@@ -38,9 +38,10 @@ export function WallFileGrid({
   const wanted = thumbs.join("|");
   useEffect(() => {
     let stale = false;
-    const missing = wanted ? wanted.split("|") : [];
-    if (missing.length === 0) return;
-    signedUrls(missing)
+    const paths = wanted ? wanted.split("|") : [];
+    if (paths.length === 0) return;
+    // Links already made are handed back as they are; only new pictures cost a request.
+    signedUrls(paths)
       .then((got) => {
         if (!stale) setUrls((have) => ({ ...have, ...got }));
       })

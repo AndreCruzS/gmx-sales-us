@@ -12,7 +12,15 @@
 // ("This step belongs to another team") and is thrown as is.
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { MAX_BYTES, contentTypeOf, extOf, isImage, storagePaths } from "./files";
+import {
+  MAX_BYTES,
+  contentTypeOf,
+  extOf,
+  isImage,
+  storagePaths,
+  unsigned,
+  type SignedCache,
+} from "./files";
 import { makeCopies } from "./image";
 import type {
   WallAccess,
@@ -306,19 +314,27 @@ export async function removeWallFile(fileId: string): Promise<void> {
 
 const HOUR = 3600;
 
-/** A link to one object, made by the member's own session; good for an hour. */
-export async function signedUrl(path: string): Promise<string> {
-  const { data, error } = await bucket().createSignedUrl(path, HOUR);
-  if (error || !data) throw new Error(error?.message ?? "The file could not be opened");
-  return data.signedUrl;
-}
+// Links already made in this tab. An object never changes, so a link is good
+// until it runs out — and asking again would hand back a NEW address for the
+// same picture, which the browser would download a second time.
+const signed: SignedCache = {};
 
-/** The same for a grid: one request for every picture in it. */
+/**
+ * Links to objects, made by the member's own session and good for an hour.
+ * One request for every path not held yet; a grid that gains one photo asks
+ * for one link, and the thumbnails already on screen stay as they are.
+ */
 export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
-  if (paths.length === 0) return {};
-  const { data, error } = await bucket().createSignedUrls(paths, HOUR);
-  if (error || !data) throw new Error(error?.message ?? "The files could not be opened");
+  const now = Date.now();
+  const missing = unsigned(signed, paths, now);
+  if (missing.length > 0) {
+    const { data, error } = await bucket().createSignedUrls(missing, HOUR);
+    if (error || !data) throw new Error(error?.message ?? "The files could not be opened");
+    for (const row of data) {
+      if (row.path && row.signedUrl) signed[row.path] = { url: row.signedUrl, until: now + HOUR * 1000 };
+    }
+  }
   const out: Record<string, string> = {};
-  for (const row of data) if (row.path && row.signedUrl) out[row.path] = row.signedUrl;
+  for (const p of paths) if (signed[p]) out[p] = signed[p].url;
   return out;
 }

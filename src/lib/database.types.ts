@@ -6977,6 +6977,48 @@ export type Database = {
           },
         ]
       }
+      wall_documents: {
+        Row: {
+          created_at: string
+          id: string
+          last_version: number
+          org_id: string
+          updated_at: string
+          wall_id: string
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          last_version?: number
+          org_id: string
+          updated_at?: string
+          wall_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_version?: number
+          org_id?: string
+          updated_at?: string
+          wall_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_documents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_documents_wall_id_fkey"
+            columns: ["wall_id"]
+            isOneToOne: false
+            referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wall_events: {
         Row: {
           actor_id: string | null

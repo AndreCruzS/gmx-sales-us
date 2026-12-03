@@ -15,6 +15,7 @@ import { useMemo, useState } from "react";
 import { removeSurface, saveSurface, type SurfacePatch } from "@/lib/walls/data";
 import { canManageKind, canWriteKind, documents } from "@/lib/walls/files";
 import { formatMeasure, parseMeasure } from "@/lib/walls/measure";
+import { serialQueue } from "@/lib/walls/queue";
 import type { WallFile, WallInfo, WallSurface } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallFileGrid } from "./wall-file-grid";
@@ -90,7 +91,12 @@ export function WallSurfaces({
   onChanged: () => Promise<void>;
 }) {
   const { access, defs } = useWallShell();
-  const [busy, setBusy] = useState(false);
+  // Saves wait their turn: a field left while another save is in flight is
+  // saved after it, never dropped (review, 3 Dec: Height typed before Width's
+  // save came back was lost, and the field still showed it).
+  const [queue] = useState(serialQueue);
+  const [pending, setPending] = useState(0);
+  const busy = pending > 0;
   const [error, setError] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
@@ -103,18 +109,19 @@ export function WallSurfaces({
   const canManagePhotos = !locked && canManageKind(access, defs, "surface_photo");
   const docs = useMemo(() => documents(files.filter((f) => f.kind === "surface_photo")), [files]);
 
-  async function run(fn: () => Promise<unknown>) {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "That did not save");
-    } finally {
-      await onChanged().catch(() => undefined);
-      setBusy(false);
-    }
+  function run(fn: () => Promise<unknown>) {
+    setPending((n) => n + 1);
+    return queue(async () => {
+      setError(null);
+      try {
+        await fn();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "That did not save");
+      } finally {
+        await onChanged().catch(() => undefined);
+        setPending((n) => n - 1);
+      }
+    });
   }
 
   const save = (s: WallSurface, patch: SurfacePatch) => run(() => saveSurface(wall.id, s.id, patch));

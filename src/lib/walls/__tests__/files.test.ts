@@ -7,11 +7,13 @@ import {
   canWriteKind,
   contentTypeOf,
   documents,
+  downloadUrl,
   extOf,
   filesByStep,
   isImage,
   sizeLabel,
   storagePaths,
+  unsigned,
 } from "../files";
 import type { WallAccess, WallFile, WallFileKind, WallStepDef } from "../types";
 
@@ -220,5 +222,30 @@ describe("filesByStep", () => {
     expect(groups).toHaveLength(1);
     expect(groups[0].docs).toHaveLength(1);
     expect(groups[0].docs[0].current.id).toBe("x2");
+  });
+});
+
+describe("downloadUrl", () => {
+  it("asks the bucket to hand the file over under its own name, not the stored one", () => {
+    expect(downloadUrl("http://x/sign/walls/o/w/f/original.pdf?token=abc", "Take Off — rev B.pdf")).toBe(
+      "http://x/sign/walls/o/w/f/original.pdf?token=abc&download=Take%20Off%20%E2%80%94%20rev%20B.pdf",
+    );
+  });
+});
+
+describe("unsigned", () => {
+  const now = 1_000_000;
+  it("asks only for the links it does not hold yet", () => {
+    const cache = { "a/thumb.jpg": { url: "u-a", until: now + 30 * 60_000 } };
+    expect(unsigned(cache, ["a/thumb.jpg", "b/thumb.jpg"], now)).toEqual(["b/thumb.jpg"]);
+  });
+
+  it("asks again for one about to run out", () => {
+    const cache = { "a/thumb.jpg": { url: "u-a", until: now + 60_000 } };
+    expect(unsigned(cache, ["a/thumb.jpg"], now)).toEqual(["a/thumb.jpg"]);
+  });
+
+  it("asks once for a path named twice", () => {
+    expect(unsigned({}, ["a", "a"], now)).toEqual(["a"]);
   });
 });

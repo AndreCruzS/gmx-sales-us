@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { removeWallFile, signedUrls } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
-import { extOf, sizeLabel, type WallDocument } from "@/lib/walls/files";
+import { downloadUrl, extOf, sizeLabel, type WallDocument } from "@/lib/walls/files";
 import { shortDateTime } from "@/lib/walls/format";
 import { useWallShell } from "./wall-context";
 import { WallUpload } from "./wall-upload";
@@ -129,13 +129,21 @@ export function WallDocumentView({
             ) : null}
           </p>
           {original ? (
-            <a className="btn-secondary dw-doc-open" href={original} target="_blank" rel="noreferrer">
-              Open the original
-            </a>
+            <p className="dw-doc-links">
+              <a className="btn-secondary dw-doc-open" href={original} target="_blank" rel="noreferrer">
+                Open the original
+              </a>
+              {/* Stored as original.<ext>; handed over under the name it came with. */}
+              <a className="dw-link" href={downloadUrl(original, shown.file_name)}>
+                Download
+              </a>
+            </p>
           ) : (
-            <span className="btn-secondary dw-doc-open" aria-disabled="true">
-              Open the original
-            </span>
+            <p className="dw-doc-links">
+              <span className="btn-secondary dw-doc-open" aria-disabled="true">
+                Open the original
+              </span>
+            </p>
           )}
 
           <section className="dw-doc-versions" aria-label="Versions">
