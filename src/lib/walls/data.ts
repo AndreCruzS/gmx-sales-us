@@ -12,6 +12,8 @@
 // ("This step belongs to another team") and is thrown as is.
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { MAX_BYTES, contentTypeOf, extOf, isImage, storagePaths } from "./files";
+import { makeCopies } from "./image";
 import type {
   WallAccess,
   WallAccountHit,
@@ -19,8 +21,10 @@ import type {
   WallComment,
   WallDetail,
   WallEvent,
+  WallFileKind,
   WallPerson,
   WallStepDef,
+  WallSurface,
   WallTeam,
 } from "./types";
 
@@ -187,4 +191,134 @@ export async function createWall(input: {
 
 export async function searchAccounts(q: string): Promise<WallAccountHit[]> {
   return must(await db().rpc("wall_account_search", { p_q: q })) as WallAccountHit[];
+}
+
+// ── Surfaces ─────────────────────────────────────────────────────────────────
+
+export type SurfacePatch = Partial<
+  Pick<WallSurface, "name" | "kind" | "width_in" | "height_in" | "depth_in" | "notes">
+>;
+
+/** Adds a surface (no id) or changes one; only what really changed reaches the history. */
+export async function saveSurface(
+  wallId: string,
+  surfaceId: string | null,
+  patch: SurfacePatch,
+): Promise<string> {
+  return must(
+    await db().rpc("wall_surface_save", {
+      p_wall_id: wallId,
+      p_surface_id: surfaceId as string,
+      p_patch: patch,
+    }),
+  ) as string;
+}
+
+export async function removeSurface(surfaceId: string): Promise<void> {
+  const paths = must(await db().rpc("wall_surface_remove", { p_surface_id: surfaceId })) as string[];
+  await dropObjects(paths);
+}
+
+// ── Documents ────────────────────────────────────────────────────────────────
+
+const BUCKET = "walls";
+
+function bucket() {
+  return db().storage.from(BUCKET);
+}
+
+/** Objects no row points at any more. A failure leaves an orphan, never a broken document. */
+async function dropObjects(paths: string[]): Promise<void> {
+  if (paths.length) await bucket().remove(paths);
+}
+
+function uploadError(message: string): Error {
+  if (/mime type/i.test(message)) return new Error("That kind of file is not accepted here");
+  if (/exceeded the maximum|too large/i.test(message)) return new Error("That file is over 50 MB");
+  return new Error(message);
+}
+
+/**
+ * A file goes from the browser STRAIGHT to the private bucket, then is
+ * registered. A picture travels with its two copies, made here. With
+ * `replacesId` it becomes the next version of that document; the older one is
+ * not touched. If anything fails, what was uploaded is taken back.
+ */
+export async function uploadWallFile(input: {
+  orgId: string;
+  wallId: string;
+  kind: WallFileKind;
+  surfaceId?: string | null;
+  file: File;
+  replacesId?: string | null;
+}): Promise<string> {
+  const { orgId, wallId, kind, file } = input;
+  if (file.size > MAX_BYTES) throw new Error("That file is over 50 MB");
+  if (file.size === 0) throw new Error("That file is empty");
+
+  const id = crypto.randomUUID();
+  const type = contentTypeOf(file.name, file.type);
+  const copies = isImage(type) ? await makeCopies(file) : null;
+  const paths = storagePaths(orgId, wallId, id, extOf(file.name, file.type), copies !== null);
+
+  const sent: string[] = [];
+  const put = async (path: string, body: Blob, contentType: string) => {
+    // An object is never overwritten, so it may be cached for good.
+    const { error } = await bucket().upload(path, body, { contentType, upsert: false, cacheControl: "31536000" });
+    if (error) throw uploadError(error.message);
+    sent.push(path);
+  };
+
+  try {
+    await put(paths.original, file, type);
+    if (copies && paths.view && paths.thumb) {
+      await put(paths.view, copies.view, "image/jpeg");
+      await put(paths.thumb, copies.thumb, "image/jpeg");
+    }
+    must(
+      await db().rpc("wall_file_add", {
+        p_id: id,
+        p_wall_id: wallId,
+        p_kind: kind,
+        p_surface_id: (input.surfaceId ?? null) as string,
+        p_file_name: file.name,
+        p_mime_type: type,
+        p_size_bytes: file.size,
+        p_ext: extOf(file.name, file.type),
+        p_has_view: copies !== null,
+        p_width_px: (copies?.pixelWidth ?? null) as number,
+        p_height_px: (copies?.pixelHeight ?? null) as number,
+        p_replaces_id: (input.replacesId ?? null) as string,
+      }),
+    );
+  } catch (err) {
+    await dropObjects(sent).catch(() => undefined);
+    throw err;
+  }
+  return id;
+}
+
+/** Takes ONE version away; the document's other versions stay. */
+export async function removeWallFile(fileId: string): Promise<void> {
+  const paths = must(await db().rpc("wall_file_remove", { p_file_id: fileId })) as string[];
+  await dropObjects(paths);
+}
+
+const HOUR = 3600;
+
+/** A link to one object, made by the member's own session; good for an hour. */
+export async function signedUrl(path: string): Promise<string> {
+  const { data, error } = await bucket().createSignedUrl(path, HOUR);
+  if (error || !data) throw new Error(error?.message ?? "The file could not be opened");
+  return data.signedUrl;
+}
+
+/** The same for a grid: one request for every picture in it. */
+export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
+  if (paths.length === 0) return {};
+  const { data, error } = await bucket().createSignedUrls(paths, HOUR);
+  if (error || !data) throw new Error(error?.message ?? "The files could not be opened");
+  const out: Record<string, string> = {};
+  for (const row of data) if (row.path && row.signedUrl) out[row.path] = row.signedUrl;
+  return out;
 }
