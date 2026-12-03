@@ -2,7 +2,7 @@
 
 // ONE WALL, on a full page (the prototype squeezed it into a side drawer).
 //
-// The rail of eight steps at the top is the wall's status AND this page's menu:
+// The rail of steps at the top is the wall's status AND this page's menu:
 // pick a step and its section is what the page shows; it opens on the step the
 // wall is on. Comments stay on the right whatever step is open; the history
 // closes the page. Step 1 has the general fields, step 2 its surfaces and
@@ -257,11 +257,20 @@ export function WallProject({ id }: { id: string }) {
                 <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
               )}
               <WallStepFiles wall={wall} stepKey={def.key} files={files} onChanged={refresh} />
-              {def.key !== "general" && def.key !== "measurements" && (
+              {def.key === "production" ? (
+                // Gabi, 3 Dec: a step "só pra marcar", there to be timed. Nothing to fill in.
                 <p className="t-hint dw-later">
-                  This step’s documents live here already. Its own fields — sign-offs, statuses, dates — are not in
-                  this version yet.
+                  Production has nothing to fill in. It marks the time the pieces are being made — cut, painted,
+                  assembled — so that time is counted on its own. Mark it complete when they are ready to ship.
                 </p>
+              ) : (
+                def.key !== "general" &&
+                def.key !== "measurements" && (
+                  <p className="t-hint dw-later">
+                    This step’s documents live here already. Its own fields — sign-offs, statuses, dates — are not in
+                    this version yet.
+                  </p>
+                )
               )}
             </>
           ) : (

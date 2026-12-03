@@ -6,6 +6,7 @@
 // two people overwrote each other. Each change is one line in the history.
 
 import { useState } from "react";
+import { ChipSelect } from "@/components/chip-select";
 import { updateWall } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
@@ -85,36 +86,30 @@ export function WallGeneral({ wall, onChanged }: { wall: WallInfo; onChanged: ()
 
       {editable ? (
         <div className="dw-fields" aria-busy={saving !== null}>
-          <label className="dw-field">
+          {/* The app's own dropdown, never a native <select> (Andre, 3 Dec: "não vamos
+              esquecer dos estilos do nosso dropdown"). */}
+          <div className="dw-field dw-field-pick" role="group" aria-label="Sales rep">
             <span className="dw-label">Sales rep</span>
-            <select
+            <ChipSelect
+              label="Sales rep"
+              allLabel="Nobody"
               value={wall.sales_rep_id ?? ""}
+              options={reps.map((id) => ({ id, label: personName(id, people) }))}
               disabled={saving !== null}
-              onChange={(e) => save("sales_rep_id", e.target.value)}
-            >
-              <option value="">Nobody</option>
-              {reps.map((id) => (
-                <option key={id} value={id}>
-                  {personName(id, people)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="dw-field">
+              onChange={(id) => save("sales_rep_id", id)}
+            />
+          </div>
+          <div className="dw-field dw-field-pick" role="group" aria-label="Project owner">
             <span className="dw-label">Project owner</span>
-            <select
+            <ChipSelect
+              label="Project owner"
+              allLabel="Nobody"
               value={wall.owner_id ?? ""}
+              options={members.map((id) => ({ id, label: personName(id, people) }))}
               disabled={saving !== null}
-              onChange={(e) => save("owner_id", e.target.value)}
-            >
-              <option value="">Nobody</option>
-              {members.map((id) => (
-                <option key={id} value={id}>
-                  {personName(id, people)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(id) => save("owner_id", id)}
+            />
+          </div>
           <label className="dw-field">
             <span className="dw-label">Target deadline</span>
             <input

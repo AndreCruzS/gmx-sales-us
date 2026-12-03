@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(47);
 
 select has_table('public', 'wall_teams', 'wall_teams exists');
 select has_table('public', 'wall_members', 'wall_members exists');
@@ -33,21 +33,35 @@ select enum_has_labels('public', 'wall_step_status',
 
 select is(
   (select count(*) from wall_teams where org_id = '11111111-1111-1111-1111-111111111111'),
-  8::bigint, 'eight teams');
+  9::bigint, 'nine teams: the eight of 2 Dec, and Warehouse');
 select is(
   (select array_agg(key order by step_no) from wall_step_definitions
     where org_id = '11111111-1111-1111-1111-111111111111'),
   array['general', 'measurements', 'renderings', 'marketing', 'takeoff', 'signage',
-        'shipping', 'installation'],
-  'eight steps, in the order decided on 2 Dec');
+        'production', 'shipping', 'installation'],
+  'nine steps: the eight decided on 2 Dec, and Production between signage and shipping (Gabi, 3 Dec)');
+select is(
+  (select array_agg(step_no order by step_no) from wall_step_definitions
+    where org_id = '11111111-1111-1111-1111-111111111111'),
+  array[1, 2, 3, 4, 5, 6, 7, 8, 9], 'numbered one to nine, with no gap');
 select is(
   (select t.key from wall_step_definitions d join wall_teams t on t.id = d.team_id
-    where d.org_id = '11111111-1111-1111-1111-111111111111' and d.step_no = 7),
+    where d.org_id = '11111111-1111-1111-1111-111111111111' and d.key = 'shipping'),
   'logistics', 'shipping belongs to logistics');
+select is(
+  (select t.key || '/' || d.name from wall_step_definitions d join wall_teams t on t.id = d.team_id
+    where d.org_id = '11111111-1111-1111-1111-111111111111' and d.step_no = 7),
+  'warehouse/Production', 'step 7 is Production, and it is the Warehouse''s (Andre, 3 Dec), not Marketing''s');
+select is(
+  (select array_agg(key order by sort) from wall_teams
+    where org_id = '11111111-1111-1111-1111-111111111111'),
+  array['sales', 'architecture', 'design', 'marketing', 'technical_ops', 'marketing_production',
+        'warehouse', 'logistics', 'installation'],
+  'the teams read in the order of the work');
 select is(
   (select count(*) from wall_step_definitions
     where org_id = '11111111-1111-1111-1111-111111111111' and sla_days = 14),
-  8::bigint, 'every step starts with the prototype''s 14 days');
+  9::bigint, 'every step starts with the prototype''s 14 days');
 
 -- Fixture: two walls in gmx-us, one in acme-test.
 insert into walls (id, org_id, account_id) values

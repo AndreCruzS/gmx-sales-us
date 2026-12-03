@@ -22,6 +22,9 @@ Three calls made here, all mine (Claude, 2026-12-03), to be checked by Andre:
    sign-off tracker is ignored: 14 of 21 walls never left its step 1.
 2. Our step 4, Marketing, does not exist in the prototype. A wall already past
    it gets that step skipped, with the reason written on it.
+   Since 3 Dec there is a ninth step, Production (7), asked for by Gabi for
+   the time the pieces are being made. The prototype's "Material preparation"
+   is that time, so it lands there (it used to land on 6, Plaques & Signage).
 3. A wall needs an account. A yard the accounts table lacks is only created
    with --create-accounts; without the flag the SQL stops and lists them. Who
    each yard is, is argued line by line in YARDS below.
@@ -114,15 +117,16 @@ STAGE_STEP = {
     "Rendering in progress": 3,
     "Awaiting dealer approval": 3,
     "Take-off preparation": 5,
-    "Material preparation": 6,
-    "Ready for shipment": 7,
-    "Shipped": 7,
-    "Delivered": 8,
-    "Awaiting installation": 8,
-    "Installation in progress": 8,
+    "Material preparation": 7,
+    "Ready for shipment": 8,
+    "Shipped": 8,
+    "Delivered": 9,
+    "Awaiting installation": 9,
+    "Installation in progress": 9,
     "Completed": None,
 }
 MARKETING = 4
+STEPS = 9  # general, measurements, renderings, marketing, takeoff, signage, production, shipping, installation
 SKIP_REASON = "Not a step in the prototype this wall came from"
 
 
@@ -259,7 +263,7 @@ for pid, r, stage in walls:
         f"where not exists (select 1 from walls w where w.id = '{wid}');")
     out.append(
         "update walls set " + ", ".join(f"{k} = {v}" for k, v in fields.items()) + f"\nwhere id = '{wid}';")
-    for n in range(1, 9):
+    for n in range(1, STEPS + 1):
         if not done and n == cur:
             st, started, finished, reason = "in_progress", ts(entered), "null", "null"
         elif done or n < cur:

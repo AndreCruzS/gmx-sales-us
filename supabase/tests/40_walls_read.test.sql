@@ -74,8 +74,8 @@ select is(
   (select string_agg(s ->> 'status', ',' order by (s ->> 'no')::int)
      from wall_board() b, jsonb_array_elements(b.steps) s
     where b.id = 'fb000000-0000-0000-0000-0000000000a2'),
-  'completed,completed,completed,skipped,in_progress,pending,pending,pending',
-  'the eight steps ride along, in order');
+  'completed,completed,completed,skipped,in_progress,pending,pending,pending,pending',
+  'the nine steps ride along, in order');
 select is(
   (select current_step_no from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a3'),
   null, 'a finished wall has no current step');
@@ -96,7 +96,7 @@ select is(
   'Ganahl Anaheim', 'the detail names the yard');
 select is(
   jsonb_array_length(wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'steps'),
-  8, 'and carries the eight steps');
+  9, 'and carries the nine steps');
 select is(
   wall_detail('fb000000-0000-0000-0000-0000000000a2') -> 'steps' -> 3 ->> 'skip_reason',
   'No marketing material for this wall', 'with the reason a step was skipped');

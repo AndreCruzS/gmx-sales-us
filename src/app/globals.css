@@ -9084,15 +9084,26 @@ textarea.pkd-select {
   align-items: center;
   gap: 8px;
 }
-.dw-field select,
-.dw-assign select {
-  min-height: 42px;
-  max-width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--muted);
-  border-radius: var(--r-tag);
-  background: var(--paper);
-  color: var(--ink);
+/* PICKING A PERSON IS THE APP'S OWN DROPDOWN, never a native select (Andre,
+   3 Dec: "não vamos esquecer dos estilos do nosso dropdown"): a word that
+   opens a sheet. The chip's 14px of padding is invisible, so it steps back by
+   as much and the WORD starts under its label; the sheet then opens under the
+   word too. While a choice is being saved the chip dims and does not open. */
+.dw-field-pick .chipsel,
+.dw-assign .chipsel {
+  align-self: flex-start;
+  margin-left: -14px;
+}
+.dw-assign .chipsel {
+  margin-left: -6px;
+}
+.dw-field-pick .chipsel > .chip,
+.dw-assign .chipsel > .chip {
+  max-width: min(60vw, 280px);
+}
+.chipsel > .chip:disabled {
+  opacity: 0.55;
+  cursor: progress;
 }
 /* The narrowings are words that open a sheet, as everywhere else in the app
    (Andre, 3 Dec): no boxes. They wrap on a phone instead of scrolling, since a
@@ -9275,7 +9286,10 @@ textarea.pkd-select {
    the heading of the section below. */
 .dw-rail {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  /* As many columns as the organisation has steps (eight until Production was
+     added on 3 Dec, nine since): the count is the data's, not the stylesheet's. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   border-top: var(--rule-strong);
   border-bottom: 1px solid var(--sand);
 }

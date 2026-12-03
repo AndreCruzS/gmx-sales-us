@@ -34,6 +34,7 @@ export function ChipSelect({
   value,
   options,
   allLabel,
+  disabled = false,
   onChange,
 }: {
   /** What this narrows, for the screen reader and the chip's own title. */
@@ -43,6 +44,8 @@ export function ChipSelect({
   options: readonly ChipOption[];
   /** What "no narrowing" is called — "All regions", "All distributors". */
   allLabel: string;
+  /** While a choice is being saved: the chip stays, and does not open. */
+  disabled?: boolean;
   onChange: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -78,6 +81,7 @@ export function ChipSelect({
         aria-expanded={open}
         aria-haspopup="dialog"
         title={label}
+        disabled={disabled}
         onClick={() => (open ? close() : setOpen(true))}
       >
         {picked ? picked.label : allLabel}

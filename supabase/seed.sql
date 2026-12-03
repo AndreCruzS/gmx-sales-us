@@ -1097,7 +1097,8 @@ insert into walls (id, org_id, account_id, sales_rep_id, priority, target_deadli
    'd2000000-0000-0000-0000-000000000001', null, false, null, null, null)
 on conflict (id) do nothing;
 
--- Their steps and history. plan: one letter per step — C completed, S skipped,
+-- Their steps and history. plan: one letter per step (nine since Production
+-- was added on 3 Dec) — C completed, S skipped,
 -- I in progress, - pending. gap: days each closed step took. tail: days since
 -- the last one closed.
 do $$
@@ -1112,14 +1113,15 @@ declare
     'c0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000021',
     'c0000000-0000-0000-0000-000000000022', 'c0000000-0000-0000-0000-000000000020',
     'c0000000-0000-0000-0000-000000000021', 'c0000000-0000-0000-0000-000000000020',
-    'c0000000-0000-0000-0000-000000000020', 'c0000000-0000-0000-0000-000000000023']::uuid[];
+    'c0000000-0000-0000-0000-000000000020', 'c0000000-0000-0000-0000-000000000020',
+    'c0000000-0000-0000-0000-000000000023']::uuid[];
 begin
   for w in
     select * from (values
-      ('fb000000-0000-0000-0000-0000000000a1'::uuid, 'CCI-----', 3, 4),
-      ('fb000000-0000-0000-0000-0000000000a2'::uuid, 'CCCSI---', 5, 20),
-      ('fb000000-0000-0000-0000-0000000000a3'::uuid, 'CCCCCCCC', 6, 10),
-      ('fb000000-0000-0000-0000-0000000000a4'::uuid, 'I-------', 1, 2)
+      ('fb000000-0000-0000-0000-0000000000a1'::uuid, 'CCI------', 3, 4),
+      ('fb000000-0000-0000-0000-0000000000a2'::uuid, 'CCCSI----', 5, 20),
+      ('fb000000-0000-0000-0000-0000000000a3'::uuid, 'CCCCCCCCC', 6, 10),
+      ('fb000000-0000-0000-0000-0000000000a4'::uuid, 'I--------', 1, 2)
     ) as t(id, plan, gap, tail)
   loop
     continue when exists (select 1 from public.wall_steps where wall_id = w.id);
@@ -1131,7 +1133,7 @@ begin
     values (v_org, w.id, 'wall_created',
             case when v_org = '11111111-1111-1111-1111-111111111111' then v_actors[1] end, v_t);
 
-    for n in 1..8 loop
+    for n in 1..9 loop
       v_ch := substr(w.plan, n, 1);
       v_actor := case when v_org = '11111111-1111-1111-1111-111111111111' then v_actors[n] end;
       if v_ch = 'C' then
@@ -1163,7 +1165,7 @@ begin
       end if;
     end loop;
 
-    if w.plan = 'CCCCCCCC' then
+    if w.plan = 'CCCCCCCCC' then
       update public.walls
          set completed_at = v_t, completed_by = 'c0000000-0000-0000-0000-000000000020'
        where id = w.id;

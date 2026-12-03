@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(69);
+select plan(70);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -21,11 +21,11 @@ select tests.authenticate_as('deon@gmxgroup.com', 'gmx-us');
 insert into _w select 'a', wall_create('d0000000-0000-0000-0000-000000000001');
 select is(
   (select count(*) from wall_steps where wall_id = (select id from _w where k = 'a')),
-  8::bigint, 'a new wall has its eight steps');
+  9::bigint, 'a new wall has its nine steps');
 select is(
   (select array_agg(status::text order by step_no) from wall_steps
     where wall_id = (select id from _w where k = 'a')),
-  array['in_progress', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending'],
+  array['in_progress', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending', 'pending'],
   'step 1 is in progress, the rest wait');
 select isnt(
   (select started_at from wall_steps
@@ -181,6 +181,11 @@ select is(
   'in_progress', 'with nothing in progress, the lowest pending step opens');
 select wall_step_action((select id from _w where k = 'a'), 6, 'complete');
 select wall_step_action((select id from _w where k = 'a'), 8, 'complete');
+select is(
+  (select status::text from wall_steps
+    where wall_id = (select id from _w where k = 'a') and step_no = 9),
+  'in_progress', 'after shipping, installation (step 9 now) opens');
+select wall_step_action((select id from _w where k = 'a'), 9, 'complete');
 
 reset role;
 select tests.authenticate_as('david@installer.test', 'gmx-us');

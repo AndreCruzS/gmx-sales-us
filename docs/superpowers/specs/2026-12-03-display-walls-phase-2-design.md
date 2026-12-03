@@ -11,6 +11,17 @@ that "hoje todos são iguais no nosso e não devem ser" — every step shows the
 same panel. He confirmed the map below, the two additions, "warn, never block",
 and the four take-off approval lines with one "ok".
 
+**Added 2026-12-03, asked by Gabi (Gabriela):** a NINTH step, **Production**
+(key `production`, team Marketing / Production), between Plaques & Signage and
+Shipping & Delivery: "as peças estão sendo produzidas pelo nosso time, pintando
+ou cortando… só pra marcar o step que acho que seria o mais demorado, só pra
+gente controlar." It has no field and no document: it is there to be timed.
+Wherever this document says "step 7" and "step 8" it means Shipping & Delivery
+and Installation, BY KEY; their numbers are now 8 and 9. Migration
+`20261203130000_wall_production_step.sql`. Also asked the same day, not designed
+yet: an alert to the people involved when the shipping step is completed
+(notifications are a non-goal below; this would lift that for one event).
+
 ## Intent
 
 A step in phase 1 is a status and a clock. The team doing the step still keeps

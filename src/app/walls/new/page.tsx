@@ -7,6 +7,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ChipSelect } from "@/components/chip-select";
 import { SearchIcon } from "@/components/icons";
 import { useWallShell } from "@/components/walls/wall-context";
 import { createWall, searchAccounts } from "@/lib/walls/data";
@@ -153,17 +154,16 @@ export default function NewWallPage() {
         )}
       </section>
 
-      <label className="dw-field">
+      <div className="dw-field dw-field-pick" role="group" aria-label="Sales rep">
         <span className="dw-label">Sales rep</span>
-        <select value={repId} onChange={(e) => setRepId(e.target.value)}>
-          <option value="">The account’s owner</option>
-          {reps.map((p) => (
-            <option key={p.membership_id} value={p.membership_id}>
-              {personName(p.membership_id, people)}
-            </option>
-          ))}
-        </select>
-      </label>
+        <ChipSelect
+          label="Sales rep"
+          allLabel="The account’s owner"
+          value={repId}
+          options={reps.map((p) => ({ id: p.membership_id, label: personName(p.membership_id, people) }))}
+          onChange={setRepId}
+        />
+      </div>
 
       <label className="dw-field">
         <span className="dw-label">Target deadline</span>

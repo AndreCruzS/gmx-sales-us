@@ -1,7 +1,7 @@
 "use client";
 
 // What every screen of the module needs and none should fetch twice: who I am
-// here, the eight steps, the teams, the people (for names — a wall-only person
+// here, the steps, the teams, the people (for names — a wall-only person
 // cannot read a user), and the board.
 //
 // THE BOARD IS NOT A SNAPSHOT. Other people close steps all day, so it is read

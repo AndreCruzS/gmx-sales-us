@@ -6,6 +6,7 @@
 // come back — somebody else was faster — and is shown as the sentence it is.
 
 import { useState } from "react";
+import { ChipSelect } from "@/components/chip-select";
 import { assignStep, stepAction } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
@@ -143,21 +144,20 @@ export function WallStepPanel({
             </button>
           )}
           {actions.includes("assign") && (
-            <label className="dw-assign">
+            <div className="dw-assign" role="group" aria-label="With">
               <span className="dw-label">With</span>
-              <select
+              <ChipSelect
+                label="Who has this step"
+                allLabel="Nobody"
                 value={step.assignee_id ?? ""}
+                options={candidates.map((p) => ({
+                  id: p.membership_id,
+                  label: personName(p.membership_id, people),
+                }))}
                 disabled={busy}
-                onChange={(e) => run(() => assignStep(wall.id, step.step_no, e.target.value || null))}
-              >
-                <option value="">Nobody</option>
-                {candidates.map((p) => (
-                  <option key={p.membership_id} value={p.membership_id}>
-                    {personName(p.membership_id, people)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(id) => run(() => assignStep(wall.id, step.step_no, id || null))}
+              />
+            </div>
           )}
         </div>
       )}

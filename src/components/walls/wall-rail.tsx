@@ -1,6 +1,6 @@
 "use client";
 
-// The eight steps, drawn. Two sizes of the same thing: a row of eight marks on
+// The steps, drawn (nine since Production was added). Two sizes of the same thing: a row of marks on
 // a line of the list, and the rail at the top of a project, which is also that
 // page's menu — pick a step and its section is what the page shows.
 
@@ -14,7 +14,7 @@ const STATUS_WORD: Record<StepStatus, string> = {
   skipped: "skipped",
 };
 
-/** Eight marks: filled = done, yellow = in progress, dashed = skipped. */
+/** One mark a step: filled = done, yellow = in progress, dashed = skipped. */
 export function WallRailMini({ steps }: { steps: { no: number; status: StepStatus }[] }) {
   const label = steps.map((s) => `${s.no} ${STATUS_WORD[s.status]}`).join(", ");
   return (
