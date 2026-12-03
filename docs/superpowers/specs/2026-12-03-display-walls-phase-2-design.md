@@ -105,8 +105,10 @@ thumbnails of PDFs. Sign sizes as numbers (they stay text: "20ft x 1ft
   `surface_photo`, `drawing`, `rendering`, `before_photo`, `marketing`,
   `takeoff`, `signage_art`, `shipping`, `during_photo`, `completed_photo`,
   `additional`. Optional `surface_id` / `signage_item_id`. Stores the original's
-  path, the light copy's path (images only), file name, type, size, pixel size,
-  who and when. A fixed table in the database maps kind → step key.
+  path, the light copy's and the thumbnail's paths (images only), file name,
+  type, size, pixel size, who and when. A fixed table in the database maps
+  kind → step key. A row is ONE VERSION of a document: `doc_id` groups the
+  versions of the same document and `version_no` orders them (see Documents).
 - `wall_takeoff_lines`: wall, position, action ("Approved by", "Sent to Produce
   by"; editable text), label (the team or role as people call it:
   "Architecture", "Operations", "Leadership", "Marketing"), the member expected
@@ -169,8 +171,8 @@ thumbnails of PDFs. Sign sizes as numbers (they stay text: "20ft x 1ft
 ### Documents
 
 - Bucket `walls`, private, 50 MB per file, types: JPEG, PNG, WebP, HEIC/HEIF,
-  PDF, XLSX/XLS/CSV. Path `{org_id}/{wall_id}/{file_id}/original.{ext}` and
-  `…/view.jpg`. Storage policy: module members, own organisation's prefix.
+  PDF, XLSX/XLS/CSV. Path `{org_id}/{wall_id}/{file_id}/original.{ext}`,
+  `…/view.jpg` and `…/thumb.jpg`. Storage policy: module members, own organisation's prefix.
   (Measured in the prototype: renderings average 9 MB and reach 30 MB; take-off
   PDFs reach 25 MB; about 24 MB per wall.)
 - Upload: the browser puts the file in the bucket, then calls
@@ -183,8 +185,33 @@ thumbnails of PDFs. Sign sizes as numbers (they stay text: "20ft x 1ft
   original. If the browser cannot decode a file, it is stored without a light
   copy and shown as a named tile. Supabase's image transformation is never
   called, so its decoder limits do not apply.
+- Besides the light copy, an image gets a THUMBNAIL made in the browser
+  (longest side about 480 px, JPEG, `…/thumb.jpg`). Grids show the thumbnail;
+  opening a document shows the light copy; the original is one tap further.
+  (Added 2026-12-03 with Andre's "thumbnail view": a grid of twenty light
+  copies is several MB on a phone on site.) A PDF or a spreadsheet stays a
+  named tile; a preview of a PDF is still a non-goal.
 - A file is opened or downloaded through a signed URL made by the member's own
   session.
+- **Versions** (Andre, 2026-12-03: "we also need to version a file when this
+  is needed to get updated but keeping the other version reachable"). A
+  document can receive a new version: the new file goes in beside the old one,
+  takes the next number, and becomes the one every list shows. Nothing is
+  overwritten: each version keeps its own objects in the bucket and stays
+  reachable from the document, with who added it and when. My calls:
+  - A new version stays in the same drawer (kind) and, for a surface photo, on
+    the same surface. Who may add to the drawer may add a version.
+  - Lists, counts and the gaps on completion count DOCUMENTS, not versions. A
+    document with more than one version carries its number ("v3").
+  - Versions are removed one at a time, by who may remove the file; removing
+    the newest makes the one before it current. Numbers are never reused or
+    shifted, so "v2" in the history always means the same file.
+  - The history says "added version 3 of …"; a removal names the version.
+  - Approvals (the dealer's response in step 3, the take-off lines in step 5)
+    will record the version they were given on and say so when a newer one
+    exists ("approved on v2 · v3 added since"). A new version does not clear
+    an approval by itself. This lands with those steps' plans.
+  - The prototype has no versions: everything imported is version 1.
 - Removing a file: the function deletes the row and logs `file_removed` with the
   name; the object is removed after.
 
