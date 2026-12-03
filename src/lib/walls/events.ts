@@ -156,6 +156,12 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       const what = versioned ? `version ${String(p.version)} of ` : "";
       return `${who} removed ${what}“${String(p.name ?? "")}” from ${drawer(p.kind)}`;
     }
+    case "shipping_alert": {
+      const to = Array.isArray(p.to) ? p.to.map((id) => personName(String(id), ctx.people)) : [];
+      const names =
+        to.length <= 1 ? (to[0] ?? "nobody") : `${to.slice(0, -1).join(", ")} and ${to[to.length - 1]}`;
+      return `${who} sent the shipping alert to ${names}`;
+    }
     case "service_changed":
       return `${who} ${serviceChange(p.service, p.fields)}`;
     case "step_due_set": {

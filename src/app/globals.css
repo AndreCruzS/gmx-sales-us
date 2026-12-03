@@ -10305,3 +10305,32 @@ textarea.pkd-select {
   min-width: 0;
   padding: 8px 12px;
 }
+
+/* The shipping alert, on the shipping step: a label, one line saying who is
+   (or was, or was not yet) told, and the button when one is owed. */
+.dw-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sand);
+}
+.dw-alert-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: var(--text-md);
+  color: var(--ink);
+}
+.dw-alert-line[data-owed] {
+  color: var(--terra);
+  font-weight: 600;
+}
+.dw-alert-line time {
+  font-family: var(--font-fig);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}

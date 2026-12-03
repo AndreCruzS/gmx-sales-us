@@ -120,6 +120,17 @@ describe("a wall-only session stays inside /walls", () => {
     expect(wall("/walls/abc")).toEqual({ kind: "pass" });
     expect(wall("/walls/new")).toEqual({ kind: "pass" });
   });
+
+  it("reaches the module's own server routes, and no other", () => {
+    // The shipping alert is sent by a server route; the person completing the
+    // shipping step is usually wall-only, and a redirect would hand her an HTML
+    // page where an answer was expected.
+    expect(wall("/api/walls/shipping-alert")).toEqual({ kind: "pass" });
+    expect(wall("/api/walls")).toEqual(toWalls);
+    expect(wall("/api/wallsomething")).toEqual(toWalls);
+    expect(wall("/api/email/sync")).toEqual(toWalls);
+    expect(wall("/api/voice/process")).toEqual(toWalls);
+  });
   it("is not fooled by a path that merely starts the same", () => {
     expect(wall("/wallstreet")).toEqual(toWalls);
   });

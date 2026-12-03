@@ -26,6 +26,7 @@ import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallGeneral } from "./wall-general";
 import { WallProduction } from "./wall-production";
+import { WallShippingAlert } from "./wall-shipping-alert";
 import { WallRail } from "./wall-rail";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
@@ -257,6 +258,16 @@ export function WallProject({ id }: { id: string }) {
               {def.key === "general" && <WallGeneral wall={wall} onChanged={refresh} />}
               {def.key === "measurements" && (
                 <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
+              )}
+              {def.key === "shipping" && (
+                <WallShippingAlert
+                  wall={wall}
+                  step={step}
+                  def={def}
+                  steps={steps}
+                  events={data.events}
+                  onChanged={refresh}
+                />
               )}
               <WallStepFiles wall={wall} stepKey={def.key} files={files} onChanged={refresh} />
               {def.key === "production" ? (

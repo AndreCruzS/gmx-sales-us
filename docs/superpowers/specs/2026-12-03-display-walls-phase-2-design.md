@@ -22,6 +22,18 @@ and Installation, BY KEY; their numbers are now 8 and 9. Migration
 yet: an alert to the people involved when the shipping step is completed
 (notifications are a non-goal below; this would lift that for one event).
 
+**Built the same day:** a step's own deadline (`wall_steps.due_date`), Milling
+and Painting inside Production (`wall_services`, the orders system's own keys
+and statuses), and THE SHIPPING ALERT: when the shipping step is completed, an
+e-mail goes to the project's sales rep, its owner and whoever has Installation,
+from a shared Google Workspace mailbox over SMTP (`nodemailer`; Andre's choice).
+It is sent by `POST /api/walls/shipping-alert`, once per completion, recorded as
+a `shipping_alert` event, and can be sent again from the step when it did not
+go. The mailbox and its app password are environment variables set by Andre
+(`CHANNEL_MAIL_USER`, `CHANNEL_MAIL_APP_PASSWORD`, optional
+`CHANNEL_MAIL_FROM_NAME`); until they exist the route answers "Mail is not set
+up yet" and nothing is sent. No address reaches the browser.
+
 ## Intent
 
 A step in phase 1 is a status and a clock. The team doing the step still keeps

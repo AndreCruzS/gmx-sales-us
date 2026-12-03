@@ -363,3 +363,24 @@ export async function signedUrls(paths: string[]): Promise<Record<string, string
   for (const p of paths) if (signed[p]) out[p] = signed[p].url;
   return out;
 }
+
+// ── The shipping alert ───────────────────────────────────────────────────────
+
+/**
+ * Asks the server to tell the people involved that the wall shipped. The
+ * server decides again who they are, reads their addresses (no address reaches
+ * the browser) and never sends twice for the same completion. Throws with the
+ * reason, in words a person can read, when nothing was sent and something was owed.
+ */
+export async function sendShippingAlert(wallId: string): Promise<{ sent: boolean; already?: boolean }> {
+  const res = await fetch("/api/walls/shipping-alert", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ wallId }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { sent?: boolean; already?: boolean; error?: string | null };
+  if (!res.ok || (!body.sent && !body.already)) {
+    throw new Error(body.error || "The alert was not sent");
+  }
+  return { sent: body.sent === true, already: body.already };
+}

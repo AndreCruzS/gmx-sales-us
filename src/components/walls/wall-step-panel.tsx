@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { ChipSelect } from "@/components/chip-select";
-import { assignStep, setStepDue, stepAction } from "@/lib/walls/data";
+import { assignStep, sendShippingAlert, setStepDue, stepAction } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
 import { deadlineStanding, stepActions } from "@/lib/walls/logic";
@@ -150,7 +150,23 @@ export function WallStepPanel({
               type="button"
               className="btn-primary dw-btn"
               disabled={busy}
-              onClick={() => run(() => stepAction(wall.id, step.step_no, "complete"))}
+              onClick={() =>
+                run(async () => {
+                  await stepAction(wall.id, step.step_no, "complete");
+                  // Completing the shipping step tells the people involved (Gabi, 3 Dec).
+                  // The step is complete either way; when the alert does not go, the
+                  // page says why and the step keeps a button to send it.
+                  if (def.key === "shipping") {
+                    await sendShippingAlert(wall.id).catch((e: unknown) => {
+                      throw new Error(
+                        `The step is complete, but the shipping alert was not sent: ${
+                          e instanceof Error ? e.message : "unknown reason"
+                        }`,
+                      );
+                    });
+                  }
+                })
+              }
             >
               Mark complete
             </button>

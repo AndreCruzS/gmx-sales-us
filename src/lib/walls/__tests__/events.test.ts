@@ -269,3 +269,14 @@ describe("production services and step dates in the history", () => {
     );
   });
 });
+
+describe("the shipping alert in the history", () => {
+  it("says who was told", () => {
+    expect(renderWallEvent(ev("shipping_alert", { params: { to: ["m-alex", "m-gabi"] } }), ctx)).toBe(
+      "Alex Mattos sent the shipping alert to Alex Mattos and Gabriela Sousa",
+    );
+    expect(renderWallEvent(ev("shipping_alert", { params: { to: ["m-gabi"] } }), ctx)).toBe(
+      "Alex Mattos sent the shipping alert to Gabriela Sousa",
+    );
+  });
+});

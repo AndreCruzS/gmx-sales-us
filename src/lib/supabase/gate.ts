@@ -48,7 +48,12 @@ export function gate(req: {
       : { kind: "redirect", pathname: "/login" };
   }
   if (req.signedIn && req.wallOnly) {
-    const inside = req.pathname === "/walls" || req.pathname.startsWith("/walls/");
+    // The module's pages, and the module's own server routes (the shipping
+    // alert): a redirect there would answer a fetch with a page.
+    const inside =
+      req.pathname === "/walls" ||
+      req.pathname.startsWith("/walls/") ||
+      req.pathname.startsWith("/api/walls/");
     // The files a page is made of (icons, the manifest) are nobody's secret.
     // Only those: a dot at the end of any other path opens nothing.
     const file = /^\/(icons\/)?[^/]+\.[a-z0-9]{2,5}$/i.test(req.pathname);
