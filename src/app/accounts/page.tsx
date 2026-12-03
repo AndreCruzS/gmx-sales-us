@@ -375,7 +375,7 @@ function AccountsView() {
 
       {/* Filters only appear once there is something to filter to. */}
       {flags.size > 0 && (
-        <div className="chip-row chips-mark chips-on-rule" role="group" aria-label="Filter accounts">
+        <div className="chip-row chips-on-rule" role="group" aria-label="Filter accounts">
           {FILTERS.map((f) => {
             const n = f.type ? (counts[f.type] ?? 0) : rows.length;
             if (f.type && n === 0) return null;

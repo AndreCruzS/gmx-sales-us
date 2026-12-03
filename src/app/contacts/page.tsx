@@ -573,7 +573,7 @@ export default function ContactsPage() {
           The row must not clip — the chip-select's panel is absolute (see
           chip-select). */}
       {rows.length > 0 && (
-        <section className="dealer-scope walk chips-mark chips-on-rule" aria-label="Narrow the directory">
+        <section className="dealer-scope walk chips-on-rule" aria-label="Narrow the directory">
           {levels.map(({ stage, picked }, i) => (
             <Fragment key={stage.dim}>
               {i > 0 && (

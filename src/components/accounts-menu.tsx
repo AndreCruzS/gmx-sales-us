@@ -6,7 +6,7 @@
 // sits on top of both lists and is the way across; the Accounts tab stays lit
 // on either. Same furniture as the Reps menu (reps-menu.tsx), and for the same
 // reason a row of chips and not a dropdown: the reader sees where they are.
-// The current one wears the bar's mark, the yellow stroke (.chips-mark).
+// The current one wears the bar's mark, the yellow stroke, as every chip does.
 //
 // Unlike the Reps menu it is for EVERY role, and on the phone too: until now a
 // rep on the phone had no way to the list of people except through one
@@ -33,7 +33,7 @@ export function accountsMenuCurrent(pathname: string): string | null {
 export function AccountsMenu() {
   const current = accountsMenuCurrent(usePathname());
   return (
-    <nav className="chip-row chips-mark accounts-menu" data-span="full" aria-label="Accounts board">
+    <nav className="chip-row accounts-menu" data-span="full" aria-label="Accounts board">
       {ACCOUNTS_MENU.map(({ href, label }) => (
         <Link
           key={href}
