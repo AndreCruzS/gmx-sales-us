@@ -5916,6 +5916,98 @@ input[type="datetime-local"] {
   display: block;
 }
 
+/* THE WALK IN THE BAR'S VOICE (Andre, 2026-12-03: "no contacts vamos pensar
+   melhor no dropdown seguindo essa linha de estilo"). The same marks as the
+   chips of the Accounts board (.chips-mark), on a control that opens a list:
+   - closed and not narrowing, it is a quiet word with its chevron;
+   - narrowing, the word is ink over the yellow stroke — the row says at a
+     glance which levels are doing work, as the pressed chip did;
+   - open, the chevron turns and the word is ink.
+   The list it opens is a sheet under a rule, not a card: the section rule on
+   top, hairlines between the choices, the chosen one marked by the same
+   stroke under its name instead of a graphite band. Scoped to a row that asks
+   for it, so the Sales board's chip-selects keep the look they were given. */
+.walk.chips-mark {
+  gap: 4px 0;
+  margin-inline-start: -14px;
+}
+.chips-mark .chipsel > .chip {
+  background: transparent linear-gradient(transparent, transparent) no-repeat 14px
+    calc(100% - 6px) / calc(100% - 28px) 4px;
+  box-shadow: none;
+  color: var(--muted);
+}
+.chips-mark .chipsel > .chip:hover,
+.chips-mark .chipsel > .chip[aria-expanded="true"] {
+  color: var(--ink);
+  background-image: linear-gradient(var(--sand), var(--sand));
+}
+.chips-mark .chipsel > .chip[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  background-image: linear-gradient(var(--signal), var(--signal));
+}
+.chips-mark .chipsel > .chip > svg {
+  transition: transform 120ms ease;
+}
+.chips-mark .chipsel > .chip[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.walk.chips-mark .walk-sep {
+  margin: 0 -6px;
+}
+.walk.chips-mark .scope-divider {
+  margin: 0 8px;
+  align-self: center;
+  height: 18px;
+  min-height: 0;
+}
+/* The sheet: starts under the WORD (the chip's padding is invisible now), the
+   section's 2px rule on top, square, no card radius. */
+.chips-mark .chipsel-panel {
+  left: 14px;
+  top: calc(100% + 2px);
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  /* A long list (the dealers) scrolls on a hairline, not on the system's bar. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--sand) transparent;
+}
+.chips-mark .chipsel-opt {
+  padding: 11px 14px;
+  border-radius: 0;
+  color: var(--muted);
+}
+.chips-mark .chipsel-opt + .chipsel-opt {
+  border-top: 1px solid var(--rule);
+}
+.chips-mark .chipsel-opt:hover {
+  background: none;
+  color: var(--ink);
+}
+.chips-mark .chipsel-opt:hover .chipsel-opt-name {
+  background-image: linear-gradient(var(--sand), var(--sand));
+}
+.chips-mark .chipsel-opt-name {
+  padding-bottom: 5px;
+  background: linear-gradient(transparent, transparent) no-repeat 0 100% / 100% 4px;
+}
+.chips-mark .chipsel-opt[aria-pressed="true"] {
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+.chips-mark .chipsel-opt[aria-pressed="true"] .chipsel-opt-name {
+  background-image: linear-gradient(var(--signal), var(--signal));
+}
+.chips-mark .chipsel-opt[aria-pressed="true"] .chipsel-opt-hint {
+  color: var(--ink);
+  opacity: 1;
+}
+
 /* ── Needs your attention, one widget per kind (2026-10-20) ─────────────────
    Cards side by side on a desk, stacked on a phone; each a flex column so
    the pager sits on the floor and two cards' arrows line up. */
