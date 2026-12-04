@@ -100,6 +100,12 @@ YARDS = {
     "DW-1796138594888": (["Builders FirstSource Burbank"], ("Builders FirstSource Burbank", "Burbank", "CA", BFS, "DEALER")),
     "DW-1796141943571": (["Hayward Lumber San Luis Obispo"], ("Hayward Lumber San Luis Obispo", "San Luis Obispo", "CA", ["Hayward Lumber Company"], "DEALER")),
     "DW-1796151925165": (["Ganahl Anaheim"], ("Ganahl Anaheim", "Anaheim", "CA", GANAHL, "DEALER")),
+    # UNKNOWN (opened in the prototype on 4 Dec, after the first import): the
+    # row names no town, no branch and no rep, and its take-off calls it
+    # "Montana Hardwood". No company of either name was found. It gets an
+    # account under the sheet's name, with no town and so no territory, owned
+    # by the admin, until Gabi's team says who it is.
+    "DW-1796399266168": (["Montana Wood", "Montana Hardwood"], ("Montana Wood", None, None, [], "DEALER")),
 }
 # Banners that must exist before their yards are created under them. San
 # Lorenzo Lumber is a Builders FirstSource company that trades under its own
@@ -145,6 +151,8 @@ def account_of(cands):
 
 def territory_of(city, state):
     """The territory a town belongs to: by town where the state is split, else by state."""
+    if not city and not state:
+        return "null::uuid"  # a yard nobody has placed yet
     by_city = (f"(select tc.territory_id from territory_cities tc where tc.org_id = '{ORG}' "
                f"and tc.state = {q(state)} and lower(tc.city) = lower({q(city)}) limit 1)") if city else "null"
     by_state = (f"(select ts.territory_id from territory_states ts where ts.org_id = '{ORG}' "
