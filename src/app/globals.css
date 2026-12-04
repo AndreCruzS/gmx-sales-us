@@ -9638,9 +9638,11 @@ textarea.pkd-select {
   .navbar:has(~ main > .dw-shell) {
     display: none;
   }
+  /* One column while the module's sidebar is off (2026-12-04); with it, the
+     first column was 184px. */
   .dw-shell {
     display: grid;
-    grid-template-columns: 184px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 40px;
   }
