@@ -76,18 +76,27 @@ function jpeg(source: CanvasImageSource, width: number, height: number, quality:
   };
 }
 
+/** The two JPEGs of something already drawable: a decoded picture, or a PDF's first page on a canvas. */
+export async function copiesFrom(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+): Promise<Pick<ImageCopies, "view" | "thumb">> {
+  const v = viewSize(width, height, VIEW_MAX);
+  const view = jpeg(source, v.width, v.height, 0.82);
+  // The thumbnail is drawn from the light copy: a second, gentler step down.
+  const t = viewSize(v.width, v.height, THUMB_MAX);
+  const thumb = jpeg(view.canvas, t.width, t.height, 0.8);
+  return { view: await view.blob, thumb: await thumb.blob };
+}
+
 /** The light copy and the thumbnail of a picture; null when this browser cannot read it. Never throws. */
 export async function makeCopies(file: Blob): Promise<ImageCopies | null> {
   try {
     const { source, width, height, done } = await decode(file);
     try {
       if (!width || !height) return null;
-      const v = viewSize(width, height, VIEW_MAX);
-      const view = jpeg(source, v.width, v.height, 0.82);
-      // The thumbnail is drawn from the light copy: a second, gentler step down.
-      const t = viewSize(v.width, v.height, THUMB_MAX);
-      const thumb = jpeg(view.canvas, t.width, t.height, 0.8);
-      return { view: await view.blob, thumb: await thumb.blob, pixelWidth: width, pixelHeight: height };
+      return { ...(await copiesFrom(source, width, height)), pixelWidth: width, pixelHeight: height };
     } finally {
       done();
     }

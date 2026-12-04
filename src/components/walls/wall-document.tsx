@@ -15,6 +15,7 @@ import { removeWallFile, signedUrls } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { downloadUrl, extOf, sizeLabel, type DocNeighbours, type WallDocument } from "@/lib/walls/files";
 import { shortDateTime } from "@/lib/walls/format";
+import { isPdf } from "@/lib/walls/pdf";
 import { useWallShell } from "./wall-context";
 import { WallUpload } from "./wall-upload";
 
@@ -220,6 +221,7 @@ export function WallDocumentView({
           <p className="dw-doc-meta">
             {several && <span className="dw-doc-v">v{shown.version_no}</span>}
             <span>{sizeLabel(shown.size_bytes)}</span>
+            {shown.view_path && isPdf(shown.mime_type) && <span>PDF, first page shown</span>}
             {shown.width_px && shown.height_px ? (
               <span>
                 {shown.width_px} × {shown.height_px} px

@@ -22,6 +22,7 @@ import {
   type SignedCache,
 } from "./files";
 import { makeCopies } from "./image";
+import { isPdf, makePdfCopies } from "./pdf";
 import type {
   WallAccess,
   WallAccountHit,
@@ -291,7 +292,9 @@ export async function uploadWallFile(input: {
 
   const id = crypto.randomUUID();
   const type = contentTypeOf(file.name, file.type);
-  const copies = isImage(type) ? await makeCopies(file) : null;
+  // A picture gives its two copies; a PDF gives the same two, of its first page.
+  const picture = isImage(type) ? await makeCopies(file) : null;
+  const copies = picture ?? (isPdf(type) ? await makePdfCopies(file) : null);
   const paths = storagePaths(orgId, wallId, id, extOf(file.name, file.type), copies !== null);
 
   const sent: string[] = [];
@@ -319,8 +322,9 @@ export async function uploadWallFile(input: {
         p_size_bytes: file.size,
         p_ext: extOf(file.name, file.type),
         p_has_view: copies !== null,
-        p_width_px: (copies?.pixelWidth ?? null) as number,
-        p_height_px: (copies?.pixelHeight ?? null) as number,
+        // A size in pixels is a picture's; a PDF has pages, not pixels.
+        p_width_px: (picture?.pixelWidth ?? null) as number,
+        p_height_px: (picture?.pixelHeight ?? null) as number,
         p_replaces_id: (input.replacesId ?? null) as string,
       }),
     );
