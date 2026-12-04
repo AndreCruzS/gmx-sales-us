@@ -15,6 +15,7 @@ import { stepLabel } from "@/lib/walls/events";
 import { FILE_KINDS, canManageKind, canWriteKind, documents, type WallDocument } from "@/lib/walls/files";
 import type { WallFile, WallFileKind, WallInfo } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
+import { WallDownloadAll } from "./wall-download-all";
 import { WallFileGrid } from "./wall-file-grid";
 import { WallUpload } from "./wall-upload";
 
@@ -51,6 +52,7 @@ export function WallDrawer({
       <header className="dw-drawer-head">
         <h3 className="dw-label">{FILE_KINDS[kind].label}</h3>
         {docs.length > 0 && <span className="dw-drawer-n">{docs.length}</span>}
+        <WallDownloadAll docs={docs} name={`${wall.code} ${FILE_KINDS[kind].label}`} />
       </header>
       {docs.length === 0 && !compact && <p className="t-hint">Nothing here yet.</p>}
       <WallFileGrid

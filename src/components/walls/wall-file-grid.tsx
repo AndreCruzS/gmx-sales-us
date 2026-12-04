@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { signedUrls } from "@/lib/walls/data";
-import { extOf, sizeLabel, type WallDocument } from "@/lib/walls/files";
+import { extOf, neighbours, sizeLabel, type WallDocument } from "@/lib/walls/files";
 import { WallDocumentView } from "./wall-document";
 
 export function WallFileGrid({
@@ -53,6 +53,10 @@ export function WallFileGrid({
 
   if (docs.length === 0) return null;
   const open = docs.find((d) => d.docId === openId) ?? null;
+  const near = neighbours(docs, openId ?? "");
+  const beside = [near.prev, near.next]
+    .map((id) => docs.find((d) => d.docId === id)?.current.view_path)
+    .filter((p): p is string => !!p);
 
   return (
     <>
@@ -96,6 +100,9 @@ export function WallFileGrid({
         <WallDocumentView
           wallId={wallId}
           doc={open}
+          near={near}
+          preload={beside}
+          onGo={setOpenId}
           canWrite={canWrite}
           canManage={canManage}
           locked={locked}

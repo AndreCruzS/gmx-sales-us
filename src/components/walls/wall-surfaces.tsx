@@ -18,6 +18,7 @@ import { formatMeasure, parseMeasure } from "@/lib/walls/measure";
 import { serialQueue } from "@/lib/walls/queue";
 import type { WallFile, WallInfo, WallSurface } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
+import { WallDownloadAll } from "./wall-download-all";
 import { WallFileGrid } from "./wall-file-grid";
 import { isLocked } from "./wall-files";
 import { WallUpload } from "./wall-upload";
@@ -225,7 +226,10 @@ export function WallSurfaces({
             )}
 
             <div className="dw-surface-photos">
-              <h4 className="dw-label">Photos{photos.length ? ` · ${photos.length}` : ""}</h4>
+              <header className="dw-drawer-head">
+                <h4 className="dw-label">Photos{photos.length ? ` · ${photos.length}` : ""}</h4>
+                <WallDownloadAll docs={photos} name={`${wall.code} ${s.name} photos`} />
+              </header>
               {photos.length === 0 && <p className="t-hint">No photo of this surface yet.</p>}
               <WallFileGrid
                 wallId={wall.id}

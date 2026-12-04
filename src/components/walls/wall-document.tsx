@@ -5,11 +5,15 @@
 // VERSION the document has had — newest first, who added it and when — each
 // still openable. A new version goes in beside the old ones; nothing is ever
 // replaced.
+//
+// When the drawer holds more than one document, the sheet walks through them:
+// an arrow on each side of the picture, the arrow keys, or a swipe on a phone.
+// It stops at both ends, and says where it is ("3 of 12").
 
 import { useEffect, useRef, useState } from "react";
 import { removeWallFile, signedUrls } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
-import { downloadUrl, extOf, sizeLabel, type WallDocument } from "@/lib/walls/files";
+import { downloadUrl, extOf, sizeLabel, type DocNeighbours, type WallDocument } from "@/lib/walls/files";
 import { shortDateTime } from "@/lib/walls/format";
 import { useWallShell } from "./wall-context";
 import { WallUpload } from "./wall-upload";
@@ -17,14 +21,22 @@ import { WallUpload } from "./wall-upload";
 export function WallDocumentView({
   wallId,
   doc,
+  near,
+  preload,
   canWrite,
   canManage,
   locked,
+  onGo,
   onClose,
   onChanged,
 }: {
   wallId: string;
   doc: WallDocument;
+  /** Where this document stands in its drawer, and the ones beside it. */
+  near: DocNeighbours;
+  /** The pictures beside it, fetched ahead so the next one is there when asked for. */
+  preload: string[];
+  onGo: (docId: string) => void;
   canWrite: boolean;
   canManage: boolean;
   locked: boolean;
@@ -38,6 +50,17 @@ export function WallDocumentView({
   const [asking, setAsking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+
+  // Another document of the drawer: nothing picked or asked about the one
+  // before it carries over.
+  const [forDoc, setForDoc] = useState(doc.docId);
+  if (forDoc !== doc.docId) {
+    setForDoc(doc.docId);
+    setShownId(null);
+    setAsking(null);
+    setError(null);
+  }
 
   // The version on screen: the one picked, else the newest. A version that was
   // just removed falls back to the newest by itself.
@@ -46,15 +69,39 @@ export function WallDocumentView({
 
   useEffect(() => {
     const d = dialog.current;
-    if (d && !d.open) d.showModal();
+    if (!d || d.open) return;
+    d.showModal();
+    // The browser would put the focus on the first button it finds — an arrow,
+    // which then wears a focus ring nobody asked for. The sheet itself takes it.
+    d.focus();
   }, []);
 
+  // The arrow keys walk the drawer wherever the focus is — after a tap on the
+  // picture it is on nothing at all — unless they are being used to type.
+  const { prev, next } = near;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "ArrowLeft" && prev) onGo(prev);
+      else if (e.key === "ArrowRight" && next) onGo(next);
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [prev, next, onGo]);
+
   const wanted = [shown.storage_path, shown.view_path].filter(Boolean).join("|");
+  const ahead = preload.join("|");
   useEffect(() => {
     let stale = false;
-    signedUrls(wanted.split("|"))
+    const beside = ahead ? ahead.split("|") : [];
+    signedUrls([...wanted.split("|"), ...beside])
       .then((got) => {
-        if (!stale) setUrls((have) => ({ ...have, ...got }));
+        if (stale) return;
+        setUrls((have) => ({ ...have, ...got }));
+        for (const p of beside) if (got[p]) new Image().src = got[p];
       })
       .catch((e: unknown) => {
         if (!stale) setError(e instanceof Error ? e.message : "The file could not be opened");
@@ -62,7 +109,7 @@ export function WallDocumentView({
     return () => {
       stale = true;
     };
-  }, [wanted]);
+  }, [wanted, ahead]);
 
   async function remove(id: string) {
     if (busy) return;
@@ -88,6 +135,7 @@ export function WallDocumentView({
     <dialog
       ref={dialog}
       className="dw-doc"
+      tabIndex={-1}
       aria-label={shown.file_name}
       onClose={onClose}
       onClick={(e) => {
@@ -96,7 +144,26 @@ export function WallDocumentView({
       }}
     >
       <div className="dw-doc-sheet">
-        <div className="dw-doc-stage" data-kind={shown.view_path ? "image" : "tile"}>
+        <div
+          className="dw-doc-stage"
+          data-kind={shown.view_path ? "image" : "tile"}
+          onTouchStart={(e) => {
+            const t = e.touches[0];
+            touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+          }}
+          onTouchEnd={(e) => {
+            const from = touch.current;
+            touch.current = null;
+            if (!from) return;
+            const t = e.changedTouches[0];
+            const dx = t.clientX - from.x;
+            const dy = t.clientY - from.y;
+            // Sideways, and clearly so: a scroll down the sheet is not a swipe.
+            if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+            if (dx > 0 && near.prev) onGo(near.prev);
+            if (dx < 0 && near.next) onGo(near.next);
+          }}
+        >
           {shown.view_path ? (
             view ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -108,6 +175,37 @@ export function WallDocumentView({
             <>
               <span className="dw-file-ext">{extOf(shown.file_name, shown.mime_type)}</span>
               <span className="dw-doc-noview">No preview for this kind of file.</span>
+            </>
+          )}
+          {near.of > 1 && near.at > 0 && (
+            <>
+              <button
+                type="button"
+                className="dw-doc-step"
+                data-side="prev"
+                aria-label="Previous file"
+                aria-disabled={!near.prev}
+                onClick={() => near.prev && onGo(near.prev)}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="dw-doc-step"
+                data-side="next"
+                aria-label="Next file"
+                aria-disabled={!near.next}
+                onClick={() => near.next && onGo(near.next)}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2" />
+                </svg>
+              </button>
+              <span className="dw-doc-count" aria-live="polite">
+                {near.at} of {near.of}
+              </span>
             </>
           )}
         </div>

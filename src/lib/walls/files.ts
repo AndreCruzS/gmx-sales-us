@@ -157,6 +157,26 @@ export function documents(files: WallFile[]): WallDocument[] {
     .map(({ docId, current, versions }) => ({ docId, current, versions }));
 }
 
+/** Where a document stands among the ones shown with it, and the ones beside it. */
+export interface DocNeighbours {
+  /** 1 for the first; 0 when the list no longer holds it. */
+  at: number;
+  of: number;
+  prev: string | null;
+  next: string | null;
+}
+
+/** The list has two ends: the first has nothing before it, the last nothing after. */
+export function neighbours(docs: WallDocument[], docId: string): DocNeighbours {
+  const i = docs.findIndex((d) => d.docId === docId);
+  return {
+    at: i + 1,
+    of: docs.length,
+    prev: i > 0 ? docs[i - 1].docId : null,
+    next: i >= 0 && i < docs.length - 1 ? docs[i + 1].docId : null,
+  };
+}
+
 export interface FileGroup {
   /** Null for the additional documents, and for a drawer whose step this organisation has not. */
   stepNo: number | null;

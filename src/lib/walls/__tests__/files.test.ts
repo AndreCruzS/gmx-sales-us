@@ -11,6 +11,7 @@ import {
   extOf,
   filesByStep,
   isImage,
+  neighbours,
   sizeLabel,
   storagePaths,
   unsigned,
@@ -247,5 +248,27 @@ describe("unsigned", () => {
 
   it("asks once for a path named twice", () => {
     expect(unsigned({}, ["a", "a"], now)).toEqual(["a"]);
+  });
+});
+
+describe("neighbours", () => {
+  const docs = documents([file({ id: "a" }), file({ id: "b" }), file({ id: "c" })]);
+
+  it("says where a document stands in its drawer and which ones are beside it", () => {
+    expect(neighbours(docs, "b")).toEqual({ at: 2, of: 3, prev: "a", next: "c" });
+  });
+
+  it("stops at both ends instead of going round", () => {
+    expect(neighbours(docs, "a")).toEqual({ at: 1, of: 3, prev: null, next: "b" });
+    expect(neighbours(docs, "c")).toEqual({ at: 3, of: 3, prev: "b", next: null });
+  });
+
+  it("has nowhere to go from a document that is alone", () => {
+    const alone = documents([file({ id: "only" })]);
+    expect(neighbours(alone, "only")).toEqual({ at: 1, of: 1, prev: null, next: null });
+  });
+
+  it("has nowhere to go from a document the drawer no longer holds", () => {
+    expect(neighbours(docs, "gone")).toEqual({ at: 0, of: 3, prev: null, next: null });
   });
 });
