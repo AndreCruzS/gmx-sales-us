@@ -14,7 +14,7 @@ import { canEditGeneral } from "@/lib/walls/logic";
 import type { WallInfo } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 
-type Field = "sales_rep_id" | "owner_id" | "display_type" | "target_deadline" | "next_action";
+type Field = "sales_rep_id" | "owner_id" | "display_type" | "target_deadline" | "next_action" | "request_notes";
 
 export function WallGeneral({ wall, onChanged }: { wall: WallInfo; onChanged: () => Promise<void> }) {
   const { access, defs, people } = useWallShell();
@@ -142,6 +142,18 @@ export function WallGeneral({ wall, onChanged }: { wall: WallInfo; onChanged: ()
               onBlur={(e) => save("next_action", e.target.value)}
             />
           </label>
+          {/* What the dealer asked for, as it arrived: the brief every later step reads. */}
+          <label className="dw-field dw-field-wide">
+            <span className="dw-label">Request notes</span>
+            <textarea
+              className="field dw-notes"
+              rows={4}
+              key={`r-${wall.request_notes ?? ""}`}
+              defaultValue={wall.request_notes ?? ""}
+              placeholder="What the dealer asked for: which walls, which species, by when, anything they said"
+              onBlur={(e) => save("request_notes", e.target.value)}
+            />
+          </label>
         </div>
       ) : (
         <dl className="dw-facts">
@@ -164,6 +176,10 @@ export function WallGeneral({ wall, onChanged }: { wall: WallInfo; onChanged: ()
           <div>
             <dt>Next action</dt>
             <dd>{wall.next_action ?? "—"}</dd>
+          </div>
+          <div className="dw-fact-wide">
+            <dt>Request notes</dt>
+            <dd className="dw-notes-read">{wall.request_notes ?? "—"}</dd>
           </div>
         </dl>
       )}

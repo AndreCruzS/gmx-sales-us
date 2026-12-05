@@ -6977,6 +6977,142 @@ export type Database = {
           },
         ]
       }
+      wall_deliveries: {
+        Row: {
+          bol_number: string | null
+          carrier: string | null
+          city: string | null
+          contact_email: string | null
+          contact_name: string | null
+          contact_phone: string | null
+          created_at: string
+          delivery_on: string | null
+          distributor_branch_id: string | null
+          instructions: string | null
+          org_id: string
+          receiving_hours: string | null
+          recipient: string | null
+          shipped_on: string | null
+          state: string | null
+          street: string | null
+          tracking_number: string | null
+          updated_at: string
+          updated_by: string | null
+          wall_id: string
+          zip: string | null
+        }
+        Insert: {
+          bol_number?: string | null
+          carrier?: string | null
+          city?: string | null
+          contact_email?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          delivery_on?: string | null
+          distributor_branch_id?: string | null
+          instructions?: string | null
+          org_id: string
+          receiving_hours?: string | null
+          recipient?: string | null
+          shipped_on?: string | null
+          state?: string | null
+          street?: string | null
+          tracking_number?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          wall_id: string
+          zip?: string | null
+        }
+        Update: {
+          bol_number?: string | null
+          carrier?: string | null
+          city?: string | null
+          contact_email?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          delivery_on?: string | null
+          distributor_branch_id?: string | null
+          instructions?: string | null
+          org_id?: string
+          receiving_hours?: string | null
+          recipient?: string | null
+          shipped_on?: string | null
+          state?: string | null
+          street?: string | null
+          tracking_number?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          wall_id?: string
+          zip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_deliveries_distributor_branch_id_fkey"
+            columns: ["distributor_branch_id"]
+            isOneToOne: false
+            referencedRelation: "distributor_branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_deliveries_distributor_branch_id_fkey"
+            columns: ["distributor_branch_id"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["branch_id"]
+          },
+          {
+            foreignKeyName: "wall_deliveries_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_deliveries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_deliveries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_deliveries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_deliveries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_deliveries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_deliveries_wall_id_fkey"
+            columns: ["wall_id"]
+            isOneToOne: true
+            referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wall_documents: {
         Row: {
           created_at: string
@@ -7119,6 +7255,7 @@ export type Database = {
           kind: string
           mime_type: string
           org_id: string
+          signage_item_id: string | null
           size_bytes: number
           storage_path: string
           surface_id: string | null
@@ -7139,6 +7276,7 @@ export type Database = {
           kind: string
           mime_type: string
           org_id: string
+          signage_item_id?: string | null
           size_bytes: number
           storage_path: string
           surface_id?: string | null
@@ -7159,6 +7297,7 @@ export type Database = {
           kind?: string
           mime_type?: string
           org_id?: string
+          signage_item_id?: string | null
           size_bytes?: number
           storage_path?: string
           surface_id?: string | null
@@ -7213,6 +7352,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "wall_files_signage_item_id_fkey"
+            columns: ["signage_item_id"]
+            isOneToOne: false
+            referencedRelation: "wall_signage_items"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "wall_files_surface_id_fkey"
             columns: ["surface_id"]
             isOneToOne: false
@@ -7223,6 +7369,86 @@ export type Database = {
             foreignKeyName: "wall_files_wall_id_fkey"
             columns: ["wall_id"]
             isOneToOne: false
+            referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wall_installations: {
+        Row: {
+          created_at: string
+          installed_by: string | null
+          installed_on: string | null
+          org_id: string
+          updated_at: string
+          updated_by: string | null
+          wall_id: string
+        }
+        Insert: {
+          created_at?: string
+          installed_by?: string | null
+          installed_on?: string | null
+          org_id: string
+          updated_at?: string
+          updated_by?: string | null
+          wall_id: string
+        }
+        Update: {
+          created_at?: string
+          installed_by?: string | null
+          installed_on?: string | null
+          org_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          wall_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_installations_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_installations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_installations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_installations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_installations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_installations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_installations_wall_id_fkey"
+            columns: ["wall_id"]
+            isOneToOne: true
             referencedRelation: "walls"
             referencedColumns: ["id"]
           },
@@ -7432,6 +7658,146 @@ export type Database = {
             columns: ["wall_id"]
             isOneToOne: false
             referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wall_signage_items: {
+        Row: {
+          arrival: string
+          content: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          org_id: string
+          position: number
+          render_no: string | null
+          size: string | null
+          store_label: string | null
+          type_id: string | null
+          updated_at: string
+          wall_id: string
+        }
+        Insert: {
+          arrival?: string
+          content?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          org_id: string
+          position: number
+          render_no?: string | null
+          size?: string | null
+          store_label?: string | null
+          type_id?: string | null
+          updated_at?: string
+          wall_id: string
+        }
+        Update: {
+          arrival?: string
+          content?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          org_id?: string
+          position?: number
+          render_no?: string | null
+          size?: string | null
+          store_label?: string | null
+          type_id?: string | null
+          updated_at?: string
+          wall_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_signage_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_signage_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_signage_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_signage_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_signage_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_signage_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_signage_items_type_id_fkey"
+            columns: ["type_id"]
+            isOneToOne: false
+            referencedRelation: "wall_signage_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_signage_items_wall_id_fkey"
+            columns: ["wall_id"]
+            isOneToOne: false
+            referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wall_signage_types: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          sort: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          org_id: string
+          sort?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          org_id?: string
+          sort?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_signage_types_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -7718,6 +8084,212 @@ export type Database = {
           },
         ]
       }
+      wall_takeoff_line_defaults: {
+        Row: {
+          action: string
+          created_at: string
+          id: string
+          label: string
+          member_id: string | null
+          org_id: string
+          position: number
+          updated_at: string
+        }
+        Insert: {
+          action?: string
+          created_at?: string
+          id?: string
+          label: string
+          member_id?: string | null
+          org_id: string
+          position: number
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: string
+          label?: string
+          member_id?: string | null
+          org_id?: string
+          position?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_takeoff_line_defaults_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_line_defaults_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_line_defaults_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_line_defaults_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_line_defaults_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_line_defaults_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wall_takeoff_lines: {
+        Row: {
+          action: string
+          checked_at: string | null
+          checked_by: string | null
+          checked_name: string | null
+          created_at: string
+          id: string
+          label: string
+          member_id: string | null
+          org_id: string
+          position: number
+          updated_at: string
+          wall_id: string
+        }
+        Insert: {
+          action?: string
+          checked_at?: string | null
+          checked_by?: string | null
+          checked_name?: string | null
+          created_at?: string
+          id?: string
+          label: string
+          member_id?: string | null
+          org_id: string
+          position: number
+          updated_at?: string
+          wall_id: string
+        }
+        Update: {
+          action?: string
+          checked_at?: string | null
+          checked_by?: string | null
+          checked_name?: string | null
+          created_at?: string
+          id?: string
+          label?: string
+          member_id?: string | null
+          org_id?: string
+          position?: number
+          updated_at?: string
+          wall_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_takeoff_lines_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wall_takeoff_lines_wall_id_fkey"
+            columns: ["wall_id"]
+            isOneToOne: false
+            referencedRelation: "walls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wall_teams: {
         Row: {
           created_at: string
@@ -7774,7 +8346,15 @@ export type Database = {
           org_id: string
           owner_id: string | null
           priority: boolean
+          rendering_status: string
+          rendering_status_at: string | null
+          rendering_status_by: string | null
+          request_notes: string | null
           sales_rep_id: string | null
+          takeoff_lines_made_at: string | null
+          takeoff_status: string
+          takeoff_status_at: string | null
+          takeoff_status_by: string | null
           target_deadline: string | null
           updated_at: string
         }
@@ -7795,7 +8375,15 @@ export type Database = {
           org_id: string
           owner_id?: string | null
           priority?: boolean
+          rendering_status?: string
+          rendering_status_at?: string | null
+          rendering_status_by?: string | null
+          request_notes?: string | null
           sales_rep_id?: string | null
+          takeoff_lines_made_at?: string | null
+          takeoff_status?: string
+          takeoff_status_at?: string | null
+          takeoff_status_by?: string | null
           target_deadline?: string | null
           updated_at?: string
         }
@@ -7816,7 +8404,15 @@ export type Database = {
           org_id?: string
           owner_id?: string | null
           priority?: boolean
+          rendering_status?: string
+          rendering_status_at?: string | null
+          rendering_status_by?: string | null
+          request_notes?: string | null
           sales_rep_id?: string | null
+          takeoff_lines_made_at?: string | null
+          takeoff_status?: string
+          takeoff_status_at?: string | null
+          takeoff_status_by?: string | null
           target_deadline?: string | null
           updated_at?: string
         }
@@ -8053,6 +8649,41 @@ export type Database = {
             referencedColumns: ["market_owner_id"]
           },
           {
+            foreignKeyName: "walls_rendering_status_by_fkey"
+            columns: ["rendering_status_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "walls_rendering_status_by_fkey"
+            columns: ["rendering_status_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "walls_rendering_status_by_fkey"
+            columns: ["rendering_status_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "walls_rendering_status_by_fkey"
+            columns: ["rendering_status_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "walls_rendering_status_by_fkey"
+            columns: ["rendering_status_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
             foreignKeyName: "walls_sales_rep_id_fkey"
             columns: ["sales_rep_id"]
             isOneToOne: false
@@ -8083,6 +8714,41 @@ export type Database = {
           {
             foreignKeyName: "walls_sales_rep_id_fkey"
             columns: ["sales_rep_id"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "walls_takeoff_status_by_fkey"
+            columns: ["takeoff_status_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "walls_takeoff_status_by_fkey"
+            columns: ["takeoff_status_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "walls_takeoff_status_by_fkey"
+            columns: ["takeoff_status_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "walls_takeoff_status_by_fkey"
+            columns: ["takeoff_status_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "walls_takeoff_status_by_fkey"
+            columns: ["takeoff_status_by"]
             isOneToOne: false
             referencedRelation: "sell_through_rows"
             referencedColumns: ["market_owner_id"]
@@ -10064,7 +10730,18 @@ export type Database = {
         }
         Returns: string
       }
+      wall_delivery_set: {
+        Args: { p_patch: Json; p_wall_id: string }
+        Returns: undefined
+      }
       wall_detail: { Args: { p_wall_id: string }; Returns: Json }
+      wall_distributor_branches: {
+        Args: never
+        Returns: {
+          id: string
+          label: string
+        }[]
+      }
       wall_file_add: {
         Args: {
           p_ext: string
@@ -10082,8 +10759,16 @@ export type Database = {
         }
         Returns: string
       }
+      wall_file_move: {
+        Args: { p_file_id: string; p_kind: string }
+        Returns: undefined
+      }
       wall_file_remove: { Args: { p_file_id: string }; Returns: string[] }
       wall_finish: { Args: { p_wall_id: string }; Returns: undefined }
+      wall_installation_set: {
+        Args: { p_patch: Json; p_wall_id: string }
+        Returns: undefined
+      }
       wall_me: { Args: never; Returns: Json }
       wall_people: {
         Args: never
@@ -10097,9 +10782,22 @@ export type Database = {
           team_ids: string[]
         }[]
       }
+      wall_rendering_status: {
+        Args: { p_status: string; p_wall_id: string }
+        Returns: undefined
+      }
       wall_service_set: {
         Args: { p_patch: Json; p_service: string; p_wall_id: string }
         Returns: undefined
+      }
+      wall_signage_file_link: {
+        Args: { p_file_id: string; p_item_id: string }
+        Returns: undefined
+      }
+      wall_signage_remove: { Args: { p_item_id: string }; Returns: undefined }
+      wall_signage_save: {
+        Args: { p_item_id: string; p_patch: Json; p_wall_id: string }
+        Returns: string
       }
       wall_step_action: {
         Args: {
@@ -10122,6 +10820,22 @@ export type Database = {
       wall_surface_save: {
         Args: { p_patch: Json; p_surface_id: string; p_wall_id: string }
         Returns: string
+      }
+      wall_takeoff_line_remove: {
+        Args: { p_line_id: string }
+        Returns: undefined
+      }
+      wall_takeoff_line_save: {
+        Args: { p_line_id: string; p_patch: Json; p_wall_id: string }
+        Returns: string
+      }
+      wall_takeoff_status: {
+        Args: { p_status: string; p_wall_id: string }
+        Returns: undefined
+      }
+      wall_takeoff_tick: {
+        Args: { p_checked: boolean; p_line_id: string }
+        Returns: undefined
       }
       wall_update: {
         Args: { p_patch: Json; p_wall_id: string }

@@ -11,9 +11,17 @@
 // It stops at both ends, and says where it is ("3 of 12").
 
 import { useEffect, useRef, useState } from "react";
-import { removeWallFile, signedUrls } from "@/lib/walls/data";
+import { moveWallFile, removeWallFile, signedUrls } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
-import { downloadUrl, extOf, sizeLabel, type DocNeighbours, type WallDocument } from "@/lib/walls/files";
+import {
+  FILE_KINDS,
+  downloadUrl,
+  extOf,
+  moveTarget,
+  sizeLabel,
+  type DocNeighbours,
+  type WallDocument,
+} from "@/lib/walls/files";
 import { shortDateTime } from "@/lib/walls/format";
 import { isPdf } from "@/lib/walls/pdf";
 import { useWallShell } from "./wall-context";
@@ -125,6 +133,26 @@ export function WallDocumentView({
       setError(e instanceof Error ? e.message : "That was not removed");
     } finally {
       await onChanged().catch(() => undefined);
+      setBusy(false);
+    }
+  }
+
+  // An initial rendering that was settled on goes to the final ones (and back):
+  // the whole document, every version with it. It leaves this drawer, so the
+  // sheet closes behind it.
+  const target = moveTarget(doc.current.kind);
+  async function move() {
+    if (busy || !target) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await moveWallFile(doc.current.id, target);
+      await onChanged().catch(() => undefined);
+      dialog.current?.close();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That was not moved");
+      await onChanged().catch(() => undefined);
+    } finally {
       setBusy(false);
     }
   }
@@ -302,6 +330,14 @@ export function WallDocumentView({
                 }}
               />
               <p className="t-hint">The versions before it stay here, each with its own file.</p>
+            </div>
+          )}
+          {target && canManage && !locked && (
+            <div className="dw-doc-move">
+              <button type="button" className="dw-upload-btn" disabled={busy} onClick={move}>
+                Move to {FILE_KINDS[target].label}
+              </button>
+              {several && <p className="t-hint">All its versions go with it.</p>}
             </div>
           )}
           {error && (

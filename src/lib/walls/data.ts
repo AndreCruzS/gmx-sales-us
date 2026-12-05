@@ -23,6 +23,8 @@ import {
 } from "./files";
 import { makeCopies } from "./image";
 import { isPdf, makePdfCopies } from "./pdf";
+import type { RenderingStatus } from "./steps";
+import type { TakeoffStatus } from "./takeoff";
 import type {
   WallAccess,
   WallAccountHit,
@@ -176,11 +178,91 @@ export async function updateWall(
     display_type: string | null;
     target_deadline: string | null;
     next_action: string | null;
+    request_notes: string | null;
     priority: boolean;
     archived: boolean;
   }>,
 ): Promise<void> {
   must(await db().rpc("wall_update", { p_wall_id: wallId, p_patch: patch }));
+}
+
+/** Step 3: what the dealer said of the renderings. */
+export async function setRenderingStatus(wallId: string, status: RenderingStatus): Promise<void> {
+  must(await db().rpc("wall_rendering_status", { p_wall_id: wallId, p_status: status }));
+}
+
+/** Installation: the day and the crew, either or both. */
+export async function setInstallation(
+  wallId: string,
+  patch: Partial<{ installed_on: string | null; installed_by: string | null }>,
+): Promise<void> {
+  must(await db().rpc("wall_installation_set", { p_wall_id: wallId, p_patch: patch }));
+}
+
+/** Step 5: the take-off is being revised, or is approved. Back to Revising clears the ticks. */
+export async function setTakeoffStatus(wallId: string, status: TakeoffStatus): Promise<void> {
+  must(await db().rpc("wall_takeoff_status", { p_wall_id: wallId, p_status: status }));
+}
+
+/** Ticks an approval line, or takes the tick back. */
+export async function tickTakeoffLine(lineId: string, checked: boolean): Promise<void> {
+  must(await db().rpc("wall_takeoff_tick", { p_line_id: lineId, p_checked: checked }));
+}
+
+/** Adds an approval line (no id) or changes one. */
+export async function saveTakeoffLine(
+  wallId: string,
+  lineId: string | null,
+  patch: Partial<{ action: string; label: string; member_id: string | null }>,
+): Promise<void> {
+  must(
+    await db().rpc("wall_takeoff_line_save", {
+      p_wall_id: wallId,
+      p_line_id: lineId as string,
+      p_patch: patch,
+    }),
+  );
+}
+
+export async function removeTakeoffLine(lineId: string): Promise<void> {
+  must(await db().rpc("wall_takeoff_line_remove", { p_line_id: lineId }));
+}
+
+/** Shipping & Delivery: any of its fields; an empty one is cleared. */
+export async function setDelivery(wallId: string, patch: Record<string, string | null>): Promise<void> {
+  must(await db().rpc("wall_delivery_set", { p_wall_id: wallId, p_patch: patch }));
+}
+
+/** The distributor branches to pick from: names only, and only for who may write the step. */
+export async function fetchDistributorBranches(): Promise<{ id: string; label: string }[]> {
+  return (must(await db().rpc("wall_distributor_branches")) ?? []) as { id: string; label: string }[];
+}
+
+/** Step 6: adds a sign piece (no id) or changes one. */
+export async function saveSignageItem(
+  wallId: string,
+  itemId: string | null,
+  patch: Partial<{
+    store_label: string | null;
+    render_no: string | null;
+    type_id: string | null;
+    size: string | null;
+    content: string | null;
+    arrival: string;
+  }>,
+): Promise<void> {
+  must(await db().rpc("wall_signage_save", { p_wall_id: wallId, p_item_id: itemId as string, p_patch: patch }));
+}
+
+/** Removes a piece; its artwork goes back to the Artwork drawer. */
+export async function removeSignageItem(itemId: string): Promise<void> {
+  must(await db().rpc("wall_signage_remove", { p_item_id: itemId }));
+}
+
+/** The organisation's kinds of piece, in their order. */
+export async function fetchSignageTypes(): Promise<{ id: string; label: string }[]> {
+  const rows = must(await db().from("wall_signage_types").select("id, name, sort").order("sort")) ?? [];
+  return rows.map((r) => ({ id: r.id, label: r.name }));
 }
 
 export async function createWall(input: {
@@ -283,6 +365,8 @@ export async function uploadWallFile(input: {
   wallId: string;
   kind: WallFileKind;
   surfaceId?: string | null;
+  /** An artwork added ON a sign piece: it is tied to that piece once it is registered. */
+  signageItemId?: string | null;
   file: File;
   replacesId?: string | null;
 }): Promise<string> {
@@ -332,7 +416,18 @@ export async function uploadWallFile(input: {
     await dropObjects(sent).catch(() => undefined);
     throw err;
   }
+  // The file is in the Artwork drawer whatever happens next; a tie that fails
+  // leaves it there, in sight, and says so.
+  if (input.signageItemId && !input.replacesId) {
+    const tied = await db().rpc("wall_signage_file_link", { p_file_id: id, p_item_id: input.signageItemId });
+    if (tied.error) throw new Error(`Added to the Artwork drawer, but not put on the piece: ${tied.error.message}`);
+  }
   return id;
+}
+
+/** The whole document, every version with it, goes from its initial drawer to the final one, or back. */
+export async function moveWallFile(fileId: string, kind: WallFileKind): Promise<void> {
+  must(await db().rpc("wall_file_move", { p_file_id: fileId, p_kind: kind }));
 }
 
 /** Takes ONE version away; the document's other versions stay. */

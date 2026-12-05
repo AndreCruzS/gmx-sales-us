@@ -53,6 +53,12 @@ export interface WallInfo {
   target_deadline: string | null;
   next_action: string | null;
   display_type: string | null;
+  /** Step 1: what the dealer asked for, in the rep's words. */
+  request_notes: string | null;
+  /** Step 3: what the dealer said of the renderings, who recorded it and when. */
+  rendering_status: "not_sent" | "sent" | "approved" | "changes_requested";
+  rendering_status_at: string | null;
+  rendering_status_by: string | null;
   created_at: string;
   created_by: string | null;
   sales_rep_id: string | null;
@@ -85,8 +91,10 @@ export type WallFileKind =
   | "surface_photo"
   | "drawing"
   | "rendering"
+  | "final_rendering"
   | "before_photo"
   | "marketing"
+  | "final_marketing"
   | "takeoff"
   | "signage_art"
   | "shipping"
@@ -101,6 +109,8 @@ export interface WallFile {
   version_no: number;
   kind: WallFileKind;
   surface_id: string | null;
+  /** The sign piece an artwork belongs to, when it was added on one. */
+  signage_item_id?: string | null;
   file_name: string;
   mime_type: string;
   size_bytes: number;
@@ -128,6 +138,80 @@ export interface WallService {
   updated_at: string;
 }
 
+/** Step 5: one line somebody signs under the take-off. */
+export interface WallTakeoffLine {
+  id: string;
+  position: number;
+  /** "Approved by", "Sent to Produce by". */
+  action: string;
+  /** The team or role as people call it: "Architecture", "Leadership". */
+  label: string;
+  /** The member expected to sign, when the line names one. */
+  member_id: string | null;
+  checked_at: string | null;
+  checked_by: string | null;
+  /** Who ticked it in the prototype: a name, for a tick brought over. */
+  checked_name: string | null;
+}
+
+export interface WallTakeoff {
+  status: "revising" | "approved";
+  status_at: string | null;
+  status_by: string | null;
+  lines: WallTakeoffLine[];
+}
+
+/** Step 6: one piece of signage. */
+export interface WallSignageItem {
+  id: string;
+  position: number;
+  /** Where in the store it goes, as the store calls it. */
+  store_label: string | null;
+  /** The rendering that shows it. */
+  render_no: string | null;
+  type_id: string | null;
+  type: string | null;
+  /** As the printer wrote it: "20ft x 1ft 2,9375in". */
+  size: string | null;
+  content: string | null;
+  /** "Arrived" is arrival at the Miami warehouse, before the pallet ships. */
+  arrival: "in_production" | "not_arrived" | "arrived" | "arrived_with_error" | "shipped_to_client";
+  created_by: string | null;
+  created_at: string;
+}
+
+/** Shipping & Delivery: where the pallet goes and how it travels. One row a wall. */
+export interface WallDelivery {
+  recipient: string | null;
+  street: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  receiving_hours: string | null;
+  carrier: string | null;
+  bol_number: string | null;
+  tracking_number: string | null;
+  shipped_on: string | null;
+  delivery_on: string | null;
+  instructions: string | null;
+  /** The distributor's branch the pallet goes through, and its name as it reads. */
+  distributor_branch_id: string | null;
+  distributor: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+/** Installation: the day and the crew. Typed — it happens outside the system. */
+export interface WallInstallation {
+  installed_on: string | null;
+  installed_by: string | null;
+  updated_by: string | null;
+  updated_at: string;
+}
+
 export interface WallDetail {
   wall: WallInfo;
   steps: WallStep[];
@@ -135,6 +219,14 @@ export interface WallDetail {
   files: WallFile[];
   /** Only the services something has been said about. */
   services: WallService[];
+  /** Null until somebody says a day or a crew. */
+  installation: WallInstallation | null;
+  /** Step 5: the take-off's status and its approval lines. */
+  takeoff: WallTakeoff;
+  /** Null until somebody writes something of the delivery. */
+  delivery: WallDelivery | null;
+  /** Step 6: the wall's sign pieces, in order. */
+  signage: WallSignageItem[];
 }
 
 export interface WallStepDef {
