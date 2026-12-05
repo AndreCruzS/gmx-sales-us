@@ -3,8 +3,9 @@
 // PLAQUES & SIGNAGE — step 6's own section.
 //
 // A wall's signs are PIECES, one block each: where in the store it goes, the
-// rendering that shows it, what kind of piece it is, its size as the printer
-// writes it, what it says, and where it stands on its way. "Arrived" is
+// rendering that shows it, what kind of piece it is, how wide and how high it
+// is (two measures, typed and read as a surface's are in step 2), what it
+// says, and where it stands on its way. "Arrived" is
 // arrival at the Miami warehouse, before the pallet ships. A field saves when
 // it is left; each change is a line in the history. The artwork of a piece
 // sits on the piece; artwork that belongs to no piece stays in the step's
@@ -17,6 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChipSelect } from "@/components/chip-select";
 import { fetchSignageTypes, removeSignageItem, saveSignageItem } from "@/lib/walls/data";
 import { documents } from "@/lib/walls/files";
+import { formatMeasure } from "@/lib/walls/measure";
 import { serialQueue } from "@/lib/walls/queue";
 import { SIGN_ARRIVALS, arrivalLabel, countersLine, signName } from "@/lib/walls/signage";
 import { canWriteStep } from "@/lib/walls/steps";
@@ -24,9 +26,10 @@ import type { WallFile, WallInfo, WallSignageItem } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallFileGrid } from "./wall-file-grid";
 import { isLocked } from "./wall-files";
+import { MeasureField } from "./wall-measure-field";
 import { WallUpload } from "./wall-upload";
 
-type TextKey = "store_label" | "render_no" | "size" | "content";
+type TextKey = "store_label" | "render_no" | "content";
 
 export function WallSignage({
   wall,
@@ -185,7 +188,16 @@ export function WallSignage({
                     />
                   </div>
                   {text(item, "render_no", "Render number", "R-3")}
-                  {text(item, "size", "Size", "20ft x 1ft")}
+                  <MeasureField
+                    label="Width"
+                    value={item.width_in}
+                    onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { width_in: v }))}
+                  />
+                  <MeasureField
+                    label="Height"
+                    value={item.height_in}
+                    onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { height_in: v }))}
+                  />
                   {text(item, "content", "Content & specs", "What it says, material, finish…", true)}
                 </div>
                 <div className="dw-service-who">
@@ -220,10 +232,16 @@ export function WallSignage({
                     <dd>{item.render_no}</dd>
                   </div>
                 )}
-                {item.size && (
+                {item.width_in !== null && (
                   <div>
-                    <dt>Size</dt>
-                    <dd>{item.size}</dd>
+                    <dt>Width</dt>
+                    <dd className="dw-measure-fact">{formatMeasure(item.width_in)}</dd>
+                  </div>
+                )}
+                {item.height_in !== null && (
+                  <div>
+                    <dt>Height</dt>
+                    <dd className="dw-measure-fact">{formatMeasure(item.height_in)}</dd>
                   </div>
                 )}
                 {item.content && (

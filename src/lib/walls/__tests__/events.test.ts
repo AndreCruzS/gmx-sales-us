@@ -260,7 +260,8 @@ describe("renderWallEvent", () => {
             label: "Decking aisle",
             fields: {
               arrival: { from: "in_production", to: "arrived" },
-              size: { from: null, to: "20ft x 1ft" },
+              width_in: { from: null, to: 240 },
+              height_in: { from: 14.94, to: null },
               content: { from: "Old", to: "New" },
               type: { from: "Metal Plaque", to: "Floor Sticker" },
               render_no: { from: null, to: "R-3" },
@@ -270,7 +271,7 @@ describe("renderWallEvent", () => {
         }),
       ),
     ).toBe(
-      "Alex Mattos changed the sign “Decking aisle”: label “Decking aisle” → “Decking”, render number — → “R-3”, type “Metal Plaque” → “Floor Sticker”, size — → “20ft x 1ft”, content, arrival In production → Arrived",
+      "Alex Mattos changed the sign “Decking aisle”: label “Decking aisle” → “Decking”, render number — → “R-3”, type “Metal Plaque” → “Floor Sticker”, width — → 240″, height 14.94″ → —, content, arrival In production → Arrived",
     );
   });
   it("a step that is no longer defined still reads", () => {

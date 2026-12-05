@@ -14,7 +14,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(53);
 
 create temp table _i (k text primary key, id uuid);
 grant select, insert on _i to authenticated;
@@ -66,14 +66,19 @@ select is(
 select lives_ok(
   $$ insert into _i select 'one', wall_signage_save('fb000000-0000-0000-0000-0000000000a1', null,
        jsonb_build_object('store_label', ' Decking aisle ', 'type_id', (select id from _t where k = 'plaque'),
-                          'size', '20ft x 1ft 2,9375in', 'render_no', 'R-1',
+                          'width_in', 240, 'height_in', '14.9375', 'render_no', 'R-1',
                           'content', 'MAXIMO Thermo Ash')) $$,
   'the Signage team adds a piece');
 select is(
-  (select array[position::text, store_label, render_no, size, content, arrival] from wall_signage_items
+  (select array[position::text, store_label, render_no, content, arrival] from wall_signage_items
     where id = (select id from _i where k = 'one')),
-  array['1', 'Decking aisle', 'R-1', '20ft x 1ft 2,9375in', 'MAXIMO Thermo Ash', 'in_production'],
+  array['1', 'Decking aisle', 'R-1', 'MAXIMO Thermo Ash', 'in_production'],
   'it is kept, trimmed, first in the list and in production');
+select is(
+  (select array[width_in::text, height_in::text]
+     from wall_signage_items where id = (select id from _i where k = 'one')),
+  array['240.00', '14.94'],
+  'its size is two measures, wide and high, in inches to two decimals, as a surface''s are');
 select is(
   (select array[step_no::text, params ->> 'label', params ->> 'type'] from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'signage_added'),
@@ -101,7 +106,7 @@ select is(
   'Decking aisle', 'and which piece');
 select lives_ok(
   $$ select wall_signage_save('fb000000-0000-0000-0000-0000000000a1', (select id from _i where k = 'one'),
-       '{"arrival": "arrived", "size": "20ft x 1ft 2,9375in"}') $$,
+       '{"arrival": "arrived", "width_in": "240.0", "height_in": 14.94}') $$,
   'saving the same values is taken');
 select is(
   (select count(*) from wall_events
@@ -115,6 +120,37 @@ select is(
   (select coalesce(render_no, '-') || '/' || coalesce(type_id::text, '-') || '/' || store_label
      from wall_signage_items where id = (select id from _i where k = 'one')),
   '-/-/Decking aisle', 'and the others stay');
+select lives_ok(
+  $$ select wall_signage_save('fb000000-0000-0000-0000-0000000000a1', (select id from _i where k = 'one'),
+       '{"width_in": 234.5, "height_in": null}') $$,
+  'the size is corrected');
+select is(
+  (select array[width_in::text, coalesce(height_in::text, '-')]
+     from wall_signage_items where id = (select id from _i where k = 'one')),
+  array['234.50', '-'],
+  'a measure emptied is cleared, the other stays');
+select is(
+  (select params -> 'fields' from wall_events
+    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'signage_changed'
+    order by seq desc limit 1),
+  '{"width_in": {"from": 240, "to": 234.5}, "height_in": {"from": 14.94, "to": null}}'::jsonb,
+  'the history has each measure, from what to what');
+select throws_ok(
+  $$ select wall_signage_save('fb000000-0000-0000-0000-0000000000a1', (select id from _i where k = 'one'),
+       '{"width_in": 0}') $$,
+  '23514', null, 'a measure of zero is refused');
+select throws_ok(
+  $$ select wall_signage_save('fb000000-0000-0000-0000-0000000000a1', (select id from _i where k = 'one'),
+       '{"width_in": "20ft x 1ft"}') $$,
+  '23514', null, 'a measure that is not a number is refused');
+select throws_ok(
+  $$ select wall_signage_save('fb000000-0000-0000-0000-0000000000a1', (select id from _i where k = 'one'),
+       '{"height_in": -3}') $$,
+  '23514', null, 'and so is one below zero');
+select throws_ok(
+  $$ select wall_signage_save('fb000000-0000-0000-0000-0000000000a1', (select id from _i where k = 'one'),
+       '{"size": "20ft x 1ft"}') $$,
+  '23514', null, 'the size is not taken as one text any more');
 select throws_ok(
   $$ select wall_signage_save('fb000000-0000-0000-0000-0000000000a1', (select id from _i where k = 'one'),
        '{"arrival": "lost"}') $$,
@@ -129,11 +165,11 @@ select throws_ok(
   '23514', null, 'and so is a field that does not exist');
 select throws_ok(
   $$ select wall_signage_save('fb000000-0000-0000-0000-0000000000a2', (select id from _i where k = 'one'),
-       '{"size": "1ft"}') $$,
+       '{"width_in": 12}') $$,
   '23514', null, 'a piece is edited on its own wall only');
 select ok(
   (select (wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'signage' -> 0)
-     ?& array['id', 'position', 'store_label', 'render_no', 'type_id', 'type', 'size', 'content',
+     ?& array['id', 'position', 'store_label', 'render_no', 'type_id', 'type', 'width_in', 'height_in', 'content',
               'arrival', 'created_by', 'created_at']),
   'the wall comes back with its pieces');
 

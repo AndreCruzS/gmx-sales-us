@@ -258,7 +258,13 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       if (f.store_label) clauses.push(`label ${text(f.store_label.from)} → ${text(f.store_label.to)}`);
       if (f.render_no) clauses.push(`render number ${text(f.render_no.from)} → ${text(f.render_no.to)}`);
       if (f.type) clauses.push(`type ${text(f.type.from)} → ${text(f.type.to)}`);
-      if (f.size) clauses.push(`size ${text(f.size.from)} → ${text(f.size.to)}`);
+      for (const [key, word] of [
+        ["width_in", "width"],
+        ["height_in", "height"],
+      ] as const) {
+        const c = f[key];
+        if (c) clauses.push(`${word} ${inches(c.from as number | null)} → ${inches(c.to as number | null)}`);
+      }
       if (f.content) clauses.push("content");
       if (f.arrival) clauses.push(`arrival ${arrivalLabel(f.arrival.from)} → ${arrivalLabel(f.arrival.to)}`);
       return `${who} changed the sign “${signName(p)}”: ${clauses.join(", ") || "nothing"}`;

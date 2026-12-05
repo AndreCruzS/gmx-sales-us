@@ -246,7 +246,8 @@ export async function saveSignageItem(
     store_label: string | null;
     render_no: string | null;
     type_id: string | null;
-    size: string | null;
+    width_in: number | null;
+    height_in: number | null;
     content: string | null;
     arrival: string;
   }>,

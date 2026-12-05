@@ -7,7 +7,12 @@
 --   render number    the rendering that shows it
 --   type             one of the organisation's kinds of piece (a table, seeded
 --                    with the prototype's six)
---   size             text, as the printer writes it: "20ft x 1ft 2,9375in"
+--   size             TWO MEASURES, never one text: width_in and height_in,
+--                    inches to two decimals, exactly as a surface's measures
+--                    are kept (20261203100000). The prototype had one text
+--                    ("20ft x 1ft 2,9375in"), which each person wrote their
+--                    own way and nothing could compare. The page reads what
+--                    is typed off the tape (240, 20ft, 1' 2.94") into inches.
 --   content & specs  what it says
 --   arrival          in production · not arrived · arrived · arrived with
 --                    error · shipped to client. "Arrived" is arrival AT THE
@@ -44,7 +49,8 @@ create table public.wall_signage_items (
   store_label text,
   render_no   text,
   type_id     uuid references public.wall_signage_types (id),
-  size        text,
+  width_in    numeric(7,2) check (width_in  is null or width_in  > 0),
+  height_in   numeric(7,2) check (height_in is null or height_in > 0),
   content     text,
   arrival     text not null default 'in_production'
               check (arrival in ('in_production', 'not_arrived', 'arrived',
@@ -140,6 +146,7 @@ declare
   v_step   int;
   v_type   text;
   v_was    text;
+  v_txt    text;
   k        text;
 begin
   w := private.wall_open_for_write(p_wall_id);
@@ -147,7 +154,8 @@ begin
     raise exception 'Nothing to change' using errcode = '23514';
   end if;
   for k in select jsonb_object_keys(p_patch) loop
-    if k not in ('store_label', 'render_no', 'type_id', 'size', 'content', 'arrival') then
+    if k not in ('store_label', 'render_no', 'type_id', 'width_in', 'height_in', 'content',
+                 'arrival') then
       raise exception 'Unknown field: %', k using errcode = '23514';
     end if;
   end loop;
@@ -166,9 +174,24 @@ begin
     end if;
   end if;
   n := i;
-  foreach k in array array['store_label', 'render_no', 'size', 'content'] loop
+  foreach k in array array['store_label', 'render_no', 'content'] loop
     if p_patch ? k then
       n := jsonb_populate_record(n, jsonb_build_object(k, nullif(btrim(p_patch ->> k), '')));
+    end if;
+  end loop;
+  -- The size: two measures in inches, above zero, to two decimals.
+  foreach k in array array['width_in', 'height_in'] loop
+    if p_patch ? k then
+      v_txt := nullif(btrim(p_patch ->> k), '');
+      -- The shape first, on its own: the cast below must never see a text
+      -- that is not a number.
+      if v_txt is not null and v_txt !~ '^[0-9]{0,5}[.]?[0-9]{1,6}$' then
+        raise exception 'A measure is a number of inches above zero' using errcode = '23514';
+      end if;
+      if round(v_txt::numeric, 2) <= 0 or round(v_txt::numeric, 2) > 99999.99 then
+        raise exception 'A measure is a number of inches above zero' using errcode = '23514';
+      end if;
+      n := jsonb_populate_record(n, jsonb_build_object(k, round(v_txt::numeric, 2)));
     end if;
   end loop;
   if p_patch ? 'type_id' then
@@ -192,10 +215,11 @@ begin
 
   if p_item_id is null then
     insert into public.wall_signage_items
-      (org_id, wall_id, position, store_label, render_no, type_id, size, content, arrival, created_by)
+      (org_id, wall_id, position, store_label, render_no, type_id, width_in, height_in, content,
+       arrival, created_by)
     values (w.org_id, w.id,
             (select coalesce(max(x.position), 0) + 1 from public.wall_signage_items x where x.wall_id = w.id),
-            n.store_label, n.render_no, n.type_id, n.size, n.content, n.arrival,
+            n.store_label, n.render_no, n.type_id, n.width_in, n.height_in, n.content, n.arrival,
             private.active_membership_id())
     returning id, position into n.id, n.position;
     perform private.wall_log(w.id, v_step, 'signage_added', jsonb_build_object(
@@ -204,7 +228,7 @@ begin
   end if;
 
   select t.name into v_was from public.wall_signage_types t where t.id = i.type_id;
-  foreach k in array array['store_label', 'render_no', 'size', 'content', 'arrival'] loop
+  foreach k in array array['store_label', 'render_no', 'width_in', 'height_in', 'content', 'arrival'] loop
     if (to_jsonb(i) -> k) is distinct from (to_jsonb(n) -> k) then
       v_fields := v_fields || jsonb_build_object(
         k, jsonb_build_object('from', to_jsonb(i) -> k, 'to', to_jsonb(n) -> k));
@@ -219,7 +243,7 @@ begin
   end if;
   update public.wall_signage_items
      set store_label = n.store_label, render_no = n.render_no, type_id = n.type_id,
-         size = n.size, content = n.content, arrival = n.arrival
+         width_in = n.width_in, height_in = n.height_in, content = n.content, arrival = n.arrival
    where id = i.id;
   -- Named as it was before the change, so the line in the history can be found.
   perform private.wall_log(w.id, v_step, 'signage_changed', jsonb_build_object(
@@ -517,7 +541,8 @@ begin
       select jsonb_agg(jsonb_build_object(
                'id', i.id, 'position', i.position, 'store_label', i.store_label,
                'render_no', i.render_no, 'type_id', i.type_id, 'type', ty.name,
-               'size', i.size, 'content', i.content, 'arrival', i.arrival,
+               'width_in', i.width_in, 'height_in', i.height_in, 'content', i.content,
+               'arrival', i.arrival,
                'created_by', i.created_by, 'created_at', i.created_at)
              order by i.position, i.created_at)
       from public.wall_signage_items i

@@ -7668,45 +7668,48 @@ export type Database = {
           content: string | null
           created_at: string
           created_by: string | null
+          height_in: number | null
           id: string
           org_id: string
           position: number
           render_no: string | null
-          size: string | null
           store_label: string | null
           type_id: string | null
           updated_at: string
           wall_id: string
+          width_in: number | null
         }
         Insert: {
           arrival?: string
           content?: string | null
           created_at?: string
           created_by?: string | null
+          height_in?: number | null
           id?: string
           org_id: string
           position: number
           render_no?: string | null
-          size?: string | null
           store_label?: string | null
           type_id?: string | null
           updated_at?: string
           wall_id: string
+          width_in?: number | null
         }
         Update: {
           arrival?: string
           content?: string | null
           created_at?: string
           created_by?: string | null
+          height_in?: number | null
           id?: string
           org_id?: string
           position?: number
           render_no?: string | null
-          size?: string | null
           store_label?: string | null
           type_id?: string | null
           updated_at?: string
           wall_id?: string
+          width_in?: number | null
         }
         Relationships: [
           {

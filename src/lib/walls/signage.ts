@@ -1,8 +1,9 @@
 // Display Walls — the pieces of Plaques & Signage (step 6).
 //
 // A wall's signs are PIECES, one row each: where in the store it goes, which
-// rendering shows it, what kind of piece it is, its size as the printer wrote
-// it, what it says, and where it stands on its way — in production, not
+// rendering shows it, what kind of piece it is, how wide and how high it is
+// (two measures in inches, read and shown as a surface's are: measure.ts),
+// what it says, and where it stands on its way — in production, not
 // arrived, arrived, arrived with an error, shipped to the client. "Arrived" is
 // arrival AT THE MIAMI WAREHOUSE from the printer, before the pallet ships.
 // The rules are the database's (wall_signage_*); what is here is the words

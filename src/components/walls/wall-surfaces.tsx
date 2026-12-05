@@ -14,12 +14,13 @@
 import { useMemo, useState } from "react";
 import { removeSurface, saveSurface, type SurfacePatch } from "@/lib/walls/data";
 import { canManageKind, canWriteKind, documents } from "@/lib/walls/files";
-import { formatMeasure, parseMeasure } from "@/lib/walls/measure";
+import { formatMeasure } from "@/lib/walls/measure";
 import { serialQueue } from "@/lib/walls/queue";
 import type { WallFile, WallInfo, WallSurface } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallDownloadAll } from "./wall-download-all";
 import { WallFileGrid } from "./wall-file-grid";
+import { MeasureField } from "./wall-measure-field";
 import { isLocked } from "./wall-files";
 import { WallUpload } from "./wall-upload";
 
@@ -35,50 +36,6 @@ const MEASURES: [Measure, string][] = [
   ["height_in", "Height"],
   ["depth_in", "Depth"],
 ];
-
-function MeasureField({
-  label,
-  value,
-  onSave,
-}: {
-  label: string;
-  value: number | null;
-  onSave: (v: number | null) => void;
-}) {
-  const [bad, setBad] = useState(false);
-  return (
-    <label className="dw-field dw-measure">
-      <span className="dw-label">{label}</span>
-      <input
-        type="text"
-        className="field"
-        key={String(value)}
-        defaultValue={value ?? ""}
-        placeholder={`115 or 9' 7"`}
-        aria-invalid={bad || undefined}
-        onBlur={(e) => {
-          const text = e.target.value.trim();
-          if (text === "") {
-            setBad(false);
-            if (value !== null) onSave(null);
-            return;
-          }
-          const inches = parseMeasure(text);
-          if (inches === null) {
-            setBad(true);
-            return;
-          }
-          setBad(false);
-          if (inches !== value) onSave(inches);
-          else e.target.value = String(value);
-        }}
-      />
-      <span className="dw-measure-read" data-bad={bad || undefined}>
-        {bad ? `Not a measure. Try 115 or 9' 7"` : formatMeasure(value)}
-      </span>
-    </label>
-  );
-}
 
 export function WallSurfaces({
   wall,

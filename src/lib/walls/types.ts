@@ -171,8 +171,9 @@ export interface WallSignageItem {
   render_no: string | null;
   type_id: string | null;
   type: string | null;
-  /** As the printer wrote it: "20ft x 1ft 2,9375in". */
-  size: string | null;
+  /** Its size: two measures in inches, as a surface's (measure.ts). */
+  width_in: number | null;
+  height_in: number | null;
   content: string | null;
   /** "Arrived" is arrival at the Miami warehouse, before the pallet ships. */
   arrival: "in_production" | "not_arrived" | "arrived" | "arrived_with_error" | "shipped_to_client";
