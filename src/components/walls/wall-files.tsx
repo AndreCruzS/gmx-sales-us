@@ -1,6 +1,6 @@
 "use client";
 
-// A WALL'S DOCUMENTS. Each one sits in a DRAWER (surface photos, proposed
+// A WALL'S DOCUMENTS. Each one sits in a DRAWER (surface photos, initial and final
 // renderings, take-off files…) and the drawer belongs to a step. Two places
 // show them:
 //
@@ -30,6 +30,7 @@ export function WallDrawer({
   wall,
   kind,
   docs,
+  title,
   noUpload = false,
   compact = false,
   onChanged,
@@ -37,6 +38,8 @@ export function WallDrawer({
   wall: WallInfo;
   kind: WallFileKind;
   docs: WallDocument[];
+  /** What the drawer is called here, when its own name would be read twice on the page. */
+  title?: string;
   /** In the list of every drawer, an empty one is a single line: its name and its button. */
   compact?: boolean;
   /** Surface photos are added on their surface, not from a list of every drawer. */
@@ -50,7 +53,7 @@ export function WallDrawer({
   return (
     <section className="dw-drawer" data-empty={(compact && docs.length === 0) || undefined}>
       <header className="dw-drawer-head">
-        <h3 className="dw-label">{FILE_KINDS[kind].label}</h3>
+        <h3 className="dw-label">{title ?? FILE_KINDS[kind].label}</h3>
         {docs.length > 0 && <span className="dw-drawer-n">{docs.length}</span>}
         <WallDownloadAll docs={docs} name={`${wall.code} ${FILE_KINDS[kind].label}`} />
       </header>
@@ -90,7 +93,10 @@ export function WallStepFiles({
           key={k}
           wall={wall}
           kind={k}
-          docs={docs.filter((d) => d.current.kind === k)}
+          // An artwork put on a sign piece is shown on its piece, not twice; the
+          // drawer under the pieces holds the artwork that belongs to none.
+          docs={docs.filter((d) => d.current.kind === k && !d.current.signage_item_id)}
+          title={k === "signage_art" ? "Artwork of no piece" : undefined}
           onChanged={onChanged}
         />
       ))}

@@ -11,7 +11,9 @@ import {
   extOf,
   filesByStep,
   isImage,
+  moveTarget,
   neighbours,
+  pickUploads,
   sizeLabel,
   storagePaths,
   unsigned,
@@ -107,9 +109,12 @@ describe("sizeLabel", () => {
 });
 
 describe("the drawers", () => {
-  it("are eleven, each with its step and its words", () => {
-    expect(Object.keys(FILE_KINDS)).toHaveLength(11);
-    expect(FILE_KINDS.rendering).toEqual({ stepKey: "renderings", label: "Proposed renderings", images: false });
+  it("are thirteen, each with its step and its words", () => {
+    expect(Object.keys(FILE_KINDS)).toHaveLength(13);
+    expect(FILE_KINDS.marketing).toEqual({ stepKey: "marketing", label: "Initial marketing material", images: false });
+    expect(FILE_KINDS.final_marketing).toEqual({ stepKey: "marketing", label: "Final marketing material", images: false });
+    expect(FILE_KINDS.rendering).toEqual({ stepKey: "renderings", label: "Initial renderings", images: false });
+    expect(FILE_KINDS.final_rendering).toEqual({ stepKey: "renderings", label: "Final renderings", images: false });
     expect(FILE_KINDS.completed_photo.images).toBe(true);
     expect(FILE_KINDS.additional.stepKey).toBeNull();
     expect(FILE_KINDS.takeoff.images).toBe(false);
@@ -194,6 +199,98 @@ describe("documents", () => {
   it("still shows a document whose first version was removed", () => {
     const a2 = file({ id: "a2", doc_id: "gone", version_no: 2 });
     expect(documents([a2])[0].current.version_no).toBe(2);
+  });
+});
+
+describe("the renderings", () => {
+  it("are two drawers of step 3, the first ones before the final ones, then the photos", () => {
+    const step3 = (Object.keys(FILE_KINDS) as WallFileKind[]).filter((k) => FILE_KINDS[k].stepKey === "renderings");
+    expect(step3).toEqual(["rendering", "final_rendering", "before_photo"]);
+  });
+
+  it("have their like in Marketing: the initial material, then the final", () => {
+    const step4 = (Object.keys(FILE_KINDS) as WallFileKind[]).filter((k) => FILE_KINDS[k].stepKey === "marketing");
+    expect(step4).toEqual(["marketing", "final_marketing"]);
+  });
+
+  it("belong to the same team: who adds to one adds to the other", () => {
+    const design = access({ teamIds: ["t-design"] });
+    expect(canWriteKind(design, defs, "final_rendering")).toBe(true);
+    expect(canManageKind(design, defs, "final_rendering")).toBe(true);
+    expect(canWriteKind(access({ teamIds: ["t-inst"] }), defs, "final_rendering")).toBe(false);
+  });
+
+  it("move between the two, and nothing else moves anywhere", () => {
+    expect(moveTarget("rendering")).toBe("final_rendering");
+    expect(moveTarget("final_rendering")).toBe("rendering");
+    expect(moveTarget("marketing")).toBe("final_marketing");
+    expect(moveTarget("final_marketing")).toBe("marketing");
+    expect(moveTarget("before_photo")).toBeNull();
+    expect(moveTarget("takeoff")).toBeNull();
+    expect(moveTarget("additional")).toBeNull();
+  });
+});
+
+describe("pickUploads", () => {
+  const f = (name: string, type = "", webkitRelativePath = "") => ({ name, type, webkitRelativePath });
+
+  it("takes what the drawer accepts and names what it leaves out", () => {
+    const got = pickUploads(
+      [f("a.png", "image/png"), f("notes.txt", "text/plain"), f("b.pdf", "application/pdf"), f("model.skp")],
+      "rendering",
+    );
+    expect(got.take.map((x) => x.name)).toEqual(["a.png", "b.pdf"]);
+    expect(got.skipped).toEqual(["model.skp", "notes.txt"]);
+  });
+
+  it("knows a file by its extension when the computer gives no type", () => {
+    const got = pickUploads([f("IMG_1.HEIC"), f("Sheet.XLSX"), f("plain")], "takeoff");
+    expect(got.take.map((x) => x.name)).toEqual(["IMG_1.HEIC", "Sheet.XLSX"]);
+    expect(got.skipped).toEqual(["plain"]);
+  });
+
+  it("keeps a photo drawer to photos", () => {
+    const got = pickUploads([f("a.jpg", "image/jpeg"), f("b.pdf", "application/pdf")], "before_photo");
+    expect(got.take.map((x) => x.name)).toEqual(["a.jpg"]);
+    expect(got.skipped).toEqual(["b.pdf"]);
+  });
+
+  it("says nothing of what a computer leaves in every folder", () => {
+    const got = pickUploads(
+      [
+        f(".DS_Store"),
+        f("Thumbs.db"),
+        f("desktop.ini"),
+        f("~$Take off.xlsx"),
+        f("._a.png", "image/png"),
+        f("a.png", "image/png"),
+      ],
+      "rendering",
+    );
+    expect(got.take.map((x) => x.name)).toEqual(["a.png"]);
+    expect(got.skipped).toEqual([]);
+  });
+
+  it("goes through a folder in the order a person reads it, folders within included", () => {
+    const got = pickUploads(
+      [
+        f("10.png", "image/png", "Renders/10.png"),
+        f("2.png", "image/png", "Renders/2.png"),
+        f("1.png", "image/png", "Renders/Final/1.png"),
+        f("1.png", "image/png", "Renders/1.png"),
+      ],
+      "rendering",
+    );
+    expect(got.take.map((x) => x.webkitRelativePath)).toEqual([
+      "Renders/1.png",
+      "Renders/2.png",
+      "Renders/10.png",
+      "Renders/Final/1.png",
+    ]);
+  });
+
+  it("hands back nothing from an empty folder", () => {
+    expect(pickUploads([], "rendering")).toEqual({ take: [], skipped: [] });
   });
 });
 

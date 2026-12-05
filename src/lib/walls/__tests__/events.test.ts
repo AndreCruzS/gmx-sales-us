@@ -67,6 +67,11 @@ describe("renderWallEvent", () => {
       "Alex Mattos started 6 · Plaques & Signage out of order",
     );
   });
+  it("step_started by hand, by who then has it", () => {
+    expect(line(ev("step_started", { step_no: 6, params: { auto: false, took: true } }))).toBe(
+      "Alex Mattos started 6 · Plaques & Signage out of order and has it",
+    );
+  });
   it("step_completed with how long it took", () => {
     expect(line(ev("step_completed", { step_no: 2, params: { days: 5 } }))).toBe(
       "Alex Mattos completed 2 · Surfaces & Measurements (5 days)",
@@ -118,6 +123,155 @@ describe("renderWallEvent", () => {
     );
     expect(line(ev("field_changed", { params: { field: "sales_rep_id", from: null, to: "m-gabi" } }))).toBe(
       "Alex Mattos set Sales rep to “Gabriela Sousa”",
+    );
+  });
+  it("the request notes are written, changed or cleared, without the text in the line", () => {
+    expect(line(ev("field_changed", { params: { field: "request_notes", from: null, to: "Two walls, oak" } }))).toBe(
+      "Alex Mattos wrote the request notes",
+    );
+    expect(line(ev("field_changed", { params: { field: "request_notes", from: "Two walls", to: "Three" } }))).toBe(
+      "Alex Mattos changed the request notes",
+    );
+    expect(line(ev("field_changed", { params: { field: "request_notes", from: "Two walls", to: null } }))).toBe(
+      "Alex Mattos cleared the request notes",
+    );
+  });
+  it("the dealer's response, from what to what", () => {
+    expect(line(ev("rendering_status_set", { step_no: 3, params: { from: "not_sent", to: "sent" } }))).toBe(
+      "Alex Mattos changed the dealer response from Not sent to Sent",
+    );
+    expect(line(ev("rendering_status_set", { step_no: 3, params: { from: "sent", to: "changes_requested" } }))).toBe(
+      "Alex Mattos changed the dealer response from Sent to Changes requested",
+    );
+  });
+  it("the installation's date and crew, field by field", () => {
+    expect(
+      line(
+        ev("installation_changed", {
+          params: { fields: { installed_on: { from: null, to: "2026-12-12" }, installed_by: { from: null, to: "Crew A" } } },
+        }),
+      ),
+    ).toBe("Alex Mattos changed the installation: date — → 12 Dec 2026, installed by — → “Crew A”");
+    expect(
+      line(ev("installation_changed", { params: { fields: { installed_on: { from: "2026-12-12", to: null } } } })),
+    ).toBe("Alex Mattos changed the installation: date 12 Dec 2026 → —");
+  });
+  it("the take-off's status, and the approvals a revision clears", () => {
+    expect(line(ev("takeoff_status_set", { params: { from: "revising", to: "approved", cleared: [] } }))).toBe(
+      "Alex Mattos set the take-off to Approved",
+    );
+    expect(line(ev("takeoff_status_set", { params: { from: "approved", to: "revising", cleared: [] } }))).toBe(
+      "Alex Mattos set the take-off back to Revising",
+    );
+    expect(
+      line(
+        ev("takeoff_status_set", {
+          params: {
+            from: "approved",
+            to: "revising",
+            cleared: [
+              { label: "Architecture", by: "m-gabi" },
+              { label: "Operations", by: null },
+            ],
+          },
+        }),
+      ),
+    ).toBe("Alex Mattos set the take-off back to Revising, clearing 2 approvals (Architecture, Operations)");
+    expect(
+      line(
+        ev("takeoff_status_set", {
+          params: { from: "approved", to: "revising", cleared: [{ label: "Leadership", by: "m-gabi" }] },
+        }),
+      ),
+    ).toBe("Alex Mattos set the take-off back to Revising, clearing 1 approval (Leadership)");
+  });
+  it("an approval line ticked and taken back", () => {
+    const params = { action: "Approved by", label: "Architecture" };
+    expect(line(ev("takeoff_ticked", { params }))).toBe("Alex Mattos ticked “Approved by · Architecture”");
+    expect(line(ev("takeoff_unticked", { params: { ...params, by: "m-alex" } }))).toBe(
+      "Alex Mattos took back “Approved by · Architecture”",
+    );
+    expect(line(ev("takeoff_unticked", { params: { ...params, by: "m-gabi" } }))).toBe(
+      "Alex Mattos took back “Approved by · Architecture”, ticked by Gabriela Sousa",
+    );
+  });
+  it("an approval line added, changed and removed", () => {
+    const params = { action: "Checked by", label: "Warehouse" };
+    expect(line(ev("takeoff_line_added", { params }))).toBe(
+      "Alex Mattos added the approval line “Checked by · Warehouse”",
+    );
+    expect(line(ev("takeoff_line_removed", { params }))).toBe(
+      "Alex Mattos removed the approval line “Checked by · Warehouse”",
+    );
+    expect(
+      line(
+        ev("takeoff_line_changed", {
+          params: {
+            ...params,
+            fields: {
+              label: { from: "Warehouse", to: "Miami warehouse" },
+              member_id: { from: null, to: "m-gabi" },
+            },
+          },
+        }),
+      ),
+    ).toBe(
+      "Alex Mattos changed the approval line “Checked by · Warehouse”: label “Warehouse” → “Miami warehouse”, signer — → Gabriela Sousa",
+    );
+  });
+  it("the delivery, field by field", () => {
+    expect(
+      line(ev("delivery_changed", { params: { fields: { carrier: { from: null, to: "Estes" } } } })),
+    ).toBe("Alex Mattos changed the delivery: carrier — → “Estes”");
+    expect(
+      line(
+        ev("delivery_changed", {
+          params: {
+            fields: {
+              shipped_on: { from: "2026-12-10", to: "2026-12-12" },
+              bol_number: { from: "B-1", to: null },
+              distributor: { from: null, to: "Hardwoods Inc · Stockton, Stockton" },
+              instructions: { from: null, to: "Call the yard foreman an hour before the truck arrives." },
+            },
+          },
+        }),
+      ),
+    ).toBe(
+      "Alex Mattos changed the delivery: BOL number “B-1” → —, date shipped 10 Dec 2026 → 12 Dec 2026, special instructions, distributor — → “Hardwoods Inc · Stockton, Stockton”",
+    );
+  });
+  it("a sign added, changed and removed", () => {
+    expect(line(ev("signage_added", { params: { label: "Decking aisle", type: "Metal Plaque" } }))).toBe(
+      "Alex Mattos added the sign “Decking aisle”",
+    );
+    expect(line(ev("signage_added", { params: { label: null, type: "Metal Plaque", position: 2 } }))).toBe(
+      "Alex Mattos added the sign “Metal Plaque”",
+    );
+    expect(line(ev("signage_added", { params: { label: null, type: null, position: 2 } }))).toBe(
+      "Alex Mattos added the sign “Piece 2”",
+    );
+    expect(line(ev("signage_removed", { params: { label: "Decking aisle" } }))).toBe(
+      "Alex Mattos removed the sign “Decking aisle”",
+    );
+    expect(
+      line(
+        ev("signage_changed", {
+          params: {
+            label: "Decking aisle",
+            fields: {
+              arrival: { from: "in_production", to: "arrived" },
+              width_in: { from: null, to: 240 },
+              height_in: { from: 14.94, to: null },
+              content: { from: "Old", to: "New" },
+              type: { from: "Metal Plaque", to: "Floor Sticker" },
+              render_no: { from: null, to: "R-3" },
+              store_label: { from: "Decking aisle", to: "Decking" },
+            },
+          },
+        }),
+      ),
+    ).toBe(
+      "Alex Mattos changed the sign “Decking aisle”: label “Decking aisle” → “Decking”, render number — → “R-3”, type “Metal Plaque” → “Floor Sticker”, width — → 240″, height 14.94″ → —, content, arrival In production → Arrived",
     );
   });
   it("a step that is no longer defined still reads", () => {
@@ -195,19 +349,34 @@ describe("surfaces and documents in the history", () => {
         ev("file_versioned", { params: { kind: "rendering", name: "Main wall.png", version: 2 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos added version 2 of “Main wall.png” in Proposed renderings");
+    ).toBe("Alex Mattos added version 2 of “Main wall.png” in Initial renderings");
     expect(
       renderWallEvent(
         ev("file_removed", { params: { kind: "rendering", name: "Main wall.png", version: 2, others: 1 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos removed version 2 of “Main wall.png” from Proposed renderings");
+    ).toBe("Alex Mattos removed version 2 of “Main wall.png” from Initial renderings");
     expect(
       renderWallEvent(
         ev("file_removed", { params: { kind: "rendering", name: "Main wall.png", version: 1, others: 2 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos removed version 1 of “Main wall.png” from Proposed renderings");
+    ).toBe("Alex Mattos removed version 1 of “Main wall.png” from Initial renderings");
+  });
+
+  it("says a rendering went from one drawer to the other", () => {
+    expect(
+      renderWallEvent(
+        ev("file_moved", { params: { name: "Main wall.png", from: "rendering", to: "final_rendering" } }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos moved “Main wall.png” from Initial renderings to Final renderings");
+    expect(
+      renderWallEvent(
+        ev("file_moved", { params: { name: "Main wall.png", from: "final_rendering", to: "rendering" } }),
+        ctx,
+      ),
+    ).toBe("Alex Mattos moved “Main wall.png” from Final renderings to Initial renderings");
   });
 });
 

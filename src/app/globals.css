@@ -9443,6 +9443,154 @@ textarea.pkd-select {
   grid-column: 1 / -1;
 }
 
+.dw-notes {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.dw-fact-wide {
+  grid-column: 1 / -1;
+}
+.dw-notes-read {
+  max-width: 70ch;
+  white-space: pre-wrap;
+}
+
+/* A step's own fields, above its drawers: a name, the control, one quiet line. */
+.dw-own {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--sand);
+}
+.dw-own-name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.dw-own-line {
+  font-size: var(--text-md);
+  color: var(--ink);
+}
+
+/* The sign pieces reuse the surfaces' blocks; the count sits above them. */
+.dw-signage-count {
+  font-family: var(--font-fig);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* The delivery: three short blocks, each under its own small head. */
+.dw-delivery {
+  gap: 16px;
+}
+.dw-delivery-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 760px;
+}
+.dw-delivery-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.dw-delivery-head .dw-link {
+  align-self: baseline;
+}
+
+/* The approval lines under a take-off: a box to tick, what is signed, by whom. */
+.dw-lines-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dw-lines {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-lines > li {
+  padding: 10px 0;
+  border-top: 1px solid var(--sand);
+}
+.dw-lines > li:last-child {
+  border-bottom: 1px solid var(--sand);
+}
+.dw-lines:empty {
+  display: none;
+}
+.dw-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dw-tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--graphite);
+  color: var(--ink);
+  cursor: pointer;
+}
+.dw-tick[aria-checked="true"] {
+  background: var(--signal);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.dw-tick:disabled {
+  cursor: default;
+}
+.dw-tick:disabled[aria-checked="false"] {
+  box-shadow: inset 0 0 0 1.5px var(--sand);
+}
+.dw-tick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dw-line-what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dw-line-name {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.dw-line-who {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.dw-line .dw-link {
+  align-self: center;
+}
+.dw-line-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dw-line-form .dw-actions {
+  margin-top: 0;
+}
+/* A word beside two 44px pills sits on their middle, not pinned to their top. */
+.dw-line-form .dw-actions .dw-link,
+.dw-line-form .dw-actions .dw-doc-ask {
+  align-self: center;
+}
+
 /* New wall */
 .dw-form {
   max-width: 560px;
@@ -9782,6 +9930,7 @@ textarea.pkd-select {
 .dw-drawer,
 .dw-surface-photos,
 .dw-surface-add,
+.dw-doc-move,
 .dw-doc-new {
   display: flex;
   flex-direction: column;
@@ -9977,9 +10126,27 @@ textarea.pkd-select {
   opacity: 0.6;
   cursor: progress;
 }
+/* Files, or a whole folder of them. A phone has no folders to hand over. */
+.dw-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (hover: none) {
+  .dw-upload-folder {
+    display: none;
+  }
+}
+.dw-upload-left {
+  max-width: 560px;
+  overflow-wrap: anywhere;
+}
+/* A folder can hold a hundred files: the list scrolls, the page does not grow. */
 .dw-upload-list {
   width: 100%;
   max-width: 560px;
+  max-height: 232px;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;

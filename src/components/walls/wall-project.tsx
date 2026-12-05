@@ -5,10 +5,12 @@
 // The rail of steps at the top is the wall's status AND this page's menu:
 // pick a step and its section is what the page shows; it opens on the step the
 // wall is on. Comments stay on the right whatever step is open; the history
-// closes the page. Step 1 has the general fields, step 2 its surfaces and
-// measures, and every step the documents of its drawers; "Files" in the head
-// lays every document of the wall out at once. The other steps' own fields
-// (take-off, signage, shipping…) arrive one by one with phase 2.
+// closes the page. Each step shows what ITS team works with: step 1 the
+// general fields and the request notes, step 2 its surfaces and measures,
+// step 3 the dealer's response, step 5 the take-off's status and approvals,
+// step 6 the sign pieces, Production its two services, Shipping the delivery,
+// Installation its day and crew — and every step the documents of its
+// drawers. "Files" in the head lays every document of the wall out at once.
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -24,14 +26,19 @@ import { shortDate } from "@/lib/walls/format";
 import { canFinish, deadlineStanding, isNewWall } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
+import { WallDealerResponse } from "./wall-dealer-response";
+import { WallDeliveryFields } from "./wall-delivery";
 import { WallGeneral } from "./wall-general";
+import { WallInstallationFields } from "./wall-installation";
 import { WallProduction } from "./wall-production";
 import { WallShippingAlert } from "./wall-shipping-alert";
 import { WallRail } from "./wall-rail";
+import { WallSignage } from "./wall-signage";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
 import { WallStepPanel } from "./wall-step-panel";
 import { WallSurfaces } from "./wall-surfaces";
+import { WallTakeoffFields } from "./wall-takeoff";
 
 type Loaded = { detail: WallDetail | null; events: WallEvent[]; comments: WallComment[] };
 
@@ -259,6 +266,29 @@ export function WallProject({ id }: { id: string }) {
               {def.key === "measurements" && (
                 <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
               )}
+              {def.key === "renderings" && <WallDealerResponse wall={wall} files={files} onChanged={refresh} />}
+              {def.key === "signage" && (
+                <WallSignage wall={wall} items={data.detail.signage ?? []} files={files} onChanged={refresh} />
+              )}
+              {def.key === "takeoff" && data.detail.takeoff && (
+                <WallTakeoffFields
+                  wall={wall}
+                  step={step}
+                  takeoff={data.detail.takeoff}
+                  files={files}
+                  onChanged={refresh}
+                />
+              )}
+              {def.key === "installation" && (
+                <WallInstallationFields
+                  wall={wall}
+                  installation={data.detail.installation ?? null}
+                  onChanged={refresh}
+                />
+              )}
+              {def.key === "shipping" && (
+                <WallDeliveryFields wall={wall} delivery={data.detail.delivery ?? null} onChanged={refresh} />
+              )}
               {def.key === "shipping" && (
                 <WallShippingAlert
                   wall={wall}
@@ -280,15 +310,7 @@ export function WallProject({ id }: { id: string }) {
                     ship; Milling and Painting never block that.
                   </p>
                 </>
-              ) : (
-                def.key !== "general" &&
-                def.key !== "measurements" && (
-                  <p className="t-hint dw-later">
-                    This step’s documents live here already. Its own fields — sign-offs, statuses, dates — are not in
-                    this version yet.
-                  </p>
-                )
-              )}
+              ) : null}
             </>
           ) : (
             <p className="dw-note">This wall has no step {selected}.</p>

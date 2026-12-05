@@ -5,10 +5,14 @@
 // another language, without touching a single stored row. The import-orders
 // system stores English text and cannot.
 
+import { DELIVERY_FIELDS, deliveryFieldLabel } from "./delivery";
 import { FILE_KINDS } from "./files";
 import { fullDate } from "./format";
 import { inches } from "./measure";
 import { serviceLabel, statusLabel } from "./production";
+import { arrivalLabel, signName } from "./signage";
+import { renderingStatusLabel } from "./steps";
+import { lineName, takeoffStatusLabel } from "./takeoff";
 import type { WallEvent, WallFileKind, WallPerson, WallStepDef } from "./types";
 
 export interface EventContext {
@@ -116,7 +120,10 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return `Brought over ${what || "nothing"} from the prototype`;
     }
     case "step_started":
-      return p.auto === false ? `${who} started ${step} out of order` : `${step} started`;
+      // Started by hand, the step is its starter's when nobody had it.
+      return p.auto === false
+        ? `${who} started ${step} out of order${p.took ? " and has it" : ""}`
+        : `${step} started`;
     case "step_completed":
       return `${who} completed ${step} (${took(p.days)})`;
     case "step_skipped":
@@ -139,6 +146,11 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return p.value ? `${who} marked the wall as priority` : `${who} removed the priority`;
     case "field_changed": {
       const field = String(p.field ?? "");
+      // A paragraph, not a value: the line says it changed, the step shows it.
+      if (field === "request_notes") {
+        const verb = p.to === null || p.to === undefined ? "cleared" : p.from ? "changed" : "wrote";
+        return `${who} ${verb} the request notes`;
+      }
       const label = FIELD_LABELS[field] ?? field.replace(/_/g, " ");
       const show = (v: unknown) =>
         `“${PERSON_FIELDS.has(field) ? personName(String(v), ctx.people) : String(v)}”`;
@@ -165,11 +177,97 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       const what = versioned ? `version ${String(p.version)} of ` : "";
       return `${who} removed ${what}“${String(p.name ?? "")}” from ${drawer(p.kind)}`;
     }
+    case "file_moved":
+      return `${who} moved “${String(p.name ?? "")}” from ${drawer(p.from)} to ${drawer(p.to)}`;
     case "shipping_alert": {
       const to = Array.isArray(p.to) ? p.to.map((id) => personName(String(id), ctx.people)) : [];
       const names =
         to.length <= 1 ? (to[0] ?? "nobody") : `${to.slice(0, -1).join(", ")} and ${to[to.length - 1]}`;
       return `${who} sent the shipping alert to ${names}`;
+    }
+    case "rendering_status_set":
+      return `${who} changed the dealer response from ${renderingStatusLabel(p.from)} to ${renderingStatusLabel(p.to)}`;
+    case "installation_changed": {
+      const f = (p.fields ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+      const clauses: string[] = [];
+      const day = (v: unknown) => (v ? fullDate(String(v)) : "—");
+      const name = (v: unknown) => (v ? `“${String(v)}”` : "—");
+      if (f.installed_on) clauses.push(`date ${day(f.installed_on.from)} → ${day(f.installed_on.to)}`);
+      if (f.installed_by) clauses.push(`installed by ${name(f.installed_by.from)} → ${name(f.installed_by.to)}`);
+      return `${who} changed the installation: ${clauses.join(", ") || "nothing"}`;
+    }
+    case "takeoff_status_set": {
+      if (p.to !== "revising") return `${who} set the take-off to ${takeoffStatusLabel(p.to)}`;
+      // Going back to Revising clears the approvals given to the take-off as it was.
+      const cleared = Array.isArray(p.cleared) ? (p.cleared as { label?: unknown }[]) : [];
+      const names = cleared.map((c) => String(c.label ?? "")).filter(Boolean);
+      const and = cleared.length
+        ? `, clearing ${cleared.length} approval${cleared.length === 1 ? "" : "s"}${names.length ? ` (${names.join(", ")})` : ""}`
+        : "";
+      return `${who} set the take-off back to Revising${and}`;
+    }
+    case "takeoff_ticked":
+      return `${who} ticked “${lineName(p)}”`;
+    case "takeoff_unticked": {
+      const other = p.by && p.by !== e.actor_id ? `, ticked by ${personName(String(p.by), ctx.people)}` : "";
+      return `${who} took back “${lineName(p)}”${other}`;
+    }
+    case "takeoff_line_added":
+      return `${who} added the approval line “${lineName(p)}”`;
+    case "takeoff_line_removed":
+      return `${who} removed the approval line “${lineName(p)}”`;
+    case "takeoff_line_changed": {
+      const f = (p.fields ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+      const text = (v: unknown) => (v ? `“${String(v)}”` : "—");
+      const someone = (v: unknown) => (v ? personName(String(v), ctx.people) : "—");
+      const clauses: string[] = [];
+      if (f.action) clauses.push(`action ${text(f.action.from)} → ${text(f.action.to)}`);
+      if (f.label) clauses.push(`label ${text(f.label.from)} → ${text(f.label.to)}`);
+      if (f.member_id) clauses.push(`signer ${someone(f.member_id.from)} → ${someone(f.member_id.to)}`);
+      return `${who} changed the approval line “${lineName(p)}”: ${clauses.join(", ") || "nothing"}`;
+    }
+    case "delivery_changed": {
+      // In the form's own order; a paragraph is named, not quoted.
+      const f = (p.fields ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+      const order = [...DELIVERY_FIELDS.map((d) => d.key as string), "distributor"];
+      const clauses = order
+        .filter((k) => f[k])
+        .map((k) => {
+          const field = DELIVERY_FIELDS.find((d) => d.key === k);
+          const label = deliveryFieldLabel(k);
+          const word = /^(BOL|ZIP)\b/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+          if (field?.kind === "long") return word;
+          const show = (v: unknown) =>
+            v === null || v === undefined || v === ""
+              ? "—"
+              : field?.kind === "date"
+                ? fullDate(String(v))
+                : `“${String(v)}”`;
+          return `${word} ${show(f[k].from)} → ${show(f[k].to)}`;
+        });
+      return `${who} changed the delivery: ${clauses.join(", ") || "nothing"}`;
+    }
+    case "signage_added":
+      return `${who} added the sign “${signName(p)}”`;
+    case "signage_removed":
+      return `${who} removed the sign “${signName(p)}”`;
+    case "signage_changed": {
+      const f = (p.fields ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+      const text = (v: unknown) => (v ? `“${String(v)}”` : "—");
+      const clauses: string[] = [];
+      if (f.store_label) clauses.push(`label ${text(f.store_label.from)} → ${text(f.store_label.to)}`);
+      if (f.render_no) clauses.push(`render number ${text(f.render_no.from)} → ${text(f.render_no.to)}`);
+      if (f.type) clauses.push(`type ${text(f.type.from)} → ${text(f.type.to)}`);
+      for (const [key, word] of [
+        ["width_in", "width"],
+        ["height_in", "height"],
+      ] as const) {
+        const c = f[key];
+        if (c) clauses.push(`${word} ${inches(c.from as number | null)} → ${inches(c.to as number | null)}`);
+      }
+      if (f.content) clauses.push("content");
+      if (f.arrival) clauses.push(`arrival ${arrivalLabel(f.arrival.from)} → ${arrivalLabel(f.arrival.to)}`);
+      return `${who} changed the sign “${signName(p)}”: ${clauses.join(", ") || "nothing"}`;
     }
     case "service_changed":
       return `${who} ${serviceChange(p.service, p.fields)}`;

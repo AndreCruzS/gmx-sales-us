@@ -11,9 +11,14 @@ import type { WallAccess, WallFile, WallFileKind, WallStepDef } from "./types";
 export const FILE_KINDS: Record<WallFileKind, { stepKey: string | null; label: string; images: boolean }> = {
   surface_photo: { stepKey: "measurements", label: "Surface photos", images: true },
   drawing: { stepKey: "measurements", label: "Technical drawings & sketches", images: false },
-  rendering: { stepKey: "renderings", label: "Proposed renderings", images: false },
+  // The first proposals and the ones that were settled on, apart (Gabriela,
+  // 2026-12-04): one drawer of every rendering did not say which is which.
+  rendering: { stepKey: "renderings", label: "Initial renderings", images: false },
+  final_rendering: { stepKey: "renderings", label: "Final renderings", images: false },
   before_photo: { stepKey: "renderings", label: "Before installation", images: true },
-  marketing: { stepKey: "marketing", label: "Marketing material", images: false },
+  // The same split in Marketing (Alexandre, 2026-12-04).
+  marketing: { stepKey: "marketing", label: "Initial marketing material", images: false },
+  final_marketing: { stepKey: "marketing", label: "Final marketing material", images: false },
   takeoff: { stepKey: "takeoff", label: "Take-off files", images: false },
   signage_art: { stepKey: "signage", label: "Artwork", images: false },
   shipping: { stepKey: "shipping", label: "Pallet photos & BOL", images: false },
@@ -21,6 +26,23 @@ export const FILE_KINDS: Record<WallFileKind, { stepKey: string | null; label: s
   completed_photo: { stepKey: "installation", label: "Completed display", images: true },
   additional: { stepKey: null, label: "Additional documents", images: false },
 };
+
+/**
+ * The drawer a document may be MOVED to, whole (every version with it). Only
+ * between an initial drawer and its final one: something that was settled on
+ * becomes final without being uploaded again, and goes back if that was a
+ * mistake. The database keeps the same pairs (private.wall_file_move_target).
+ */
+const MOVES: Partial<Record<WallFileKind, WallFileKind>> = {
+  rendering: "final_rendering",
+  final_rendering: "rendering",
+  marketing: "final_marketing",
+  final_marketing: "marketing",
+};
+
+export function moveTarget(kind: WallFileKind): WallFileKind | null {
+  return MOVES[kind] ?? null;
+}
 
 /** The bucket's own limit: 50 MB a file. */
 export const MAX_BYTES = 52_428_800;
@@ -63,6 +85,51 @@ export function extOf(fileName: string, mime: string): string {
 /** The type the bucket is told: the browser's, or the extension's when the browser has none. */
 export function contentTypeOf(fileName: string, mime: string): string {
   return mime || MIME_BY_EXT[extOf(fileName, mime)] || "application/octet-stream";
+}
+
+/** What the computer handed over: a file, and where it sat in the folder that was chosen. */
+export interface Picked {
+  name: string;
+  type: string;
+  webkitRelativePath?: string;
+}
+
+// Files a computer keeps in every folder; nobody chose them.
+const LITTER = new Set(["thumbs.db", "desktop.ini"]);
+const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+/** A folder's own files first, then its folders; "2" before "10". */
+function byPath(a: string, b: string): number {
+  const x = a.split("/");
+  const y = b.split("/");
+  for (let i = 0; i < Math.min(x.length, y.length); i += 1) {
+    const lastX = i === x.length - 1;
+    const lastY = i === y.length - 1;
+    if (lastX !== lastY) return lastX ? -1 : 1;
+    const c = byName.compare(x[i], y[i]);
+    if (c !== 0) return c;
+  }
+  return x.length - y.length;
+}
+
+/**
+ * A whole FOLDER was chosen: which of its files go into the drawer, in the
+ * order a person reads the folder, and which are left out BY NAME — a drawer
+ * takes its own kinds of file and says what it did not take. Folders within
+ * the folder are gone through too; the drawer itself has no folders.
+ */
+export function pickUploads<T extends Picked>(files: T[], kind: WallFileKind): { take: T[]; skipped: string[] } {
+  const accepted = new Set(ACCEPT[kind].split(","));
+  const path = (f: T) => f.webkitRelativePath || f.name;
+  const take: T[] = [];
+  const skipped: string[] = [];
+  for (const f of [...files].sort((a, b) => byPath(path(a), path(b)))) {
+    const lower = f.name.toLowerCase();
+    if (lower.startsWith(".") || lower.startsWith("~$") || LITTER.has(lower)) continue;
+    if (accepted.has(f.type) || accepted.has(contentTypeOf(f.name, ""))) take.push(f);
+    else skipped.push(f.name);
+  }
+  return { take, skipped };
 }
 
 export function isImage(mime: string): boolean {
