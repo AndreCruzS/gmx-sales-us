@@ -54,6 +54,16 @@ export const metadata: Metadata = {
   title: "Maximo Channel",
   description: "Record once — update everything.",
   manifest: "/manifest.webmanifest",
+  // THE TAB'S ICON: the graphite square with the MW mark (Andre, 7 Dec). The
+  // mark fills more of the square than in the app icon (public/icon.svg, which
+  // keeps the margin a home-screen mask needs), or it is a speck at 16 px.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
   appleWebApp: {
     capable: true,
     title: "Maximo Channel",
