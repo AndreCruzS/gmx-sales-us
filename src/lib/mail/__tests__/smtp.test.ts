@@ -1,38 +1,81 @@
 import nodemailer from "nodemailer";
 import { describe, expect, it } from "vitest";
-import { composeMail, mailSettings } from "../smtp";
+import { composeMail, mailSettings, transportOptions } from "../smtp";
+
+const base = { EMAIL_USER: "no-reply@example.com", EMAIL_PASS: "abcd efgh ijkl mnop" };
 
 describe("mailSettings", () => {
-  it("is nothing until both the mailbox and its app password are set", () => {
+  it("is nothing until both the mailbox and its password are set", () => {
     expect(mailSettings({})).toBeNull();
-    expect(mailSettings({ CHANNEL_MAIL_USER: "channel@example.com" })).toBeNull();
-    expect(mailSettings({ CHANNEL_MAIL_APP_PASSWORD: "abcd" })).toBeNull();
-    expect(mailSettings({ CHANNEL_MAIL_USER: "  ", CHANNEL_MAIL_APP_PASSWORD: "abcd" })).toBeNull();
+    expect(mailSettings({ EMAIL_USER: "no-reply@example.com" })).toBeNull();
+    expect(mailSettings({ EMAIL_PASS: "abcd" })).toBeNull();
+    expect(mailSettings({ EMAIL_USER: "  ", EMAIL_PASS: "abcd" })).toBeNull();
+    expect(mailSettings({ EMAIL_USER: "no-reply@example.com", EMAIL_PASS: "   " })).toBeNull();
   });
 
-  it("takes the app password the way Google shows it, in four groups", () => {
-    const s = mailSettings({
-      CHANNEL_MAIL_USER: " channel@example.com ",
-      CHANNEL_MAIL_APP_PASSWORD: "abcd efgh ijkl mnop",
+  it("takes a Google app password the way Google shows it, in four groups", () => {
+    expect(mailSettings({ ...base, EMAIL_USER: " no-reply@example.com " })).toEqual({
+      user: "no-reply@example.com",
+      pass: "abcdefghijklmnop",
+      fromName: "Maximo Channel",
+      fromAddress: "no-reply@example.com",
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
     });
-    expect(s).toEqual({ user: "channel@example.com", pass: "abcdefghijklmnop", fromName: "Maximo Channel" });
   });
 
-  it("lets the name on the envelope be chosen", () => {
-    expect(
-      mailSettings({
-        CHANNEL_MAIL_USER: "channel@example.com",
-        CHANNEL_MAIL_APP_PASSWORD: "x",
-        CHANNEL_MAIL_FROM_NAME: "Maximo Wood",
-      })?.fromName,
-    ).toBe("Maximo Wood");
+  it("leaves any other password as it is written", () => {
+    expect(mailSettings({ ...base, EMAIL_PASS: " two words " })?.pass).toBe("two words");
+  });
+
+  it("reads the name and the address on the envelope from EMAIL_FROM", () => {
+    const s = mailSettings({ ...base, EMAIL_FROM: "Maximo Channel <no-reply@maximowood.com>" });
+    expect([s?.fromName, s?.fromAddress]).toEqual(["Maximo Channel", "no-reply@maximowood.com"]);
+    const quoted = mailSettings({ ...base, EMAIL_FROM: '"Maximo Wood" <Sales@MaximoWood.com>' });
+    expect([quoted?.fromName, quoted?.fromAddress]).toEqual(["Maximo Wood", "sales@maximowood.com"]);
+  });
+
+  it("takes an EMAIL_FROM that is only an address, or only a name", () => {
+    const address = mailSettings({ ...base, EMAIL_FROM: "alerts@example.com" });
+    expect([address?.fromName, address?.fromAddress]).toEqual(["Maximo Channel", "alerts@example.com"]);
+    const name = mailSettings({ ...base, EMAIL_FROM: "Maximo Wood" });
+    expect([name?.fromName, name?.fromAddress]).toEqual(["Maximo Wood", "no-reply@example.com"]);
+  });
+
+  it("goes to the server and the port it is given", () => {
+    const s = mailSettings({ ...base, EMAIL_HOST: " smtp.example.com ", EMAIL_PORT: "587" });
+    expect([s?.host, s?.port, s?.secure]).toEqual(["smtp.example.com", 587, false]);
+  });
+
+  it("falls back to Google's secure port when the port is not a number", () => {
+    const s = mailSettings({ ...base, EMAIL_PORT: "smtp" });
+    expect([s?.port, s?.secure]).toEqual([465, true]);
+  });
+});
+
+describe("transportOptions", () => {
+  it("opens port 465 encrypted from the first byte", () => {
+    const s = mailSettings(base)!;
+    expect(transportOptions(s)).toEqual({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      requireTLS: false,
+      auth: { user: "no-reply@example.com", pass: "abcdefghijklmnop" },
+    });
+  });
+
+  it("opens port 587 in the clear and refuses to go on without STARTTLS", () => {
+    const o = transportOptions(mailSettings({ ...base, EMAIL_PORT: "587" })!);
+    expect([o.port, o.secure, o.requireTLS]).toEqual([587, false, true]);
   });
 });
 
 describe("composeMail", () => {
-  const settings = { user: "channel@example.com", pass: "x", fromName: "Maximo Channel" };
+  const settings = mailSettings({ ...base, EMAIL_FROM: "Maximo Channel <channel@example.com>" })!;
 
-  it("sends from the shared mailbox, and answers go to the person who acted", async () => {
+  it("sends from the address on the envelope, and answers go to the person who acted", async () => {
     const mail = composeMail(settings, {
       to: ["rep@example.com", "installer@example.com"],
       subject: "Shipped: Ganahl Anaheim (DW-070)",

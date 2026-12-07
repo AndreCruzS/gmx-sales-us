@@ -1,17 +1,22 @@
-// Mail the app sends in its own name, through the shared Google Workspace
-// mailbox (Andre, 3 Dec: "vamos ao serviço de email pelo google" — a mailbox
-// such as channel@maximowood.com, with an app password generated for it).
+// Mail the app sends in its own name, through a mailbox of the client's Google
+// Workspace (Andre, 3 Dec: "vamos ao serviço de email pelo google"; the
+// mailbox and its names were set by him on 7 Dec).
 //
-// SERVER ONLY. The mailbox and its app password are read from the environment
-// (set in Vercel by Andre; never written in the repository):
+// SERVER ONLY. Everything is read from the environment (set in Vercel by
+// Andre; never written in the repository):
 //
-//   CHANNEL_MAIL_USER           the mailbox, e.g. channel@maximowood.com
-//   CHANNEL_MAIL_APP_PASSWORD   its Google app password (the four groups Google
-//                               shows may be pasted with their spaces)
-//   CHANNEL_MAIL_FROM_NAME      optional; the name on the envelope
+//   EMAIL_USER   the mailbox that signs in, e.g. no-reply@maximowood.com
+//   EMAIL_PASS   its password. A Google app password may be pasted the way
+//                Google shows it, in four groups with spaces.
+//   EMAIL_FROM   optional; the envelope: "Maximo Channel <no-reply@…>", or
+//                only an address, or only a name. Without it mail goes out as
+//                "Maximo Channel" from the mailbox.
+//   EMAIL_HOST   optional; the server (smtp.gmail.com)
+//   EMAIL_PORT   optional; 465 (encrypted from the first byte) or 587
+//                (STARTTLS, which is then required). 465 when not given.
 //
-// Until both of the first two are set, mailSettings() is null and whoever asks
-// for mail is told that mail is not set up — nothing is sent, nothing fails
+// Until the first two are set, mailSettings() is null and whoever asks for
+// mail is told that mail is not set up — nothing is sent, nothing fails
 // silently.
 
 import nodemailer from "nodemailer";
@@ -20,6 +25,11 @@ export interface MailSettings {
   user: string;
   pass: string;
   fromName: string;
+  fromAddress: string;
+  host: string;
+  port: number;
+  /** Encrypted from the first byte (465). Otherwise the connection must upgrade (STARTTLS). */
+  secure: boolean;
 }
 
 export interface MailMessage {
@@ -31,18 +41,57 @@ export interface MailMessage {
   replyTo?: string;
 }
 
+const DEFAULT_NAME = "Maximo Channel";
+const DEFAULT_HOST = "smtp.gmail.com";
+const DEFAULT_PORT = 465;
+
+/** "Name <a@b.c>", "a@b.c" or "Name": the name and the address it carries, each when it does. */
+function envelope(from: string | undefined): { name?: string; address?: string } {
+  const text = from?.trim() ?? "";
+  if (!text) return {};
+  const both = text.match(/^(.*)<\s*([^<>\s]+@[^<>\s]+)\s*>$/);
+  if (both) {
+    const name = both[1].trim().replace(/^"(.*)"$/, "$1").trim();
+    return { name: name || undefined, address: both[2].toLowerCase() };
+  }
+  return /^[^@\s]+@[^@\s]+$/.test(text) ? { address: text.toLowerCase() } : { name: text };
+}
+
 export function mailSettings(env: Record<string, string | undefined> = process.env): MailSettings | null {
-  const user = env.CHANNEL_MAIL_USER?.trim();
-  const pass = env.CHANNEL_MAIL_APP_PASSWORD?.replace(/\s+/g, "");
-  if (!user || !pass) return null;
-  return { user, pass, fromName: env.CHANNEL_MAIL_FROM_NAME?.trim() || "Maximo Channel" };
+  const user = env.EMAIL_USER?.trim();
+  const typed = env.EMAIL_PASS?.trim();
+  if (!user || !typed) return null;
+  // Google shows an app password as four groups of four letters; the spaces are not part of it.
+  const pass = /^([a-z]{4}\s+){3}[a-z]{4}$/i.test(typed) ? typed.replace(/\s+/g, "") : typed;
+  const from = envelope(env.EMAIL_FROM);
+  const port = /^\d{2,5}$/.test(env.EMAIL_PORT?.trim() ?? "") ? Number(env.EMAIL_PORT) : DEFAULT_PORT;
+  return {
+    user,
+    pass,
+    fromName: from.name ?? DEFAULT_NAME,
+    fromAddress: from.address ?? user,
+    host: env.EMAIL_HOST?.trim() || DEFAULT_HOST,
+    port,
+    secure: port === 465,
+  };
+}
+
+/** How the connection is opened: never in the clear all the way. */
+export function transportOptions(settings: MailSettings) {
+  return {
+    host: settings.host,
+    port: settings.port,
+    secure: settings.secure,
+    requireTLS: !settings.secure,
+    auth: { user: settings.user, pass: settings.pass },
+  };
 }
 
 /** The message as nodemailer takes it: from the mailbox, each address once. */
 export function composeMail(settings: MailSettings, m: MailMessage) {
   const to = [...new Set(m.to.map((a) => a.trim().toLowerCase()).filter(Boolean))];
   return {
-    from: { name: settings.fromName, address: settings.user },
+    from: { name: settings.fromName, address: settings.fromAddress },
     to,
     subject: m.subject,
     text: m.text,
@@ -51,14 +100,9 @@ export function composeMail(settings: MailSettings, m: MailMessage) {
   };
 }
 
-/** Sends through Google's SMTP as the mailbox. Throws with Google's own reason when it refuses. */
+/** Sends through the mail server as the mailbox. Throws with the server's own reason when it refuses. */
 export async function sendMail(settings: MailSettings, m: MailMessage): Promise<void> {
-  const transport = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: { user: settings.user, pass: settings.pass },
-  });
+  const transport = nodemailer.createTransport(transportOptions(settings));
   try {
     await transport.sendMail(composeMail(settings, m));
   } finally {
