@@ -7672,6 +7672,7 @@ export type Database = {
           id: string
           org_id: string
           position: number
+          quantity: number
           render_no: string | null
           store_label: string | null
           type_id: string | null
@@ -7688,6 +7689,7 @@ export type Database = {
           id?: string
           org_id: string
           position: number
+          quantity?: number
           render_no?: string | null
           store_label?: string | null
           type_id?: string | null
@@ -7704,6 +7706,7 @@ export type Database = {
           id?: string
           org_id?: string
           position?: number
+          quantity?: number
           render_no?: string | null
           store_label?: string | null
           type_id?: string | null
@@ -8358,6 +8361,7 @@ export type Database = {
           takeoff_status: string
           takeoff_status_at: string | null
           takeoff_status_by: string | null
+          takeoff_status_note: string | null
           target_deadline: string | null
           updated_at: string
         }
@@ -8387,6 +8391,7 @@ export type Database = {
           takeoff_status?: string
           takeoff_status_at?: string | null
           takeoff_status_by?: string | null
+          takeoff_status_note?: string | null
           target_deadline?: string | null
           updated_at?: string
         }
@@ -8416,6 +8421,7 @@ export type Database = {
           takeoff_status?: string
           takeoff_status_at?: string | null
           takeoff_status_by?: string | null
+          takeoff_status_note?: string | null
           target_deadline?: string | null
           updated_at?: string
         }
@@ -10831,6 +10837,10 @@ export type Database = {
       wall_takeoff_line_save: {
         Args: { p_line_id: string; p_patch: Json; p_wall_id: string }
         Returns: string
+      }
+      wall_takeoff_note: {
+        Args: { p_note: string; p_wall_id: string }
+        Returns: undefined
       }
       wall_takeoff_status: {
         Args: { p_status: string; p_wall_id: string }

@@ -14,6 +14,7 @@ import {
   moveTarget,
   neighbours,
   pickUploads,
+  shownWhole,
   sizeLabel,
   storagePaths,
   unsigned,
@@ -367,5 +368,22 @@ describe("neighbours", () => {
 
   it("has nowhere to go from a document the drawer no longer holds", () => {
     expect(neighbours(docs, "gone")).toEqual({ at: 0, of: 3, prev: null, next: null });
+  });
+});
+
+describe("a thumbnail shown whole", () => {
+  it("is a page, which cropped to a square is a few letters of its title", () => {
+    expect(shownWhole(file({ kind: "takeoff", mime_type: "application/pdf" }))).toBe(true);
+  });
+
+  it("is a sign's artwork, which cropped loses the ends of its words", () => {
+    expect(shownWhole(file({ kind: "signage_art", mime_type: "image/png" }))).toBe(true);
+    expect(shownWhole(file({ kind: "signage_art", mime_type: "image/jpeg" }))).toBe(true);
+  });
+
+  it("is not a photograph: that fills its square", () => {
+    expect(shownWhole(file({ kind: "surface_photo", mime_type: "image/jpeg" }))).toBe(false);
+    expect(shownWhole(file({ kind: "completed_photo", mime_type: "image/heic" }))).toBe(false);
+    expect(shownWhole(file({ kind: "rendering", mime_type: "image/png" }))).toBe(false);
   });
 });

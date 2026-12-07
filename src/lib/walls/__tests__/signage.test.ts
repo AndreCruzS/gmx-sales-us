@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SIGN_ARRIVALS, arrivalLabel, countersLine, signCounters, signName } from "../signage";
+import { SIGN_ARRIVALS, arrivalLabel, countersLine, parseQuantity, signCounters, signName } from "../signage";
 import type { WallSignageItem } from "../types";
 
 const item = (over: Partial<WallSignageItem>): WallSignageItem => ({
@@ -13,6 +13,7 @@ const item = (over: Partial<WallSignageItem>): WallSignageItem => ({
   height_in: null,
   content: null,
   arrival: "in_production",
+  quantity: 1,
   created_by: "m1",
   created_at: "2026-12-05T10:00:00Z",
   ...over,
@@ -53,8 +54,8 @@ describe("the counters", () => {
   ];
 
   it("count the pieces, the ones that arrived, the ones still out and the ones with an error", () => {
-    expect(signCounters(items)).toEqual({ pieces: 5, arrived: 2, notArrived: 2, withError: 1 });
-    expect(signCounters([])).toEqual({ pieces: 0, arrived: 0, notArrived: 0, withError: 0 });
+    expect(signCounters(items)).toEqual({ pieces: 5, units: 5, arrived: 2, notArrived: 2, withError: 1 });
+    expect(signCounters([])).toEqual({ pieces: 0, units: 0, arrived: 0, notArrived: 0, withError: 0 });
   });
 
   it("read as one line, leaving out what is nil", () => {
@@ -62,5 +63,33 @@ describe("the counters", () => {
     expect(countersLine([item({ arrival: "arrived" })])).toBe("1 piece · 1 arrived");
     expect(countersLine([item({})])).toBe("1 piece · 1 not arrived");
     expect(countersLine([])).toBe("No piece yet");
+  });
+});
+
+describe("how many of a piece", () => {
+  it("is a whole number from 1 to 9999, read as it is typed", () => {
+    expect(parseQuantity("12")).toBe(12);
+    expect(parseQuantity(" 3 ")).toBe(3);
+    expect(parseQuantity("9999")).toBe(9999);
+  });
+
+  it("is one when the field is emptied", () => {
+    expect(parseQuantity("")).toBe(1);
+    expect(parseQuantity("   ")).toBe(1);
+  });
+
+  it("is nothing else", () => {
+    expect(parseQuantity("0")).toBeNull();
+    expect(parseQuantity("2.5")).toBeNull();
+    expect(parseQuantity("a dozen")).toBeNull();
+    expect(parseQuantity("-4")).toBeNull();
+    expect(parseQuantity("10000")).toBeNull();
+  });
+
+  it("is counted beside the pieces once a piece is more than one", () => {
+    const some = [item({ id: "a", quantity: 12, arrival: "arrived" }), item({ id: "b" })];
+    expect(signCounters(some)).toEqual({ pieces: 2, units: 13, arrived: 1, notArrived: 1, withError: 0 });
+    expect(countersLine(some)).toBe("2 pieces, 13 units · 1 arrived · 1 not arrived");
+    expect(countersLine([item({ quantity: 4 })])).toBe("1 piece, 4 units · 1 not arrived");
   });
 });

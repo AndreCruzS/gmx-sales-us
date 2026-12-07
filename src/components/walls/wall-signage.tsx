@@ -4,8 +4,8 @@
 //
 // A wall's signs are PIECES, one block each: where in the store it goes, the
 // rendering that shows it, what kind of piece it is, how wide and how high it
-// is (two measures, typed and read as a surface's are in step 2), what it
-// says, and where it stands on its way. "Arrived" is
+// is (two measures, typed and read as a surface's are in step 2), how many of
+// it are made, what it says, and where it stands on its way. "Arrived" is
 // arrival at the Miami warehouse, before the pallet ships. A field saves when
 // it is left; each change is a line in the history. The artwork of a piece
 // sits on the piece; artwork that belongs to no piece stays in the step's
@@ -20,7 +20,7 @@ import { fetchSignageTypes, removeSignageItem, saveSignageItem } from "@/lib/wal
 import { documents } from "@/lib/walls/files";
 import { formatMeasure } from "@/lib/walls/measure";
 import { serialQueue } from "@/lib/walls/queue";
-import { SIGN_ARRIVALS, arrivalLabel, countersLine, signName } from "@/lib/walls/signage";
+import { SIGN_ARRIVALS, arrivalLabel, countersLine, parseQuantity, signName } from "@/lib/walls/signage";
 import { canWriteStep } from "@/lib/walls/steps";
 import type { WallFile, WallInfo, WallSignageItem } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
@@ -30,6 +30,38 @@ import { MeasureField } from "./wall-measure-field";
 import { WallUpload } from "./wall-upload";
 
 type TextKey = "store_label" | "render_no" | "content";
+
+// How many of the piece: a whole number from 1. Saved when the field is left;
+// what is not a quantity is said so and not saved.
+function QuantityField({ value, onSave }: { value: number; onSave: (n: number) => void }) {
+  const [bad, setBad] = useState(false);
+  return (
+    <label className="dw-field dw-measure">
+      <span className="dw-label">Quantity</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        className="field"
+        key={String(value)}
+        defaultValue={value}
+        aria-invalid={bad || undefined}
+        onBlur={(e) => {
+          const n = parseQuantity(e.target.value);
+          if (n === null) {
+            setBad(true);
+            return;
+          }
+          setBad(false);
+          if (n !== value) onSave(n);
+          else e.target.value = String(value);
+        }}
+      />
+      <span className="dw-measure-read" data-bad={bad || undefined}>
+        {bad ? "A whole number, from 1" : ""}
+      </span>
+    </label>
+  );
+}
 
 export function WallSignage({
   wall,
@@ -198,6 +230,10 @@ export function WallSignage({
                     value={item.height_in}
                     onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { height_in: v }))}
                   />
+                  <QuantityField
+                    value={item.quantity}
+                    onSave={(n) => void run(() => saveSignageItem(wall.id, item.id, { quantity: n }))}
+                  />
                   {text(item, "content", "Content & specs", "What it says, material, finish…", true)}
                 </div>
                 <div className="dw-service-who">
@@ -244,6 +280,10 @@ export function WallSignage({
                     <dd className="dw-measure-fact">{formatMeasure(item.height_in)}</dd>
                   </div>
                 )}
+                <div>
+                  <dt>Quantity</dt>
+                  <dd className="dw-measure-fact">{item.quantity}</dd>
+                </div>
                 {item.content && (
                   <div className="dw-fact-wide">
                     <dt>Content &amp; specs</dt>

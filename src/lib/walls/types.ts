@@ -157,7 +157,10 @@ export interface WallTakeoffLine {
 export interface WallTakeoff {
   status: "revising" | "approved";
   status_at: string | null;
+  /** Null for a status brought over from the prototype: nobody here said it. */
   status_by: string | null;
+  /** A word on the status as it stands ("approved by the client"); it goes when the status changes. */
+  status_note: string | null;
   lines: WallTakeoffLine[];
 }
 
@@ -177,6 +180,8 @@ export interface WallSignageItem {
   content: string | null;
   /** "Arrived" is arrival at the Miami warehouse, before the pallet ships. */
   arrival: "in_production" | "not_arrived" | "arrived" | "arrived_with_error" | "shipped_to_client";
+  /** How many of it are made: a whole number from 1. */
+  quantity: number;
   created_by: string | null;
   created_at: string;
 }

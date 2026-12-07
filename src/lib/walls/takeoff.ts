@@ -45,3 +45,13 @@ export function canUntick(line: WallTakeoffLine, access: WallAccess): boolean {
   if (!access.member || line.checked_at === null) return false;
   return access.admin || (line.checked_by !== null && line.checked_by === access.membershipId);
 }
+
+/**
+ * The quiet line under the status: "Approved since 1 Dec by Kelcy Batista ·
+ * 1 take-off file added since". A status brought over from the prototype was
+ * said by nobody here, and the line names nobody.
+ */
+export function statusLine(status: unknown, since: string, who: string | null, added: number): string {
+  const said = `${takeoffStatusLabel(status)} since ${since}${who ? ` by ${who}` : ""}`;
+  return added > 0 ? `${said} · ${added} take-off file${added === 1 ? "" : "s"} added since` : said;
+}

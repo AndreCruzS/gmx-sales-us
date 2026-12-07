@@ -3,12 +3,13 @@
 // A DRAWER'S DOCUMENTS, as a grid. One cell per DOCUMENT, showing its newest
 // version: a picture as its thumbnail (the small copy the browser made at
 // upload, never the original), a PDF as its first page with a "PDF" mark,
-// anything else as a named tile. A document with more than one version carries
+// anything else as a named tile. A photograph fills its square; a page and a
+// sign's artwork are shown whole (files.ts, shownWhole). A document with more than one version carries
 // its number. A tap opens the document.
 
 import { useEffect, useMemo, useState } from "react";
 import { signedUrls } from "@/lib/walls/data";
-import { extOf, neighbours, sizeLabel, type WallDocument } from "@/lib/walls/files";
+import { extOf, neighbours, shownWhole, sizeLabel, type WallDocument } from "@/lib/walls/files";
 import { isPdf } from "@/lib/walls/pdf";
 import { WallDocumentView } from "./wall-document";
 
@@ -73,7 +74,7 @@ export function WallFileGrid({
                 type="button"
                 className="dw-file"
                 data-kind={f.thumb_path ? "image" : "tile"}
-                data-pdf={(f.thumb_path && isPdf(f.mime_type)) || undefined}
+                data-whole={(f.thumb_path && shownWhole(f)) || undefined}
                 title={f.file_name}
                 onClick={() => setOpenId(d.docId)}
               >

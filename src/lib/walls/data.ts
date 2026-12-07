@@ -204,6 +204,11 @@ export async function setTakeoffStatus(wallId: string, status: TakeoffStatus): P
   must(await db().rpc("wall_takeoff_status", { p_wall_id: wallId, p_status: status }));
 }
 
+/** A word on where the take-off stands; empty clears it. It goes when the status changes. */
+export async function setTakeoffNote(wallId: string, note: string | null): Promise<void> {
+  must(await db().rpc("wall_takeoff_note", { p_wall_id: wallId, p_note: note ?? "" }));
+}
+
 /** Ticks an approval line, or takes the tick back. */
 export async function tickTakeoffLine(lineId: string, checked: boolean): Promise<void> {
   must(await db().rpc("wall_takeoff_tick", { p_line_id: lineId, p_checked: checked }));
@@ -250,6 +255,7 @@ export async function saveSignageItem(
     height_in: number | null;
     content: string | null;
     arrival: string;
+    quantity: number;
   }>,
 ): Promise<void> {
   must(await db().rpc("wall_signage_save", { p_wall_id: wallId, p_item_id: itemId as string, p_patch: patch }));

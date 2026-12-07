@@ -185,6 +185,35 @@ describe("renderWallEvent", () => {
       ),
     ).toBe("Alex Mattos set the take-off back to Revising, clearing 1 approval (Leadership)");
   });
+  it("a word written on where the take-off stands, and the status change that drops it", () => {
+    expect(
+      line(ev("takeoff_note_set", { params: { note: "Approved by the client", status: "approved" } })),
+    ).toBe("Alex Mattos noted on the take-off: “Approved by the client”");
+    expect(line(ev("takeoff_note_set", { params: { note: null, status: "approved" } }))).toBe(
+      "Alex Mattos cleared the note on the take-off",
+    );
+    expect(
+      line(
+        ev("takeoff_status_set", {
+          params: {
+            from: "approved",
+            to: "revising",
+            cleared: [{ label: "Leadership", by: "m-gabi" }],
+            note: "Approved by the client",
+          },
+        }),
+      ),
+    ).toBe(
+      "Alex Mattos set the take-off back to Revising, clearing 1 approval (Leadership), dropping its note “Approved by the client”",
+    );
+    expect(
+      line(
+        ev("takeoff_status_set", {
+          params: { from: "revising", to: "approved", cleared: [], note: "Waiting for the store" },
+        }),
+      ),
+    ).toBe("Alex Mattos set the take-off to Approved, dropping its note “Waiting for the store”");
+  });
   it("an approval line ticked and taken back", () => {
     const params = { action: "Approved by", label: "Architecture" };
     expect(line(ev("takeoff_ticked", { params }))).toBe("Alex Mattos ticked “Approved by · Architecture”");
@@ -273,6 +302,18 @@ describe("renderWallEvent", () => {
     ).toBe(
       "Alex Mattos changed the sign “Decking aisle”: label “Decking aisle” → “Decking”, render number — → “R-3”, type “Metal Plaque” → “Floor Sticker”, width — → 240″, height 14.94″ → —, content, arrival In production → Arrived",
     );
+  });
+  it("how many of a sign", () => {
+    expect(
+      line(
+        ev("signage_changed", {
+          params: {
+            label: "Species plaques",
+            fields: { quantity: { from: 1, to: 12 }, height_in: { from: null, to: 4 }, content: { from: null, to: "x" } },
+          },
+        }),
+      ),
+    ).toBe("Alex Mattos changed the sign “Species plaques”: height — → 4″, quantity 1 → 12, content");
   });
   it("a step that is no longer defined still reads", () => {
     expect(line(ev("step_reopened", { step_no: 9 }))).toBe("Alex Mattos reopened step 9");
@@ -461,5 +502,42 @@ describe("the prototype's files in the history", () => {
     expect(
       renderWallEvent(ev("files_imported", { actor_id: null, params: { documents: 0, surfaces: 1 } }), ctx),
     ).toBe("Brought over 1 surface from the prototype");
+  });
+});
+
+describe("the prototype's step data in the history", () => {
+  const imported = (params: Record<string, unknown>) =>
+    renderWallEvent(ev("steps_imported", { actor_id: null, params }), ctx);
+  it("says everything a wall received, in the order of the steps", () => {
+    expect(
+      imported({
+        source: "display-walls-prototype",
+        takeoff: "approved",
+        ticks: 4,
+        signs: 5,
+        artwork: 5,
+        delivery: true,
+        installation: true,
+        deadline: { from: "2026-12-04", to: "2026-12-09" },
+      }),
+    ).toBe(
+      "Brought over from the prototype: the take-off as Approved, 4 approvals, 5 signs, the delivery, the installation, the deadline moved to 9 Dec 2026",
+    );
+  });
+  it("names only what came", () => {
+    expect(imported({ ticks: 1 })).toBe("Brought over from the prototype: 1 approval");
+    expect(imported({ signs: 1, artwork: 1 })).toBe("Brought over from the prototype: 1 sign");
+    expect(imported({ delivery: true })).toBe("Brought over from the prototype: the delivery");
+    expect(imported({ deadline: { from: "2026-12-02", to: null } })).toBe(
+      "Brought over from the prototype: the deadline cleared",
+    );
+  });
+  it("keeps the words typed under an approval", () => {
+    expect(imported({ takeoff: "approved", approved_note: "APROVADO PELO CLIENTE" })).toBe(
+      "Brought over from the prototype: the take-off as Approved (“APROVADO PELO CLIENTE”)",
+    );
+  });
+  it("says so when a line carries nothing", () => {
+    expect(imported({ source: "display-walls-prototype" })).toBe("Brought over nothing from the prototype");
   });
 });

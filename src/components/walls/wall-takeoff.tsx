@@ -10,10 +10,21 @@
 // approval of a take-off that is being redone is stale, and the page says so
 // before it happens. The team keeps the list: adds a line, renames one, names
 // who signs it, removes it.
+//
+// Under the status, A NOTE: one optional line on the status as it stands
+// ("approved by the client" — the approval lines are the house's teams, and
+// say nothing of the client). It saves when the field is left, and goes when
+// the status changes; the history keeps what it said.
 
 import { useState } from "react";
 import { ChipSelect } from "@/components/chip-select";
-import { removeTakeoffLine, saveTakeoffLine, setTakeoffStatus, tickTakeoffLine } from "@/lib/walls/data";
+import {
+  removeTakeoffLine,
+  saveTakeoffLine,
+  setTakeoffNote,
+  setTakeoffStatus,
+  tickTakeoffLine,
+} from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
 import { addedSince, canWriteStep } from "@/lib/walls/steps";
@@ -22,6 +33,7 @@ import {
   canTick,
   canUntick,
   lineName,
+  statusLine,
   takeoffStatusLabel,
   tickedCount,
   type TakeoffStatus,
@@ -63,14 +75,17 @@ export function WallTakeoffFields({
       .map((p) => ({ id: p.membership_id, label: personName(p.membership_id, people) }))
       .sort((a, b) => a.label.localeCompare(b.label));
 
-  async function run(fn: () => Promise<void>) {
+  // `keep` leaves a line being written as it is: the note saves beside it.
+  async function run(fn: () => Promise<void>, keep = false) {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       await fn();
-      setDraft(null);
-      setAsking(null);
+      if (!keep) {
+        setDraft(null);
+        setAsking(null);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "That did not save");
     } finally {
@@ -132,10 +147,32 @@ export function WallTakeoffFields({
       )}
       {takeoff.status_at && (
         <p className="t-hint">
-          {takeoffStatusLabel(takeoff.status)} since {shortDate(takeoff.status_at)} by{" "}
-          {personName(takeoff.status_by, people)}
-          {since > 0 && ` · ${since} take-off file${since === 1 ? "" : "s"} added since`}
+          {statusLine(
+            takeoff.status,
+            shortDate(takeoff.status_at),
+            takeoff.status_by ? personName(takeoff.status_by, people) : null,
+            since,
+          )}
         </p>
+      )}
+      {canWrite ? (
+        <label className="dw-field dw-takeoff-note">
+          <span className="dw-label">Note</span>
+          <input
+            type="text"
+            className="field"
+            maxLength={500}
+            key={`${takeoff.status}-${takeoff.status_note ?? ""}`}
+            defaultValue={takeoff.status_note ?? ""}
+            placeholder="A word on this status: approved by the client, waiting for a measure…"
+            onBlur={(e) => {
+              const next = e.target.value.trim() || null;
+              if (next !== takeoff.status_note) void run(() => setTakeoffNote(wall.id, next), true);
+            }}
+          />
+        </label>
+      ) : (
+        takeoff.status_note && <p className="dw-own-line dw-notes-read">“{takeoff.status_note}”</p>
       )}
 
       <h4 className="dw-label dw-lines-head">
