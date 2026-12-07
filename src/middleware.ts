@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { gate } from "@/lib/supabase/gate";
+import { INVITE_COOKIE, gate } from "@/lib/supabase/gate";
 import { wallOnlyFromJwt } from "@/lib/supabase/jwt";
 
 // Session refresh + auth gate. The offline SYNC path never passes through
@@ -52,6 +52,7 @@ export async function middleware(request: NextRequest) {
     signedIn: user !== null,
     code,
     wallOnly,
+    invite: request.cookies.get(INVITE_COOKIE)?.value ?? null,
   });
 
   if (decision.kind === "exchange") {

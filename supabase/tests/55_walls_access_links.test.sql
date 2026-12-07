@@ -80,9 +80,9 @@ reset role;
 select tests.clear_auth();
 select is(
   has_function_privilege('authenticated', 'public.wall_link_peek(text)', 'execute')
-    or has_function_privilege('authenticated', 'public.wall_link_take(text, uuid)', 'execute')
+    or has_function_privilege('authenticated', 'public.wall_link_take(text, uuid, uuid)', 'execute')
     or has_function_privilege('anon', 'public.wall_link_peek(text)', 'execute')
-    or has_function_privilege('anon', 'public.wall_link_take(text, uuid)', 'execute')
+    or has_function_privilege('anon', 'public.wall_link_take(text, uuid, uuid)', 'execute')
     or has_function_privilege('anon', 'public.wall_link_issue(text, uuid, text)', 'execute'),
   false, 'no visitor and no signed-in person looks at a link or takes one up');
 select is(
@@ -101,9 +101,12 @@ select is(
      from (select wall_link_peek(pg_temp.h('h2')) as j) x),
   array['invitation', 'link.new@example.com', 'Gabriela Sousa', 'none', 'Design / Rendering'],
   'the newest one says what it is for, and that the address has no login yet');
+reset role;
 select is(
-  (select count(*) from wall_access_links where used_at is not null), 0::bigint,
+  (select count(*) from wall_access_links
+    where token_hash in (pg_temp.h('h1'), pg_temp.h('h2')) and used_at is not null), 0::bigint,
   'looking at a link spends nothing');
+set local role service_role;
 
 -- ── Taking it up ─────────────────────────────────────────────────────────────
 
@@ -225,7 +228,9 @@ select lives_ok(
   'and says it went');
 reset role;
 insert into auth.sessions (id, user_id)
-select gen_random_uuid(), m.user_id from memberships m where m.id = 'c0000000-0000-0000-0000-000000000022';
+select v.id, m.user_id from memberships m,
+       (values ('e5500000-0000-0000-0000-0000000000a1'::uuid), ('e5500000-0000-0000-0000-0000000000a2'::uuid)) as v(id)
+ where m.id = 'c0000000-0000-0000-0000-000000000022';
 set local role service_role;
 select is(
   (select array[j ->> 'kind', j ->> 'login'] from (select wall_link_peek(pg_temp.h('h6')) as j) x),
@@ -235,13 +240,15 @@ select throws_ok(
   '42501', null, 'somebody else''s login does not take it up');
 select lives_ok(
   $$ select wall_link_take(pg_temp.h('h6'),
-       (select user_id from public.memberships where id = 'c0000000-0000-0000-0000-000000000022')) $$,
+       (select user_id from public.memberships where id = 'c0000000-0000-0000-0000-000000000022'),
+       'e5500000-0000-0000-0000-0000000000a2') $$,
   'hers does');
 reset role;
 select is(
-  (select count(*) from auth.sessions s join memberships m on m.user_id = s.user_id
+  (select array_agg(s.id::text) from auth.sessions s join memberships m on m.user_id = s.user_id
     where m.id = 'c0000000-0000-0000-0000-000000000022'),
-  0::bigint, 'and whoever was signed in as her is signed out');
+  array['e5500000-0000-0000-0000-0000000000a2'],
+  'and whoever else was signed in as her is signed out: only the session she took it up with stays');
 select ok(
   (select used_at is not null from wall_access_links where token_hash = pg_temp.h('h6')),
   'the link is spent');

@@ -320,8 +320,11 @@ end;
 $$;
 
 -- Lets the person in and spends the link, together. The login must be the one
--- the link was mailed to.
-create or replace function public.wall_link_take(p_token_hash text, p_user uuid)
+-- the link was mailed to. `p_keep_session` is the session the person is
+-- taking a sign-in link up WITH (they came back from Google): every other
+-- session of that login ends, that one stays.
+create or replace function public.wall_link_take(
+  p_token_hash text, p_user uuid, p_keep_session uuid default null)
 returns jsonb
 language plpgsql
 security definer
@@ -378,7 +381,8 @@ begin
       raise exception '%', dead using errcode = '23514';
     end if;
     -- Whoever was signed in with the old password is signed out.
-    delete from auth.sessions s where s.user_id = p_user;
+    delete from auth.sessions s
+     where s.user_id = p_user and (p_keep_session is null or s.id <> p_keep_session);
     insert into public.wall_people_log (org_id, actor_id, kind, membership_id, email, params)
     values (l.org_id, null, 'signed_in_by_link', v_m, l.email, jsonb_build_object('sent_by', l.created_by));
   end if;
@@ -590,7 +594,7 @@ grant execute on function
   public.wall_added_mail(uuid, text)
   to authenticated;
 -- The invited person has no session: these are for the server's own key only.
-revoke all on function public.wall_link_peek(text), public.wall_link_take(text, uuid)
+revoke all on function public.wall_link_peek(text), public.wall_link_take(text, uuid, uuid)
   from public, anon, authenticated;
-grant execute on function public.wall_link_peek(text), public.wall_link_take(text, uuid)
+grant execute on function public.wall_link_peek(text), public.wall_link_take(text, uuid, uuid)
   to service_role;

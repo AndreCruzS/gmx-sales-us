@@ -9531,6 +9531,11 @@ textarea.pkd-select {
   gap: 4px 14px;
 }
 
+/* an invitation whose e-mail did not go says so in the alert colour */
+.dw-people .dw-line-who[data-failed] {
+  color: var(--terra);
+}
+
 /* The word on the take-off's status: one line, no wider than a sentence. */
 .dw-takeoff-note {
   max-width: 70ch;
@@ -10664,4 +10669,79 @@ textarea.pkd-select {
   font-size: var(--text-xs);
   color: var(--muted);
   white-space: nowrap;
+}
+
+/* THE INVITATION'S LINK — the page it opens (src/app/invite/[token]). The
+   login page's column, with the app's own language: an eyebrow in the data
+   face, the title in the wide face with one stroke of the highlighter, facts
+   on hairlines, two pills. */
+.invite-block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.invite-eyebrow {
+  font-family: var(--font-data);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.invite-title {
+  align-self: flex-start;
+  margin-top: -8px;
+  padding-bottom: 14px;
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--graphite);
+  background: linear-gradient(var(--signal), var(--signal)) left bottom / 56px 6px no-repeat;
+}
+.invite-lead {
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  color: var(--ink);
+}
+.invite-facts {
+  border-top: var(--rule-strong);
+}
+.invite-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--sand);
+}
+.invite-facts dt {
+  font-family: var(--font-data);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.invite-facts dd {
+  font-size: var(--text-base);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.invite-facts .invite-fig {
+  font-family: var(--font-data);
+}
+.invite-show {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  padding: 6px 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--graphite);
+  text-decoration: underline;
+}
+.invite-error {
+  font-size: var(--text-md);
+  color: var(--terra);
 }

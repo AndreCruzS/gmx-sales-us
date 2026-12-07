@@ -25,9 +25,21 @@ export function safeNext(raw: string | null | undefined): string | null {
   return raw;
 }
 
+// THE INVITATION'S LINK (2026-12-07). `/invite/<token>` is the one page besides
+// login a stranger may open: whoever holds the link holds the mailbox it was
+// sent to, and has no session yet. Its three server routes are open the same
+// way; each checks the link itself. When the person chooses Google, the
+// sign-in service may bring them back to the front page instead of the link's
+// page; the link they were taking up is remembered in a cookie, and from the
+// two places Google can leave them they are sent on to it.
+/** What a link's token looks like: 32 bytes in base64url. Nothing else is ever put in a path. */
+export const INVITE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** The cookie that remembers, for ten minutes, the link being taken up with Google. */
+export const INVITE_COOKIE = "mx_invite";
+
 export type GateDecision =
   | { kind: "pass" }
-  | { kind: "redirect"; pathname: "/" | "/login" | "/walls"; next?: string }
+  | { kind: "redirect"; pathname: "/" | "/login" | "/walls" | `/invite/${string}`; next?: string }
   | { kind: "exchange" };
 
 export function gate(req: {
@@ -39,9 +51,21 @@ export function gate(req: {
    *  nothing else. The database refuses them the rest; this keeps them from
    *  landing on screens that would only be empty. */
   wallOnly?: boolean;
+  /** The link being taken up with Google, from its cookie. */
+  invite?: string | null;
 }): GateDecision {
   const isLogin = req.pathname.startsWith("/login");
+  const isInvite = req.pathname.startsWith("/invite/") || req.pathname.startsWith("/api/walls/invite/");
   if (!req.signedIn && req.code) return { kind: "exchange" };
+  if (!req.signedIn && isInvite) return { kind: "pass" };
+  if (
+    req.signedIn &&
+    req.invite &&
+    INVITE_TOKEN.test(req.invite) &&
+    (req.pathname === "/" || req.pathname === "/walls")
+  ) {
+    return { kind: "redirect", pathname: `/invite/${req.invite}` };
+  }
   if (!req.signedIn && !isLogin) {
     return req.pathname.startsWith("/oauth/")
       ? { kind: "redirect", pathname: "/login", next: req.pathname + req.search }
@@ -53,7 +77,8 @@ export function gate(req: {
     const inside =
       req.pathname === "/walls" ||
       req.pathname.startsWith("/walls/") ||
-      req.pathname.startsWith("/api/walls/");
+      req.pathname.startsWith("/api/walls/") ||
+      isInvite;
     // The files a page is made of (icons, the manifest) are nobody's secret.
     // Only those: a dot at the end of any other path opens nothing.
     const file = /^\/(icons\/)?[^/]+\.[a-z0-9]{2,5}$/i.test(req.pathname);

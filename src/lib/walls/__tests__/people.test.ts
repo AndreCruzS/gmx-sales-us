@@ -3,7 +3,6 @@ import {
   canKeepPeople,
   emailProblem,
   inviteMessage,
-  inviteResultLine,
   lastAdmin,
   roleLine,
   teamsLine,
@@ -115,18 +114,6 @@ describe("the line under somebody's name", () => {
     );
     expect(whoLine(person({ role: "admin", signed_in_at: "2026-12-06T15:00:00Z" }), now)).toBe(
       "kelcy@maximowood.com · signed in 6 Dec · admin in Maximo Channel",
-    );
-  });
-});
-
-describe("what the admin is told after inviting", () => {
-  it("says somebody with a login is in at once", () => {
-    expect(inviteResultLine("added", "tj@gmxgroup.com")).toBe("tj@gmxgroup.com is in Display Walls now.");
-  });
-
-  it("says somebody with no login has to sign in first", () => {
-    expect(inviteResultLine("invited", "kelly@example.com")).toBe(
-      "kelly@example.com is invited, and is in the first time they sign in with Google. Nothing was e-mailed: send them the words below.",
     );
   });
 });

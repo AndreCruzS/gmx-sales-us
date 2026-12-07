@@ -3,10 +3,12 @@
 // PEOPLE — who is in Display Walls, kept by the module's admin.
 //
 // She INVITES somebody by e-mail, with their teams and whether they are an
-// admin of the module too. Somebody who already has a login is in at once.
-// Somebody who has none is in the first time they sign in with Google at that
-// address;
-// nothing is e-mailed from here, so the page hands her the words to send.
+// admin of the module too, and THE APP E-MAILS THEM (design 2026-12-07).
+// Somebody who already has a login is in at once and is told. Somebody who has
+// none gets an invitation with a link that lets them in — by Google or with a
+// password they set — once, for seven days. The link is never shown here: it
+// travels by e-mail only. If an e-mail does not go, the page says why and the
+// invitation stands; "Send again" makes a new link.
 // Under it, the people of the module — each with their teams, changed in
 // place — and the invitations nobody has taken up yet.
 //
@@ -22,19 +24,19 @@ import {
   fetchRoster,
   invitePerson,
   removeMember,
+  sendLink,
   setMemberRoles,
 } from "@/lib/walls/data";
 import { shortDate } from "@/lib/walls/format";
+import { invitationStateLine, inviteOutcomeLine, type InviteOutcome } from "@/lib/walls/invite-link";
 import {
   canKeepPeople,
   emailProblem,
   inviteMessage,
-  inviteResultLine,
   lastAdmin,
   roleLine,
   toggled,
   whoLine,
-  type InviteStatus,
   type Roster,
   type RosterPerson,
   type RosterTeam,
@@ -117,7 +119,8 @@ export function WallPeople() {
   const [name, setName] = useState("");
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [admin, setAdmin] = useState(false);
-  const [said, setSaid] = useState<{ status: InviteStatus; email: string } | null>(null);
+  // What happened to the last thing sent: an invitation, an addition, a link.
+  const [said, setSaid] = useState<string | null>(null);
 
   const [edit, setEdit] = useState<Edit | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
@@ -213,6 +216,26 @@ export function WallPeople() {
         <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEdit(null)}>
           Cancel
         </button>
+        {p.role === "wall" && (
+          <button
+            type="button"
+            className="dw-link"
+            disabled={busy}
+            title="For somebody who forgot their password: a link by e-mail that lets them set a new one"
+            onClick={() =>
+              run(async () => {
+                const r = await sendLink({ membershipId: p.membership_id });
+                setSaid(
+                  r.mailed
+                    ? `A sign-in link was e-mailed to ${r.email}. It is good for 7 days.`
+                    : `The sign-in link did not go to ${r.email}: ${r.mailError ?? "unknown reason"}.`,
+                );
+              })
+            }
+          >
+            Send a sign-in link
+          </button>
+        )}
         {!p.you &&
           !lastAdmin(people, p) &&
           (asking === p.membership_id ? (
@@ -250,8 +273,8 @@ export function WallPeople() {
       </header>
       <p className="t-hint dw-people-lead">
         A team does the work of its own step. An admin runs every step, finishes projects and keeps this list.
-        Somebody on no team reads everything, comments and adds documents. Whoever comes in through an invitation
-        signs in with Google at the address you invite, and sees Display Walls and nothing else of Maximo Channel.
+        Somebody on no team reads everything, comments and adds documents. Whoever you invite gets an e-mail with a
+        link that lets them in, and sees Display Walls and nothing else of Maximo Channel.
       </p>
 
       <section className="dw-own" aria-label="Invite somebody">
@@ -266,8 +289,13 @@ export function WallPeople() {
             }
             const to = email.trim().toLowerCase();
             void run(async () => {
-              const status = await invitePerson({ email: to, fullName: name.trim() || null, teamIds, isAdmin: admin });
-              setSaid({ status, email: to });
+              const outcome: InviteOutcome = await invitePerson({
+                email: to,
+                fullName: name.trim() || null,
+                teamIds,
+                isAdmin: admin,
+              });
+              setSaid(inviteOutcomeLine(outcome));
               setCopied(null);
               setEmail("");
               setName("");
@@ -317,15 +345,7 @@ export function WallPeople() {
         </form>
         {said && (
           <div className="dw-people-said" role="status">
-            <p>{inviteResultLine(said.status, said.email)}</p>
-            {said.status === "invited" && (
-              <>
-                <p className="dw-people-words">{inviteMessage(said.email, window.location.origin)}</p>
-                <button type="button" className="dw-link" onClick={() => copy("said", said.email)}>
-                  {copied === "said" ? "Copied" : "Copy the words"}
-                </button>
-              </>
-            )}
+            <p>{said}</p>
           </div>
         )}
         {error && (
@@ -388,6 +408,9 @@ export function WallPeople() {
                     <span className="dw-line-who">
                       {i.email} · invited {shortDate(i.created_at)}
                     </span>
+                    <span className="dw-line-who" data-failed={i.email_error !== null || undefined}>
+                      {invitationStateLine(i)}
+                    </span>
                   </div>
                   <div className="dw-people-row-actions">
                     {asking === i.id ? (
@@ -400,8 +423,8 @@ export function WallPeople() {
                           onClick={() =>
                             run(async () => {
                               await cancelInvitation(i.id);
-                              // the notice above spoke of this invitation: it is no longer true
-                              setSaid((s) => (s?.email === i.email ? null : s));
+                              // the notice above may have spoken of this invitation: it is no longer true
+                              setSaid(null);
                             })
                           }
                         >
@@ -413,7 +436,29 @@ export function WallPeople() {
                       </span>
                     ) : (
                       <>
-                        <button type="button" className="dw-link" onClick={() => copy(i.id, i.email)}>
+                        <button
+                          type="button"
+                          className="dw-link"
+                          disabled={busy}
+                          onClick={() =>
+                            run(async () => {
+                              const r = await sendLink({ invitationId: i.id });
+                              setSaid(
+                                r.mailed
+                                  ? `The invitation was e-mailed to ${r.email} again. The link in the earlier message no longer works.`
+                                  : `The invitation did not go to ${r.email}: ${r.mailError ?? "unknown reason"}.`,
+                              );
+                            })
+                          }
+                        >
+                          Send again
+                        </button>
+                        <button
+                          type="button"
+                          className="dw-link"
+                          title="Words to send yourself: signing in with Google at this address also takes the invitation up"
+                          onClick={() => copy(i.id, i.email)}
+                        >
                           {copied === i.id ? "Copied" : "Copy the words"}
                         </button>
                         <button
