@@ -31,9 +31,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A NAMED version, not `latest`: asking GitHub which release is the
+      # latest is an unauthenticated call that gets rate-limited, and the job
+      # then fails in five seconds with nothing wrong in the code (2026-12-07).
+      # This is the release the job was passing with that day; raise it on
+      # purpose, with the suites watched.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
 
       # Starts local Postgres, applies supabase/migrations, runs supabase/seed.sql
       - name: Start database
