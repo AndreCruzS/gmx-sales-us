@@ -9474,6 +9474,11 @@ textarea.pkd-select {
   color: var(--ink);
 }
 
+/* The word on the take-off's status: one line, no wider than a sentence. */
+.dw-takeoff-note {
+  max-width: 70ch;
+}
+
 /* The sign pieces reuse the surfaces' blocks; the count sits above them. */
 .dw-signage-count {
   font-family: var(--font-fig);
@@ -10016,12 +10021,13 @@ textarea.pkd-select {
   height: 100%;
   object-fit: cover;
 }
-/* A page is shown WHOLE, on paper: cropped to a square, a wide sheet is a few
-   letters of its title and a tall one is its middle. */
-.dw-file[data-pdf] {
+/* A page and a sign's artwork are shown WHOLE, on paper: cropped to a square,
+   a wide sheet is a few letters of its title, a tall one is its middle, and a
+   banner loses the ends of its words. */
+.dw-file[data-whole] {
   background: var(--wash);
 }
-.dw-file[data-pdf] img {
+.dw-file[data-whole] img {
   object-fit: contain;
 }
 .dw-file[data-kind="tile"] {

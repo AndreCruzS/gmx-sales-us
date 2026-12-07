@@ -132,6 +132,15 @@ export function pickUploads<T extends Picked>(files: T[], kind: WallFileKind): {
   return { take, skipped };
 }
 
+/**
+ * A thumbnail shown WHOLE on its square, not cropped to fill it: a page (a
+ * wide sheet cropped is a few letters of its title) and a sign's artwork (a
+ * banner cropped loses the ends of its words). A photograph fills the square.
+ */
+export function shownWhole(file: { kind: WallFileKind; mime_type: string }): boolean {
+  return file.mime_type === "application/pdf" || file.kind === "signage_art";
+}
+
 export function isImage(mime: string): boolean {
   return mime.startsWith("image/");
 }

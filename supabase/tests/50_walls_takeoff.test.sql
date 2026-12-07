@@ -45,7 +45,7 @@ select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 insert into _w select 'a', wall_create('d0000000-0000-0000-0000-000000000001');
 select is(
   (select wall_detail((select id from _w where k = 'a')) -> 'takeoff'),
-  '{"status": "revising", "status_at": null, "status_by": null, "lines": []}'::jsonb,
+  '{"status": "revising", "status_at": null, "status_by": null, "status_note": null, "lines": []}'::jsonb,
   'a new wall has a take-off being revised, with no line yet');
 
 select wall_step_action((select id from _w where k = 'a'), 5, 'start');

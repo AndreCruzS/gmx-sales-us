@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { TAKEOFF_STATUSES, canTick, canUntick, lineName, takeoffStatusLabel, tickedCount } from "../takeoff";
+import {
+  TAKEOFF_STATUSES,
+  canTick,
+  canUntick,
+  lineName,
+  statusLine,
+  takeoffStatusLabel,
+  tickedCount,
+} from "../takeoff";
 import type { WallAccess, WallTakeoffLine } from "../types";
 
 const access = (over: Partial<WallAccess>): WallAccess => ({
@@ -70,5 +78,23 @@ describe("an approval line", () => {
     const imported = line({ checked_at: "2026-11-20T00:00:00Z", checked_by: null, checked_name: "Keicy" });
     expect(canUntick(imported, access({}))).toBe(false);
     expect(canUntick(imported, access({ admin: true }))).toBe(true);
+  });
+});
+
+describe("the line under the take-off's status", () => {
+  it("says since when and who said it", () => {
+    expect(statusLine("approved", "1 Dec", "Kelcy Batista", 0)).toBe("Approved since 1 Dec by Kelcy Batista");
+    expect(statusLine("revising", "3 Dec", "Kelcy Batista", 0)).toBe("Revising since 3 Dec by Kelcy Batista");
+  });
+
+  it("names nobody for a status brought over from the prototype: nobody here said it", () => {
+    expect(statusLine("approved", "1 Dec", null, 0)).toBe("Approved since 1 Dec");
+  });
+
+  it("says when take-off files were added after the approval", () => {
+    expect(statusLine("approved", "1 Dec", "Kelcy Batista", 1)).toBe(
+      "Approved since 1 Dec by Kelcy Batista · 1 take-off file added since",
+    );
+    expect(statusLine("approved", "1 Dec", null, 2)).toBe("Approved since 1 Dec · 2 take-off files added since");
   });
 });

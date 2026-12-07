@@ -119,6 +119,27 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       const what = [n(p.documents, "document"), n(p.surfaces, "surface")].filter(Boolean).join(" and ");
       return `Brought over ${what || "nothing"} from the prototype`;
     }
+    case "steps_imported": {
+      // Written by the import of what the prototype kept inside each step,
+      // once a wall, in the order of the steps.
+      const n = (v: unknown, one: string) => {
+        const k = Number(v ?? 0);
+        return k > 0 ? `${k} ${one}${k === 1 ? "" : "s"}` : "";
+      };
+      const note = p.approved_note ? ` (“${String(p.approved_note)}”)` : "";
+      const deadline = p.deadline as { to?: unknown } | undefined;
+      const what = [
+        p.takeoff ? `the take-off as ${takeoffStatusLabel(p.takeoff)}${note}` : "",
+        n(p.ticks, "approval"),
+        n(p.signs, "sign"),
+        p.delivery ? "the delivery" : "",
+        p.installation ? "the installation" : "",
+        deadline ? (deadline.to ? `the deadline moved to ${fullDate(String(deadline.to))}` : "the deadline cleared") : "",
+      ].filter(Boolean);
+      return what.length
+        ? `Brought over from the prototype: ${what.join(", ")}`
+        : "Brought over nothing from the prototype";
+    }
     case "step_started":
       // Started by hand, the step is its starter's when nobody had it.
       return p.auto === false
@@ -197,15 +218,21 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return `${who} changed the installation: ${clauses.join(", ") || "nothing"}`;
     }
     case "takeoff_status_set": {
-      if (p.to !== "revising") return `${who} set the take-off to ${takeoffStatusLabel(p.to)}`;
+      // The word written on the status that was goes with it; the line keeps what it said.
+      const dropped = p.note ? `, dropping its note “${String(p.note)}”` : "";
+      if (p.to !== "revising") return `${who} set the take-off to ${takeoffStatusLabel(p.to)}${dropped}`;
       // Going back to Revising clears the approvals given to the take-off as it was.
       const cleared = Array.isArray(p.cleared) ? (p.cleared as { label?: unknown }[]) : [];
       const names = cleared.map((c) => String(c.label ?? "")).filter(Boolean);
       const and = cleared.length
         ? `, clearing ${cleared.length} approval${cleared.length === 1 ? "" : "s"}${names.length ? ` (${names.join(", ")})` : ""}`
         : "";
-      return `${who} set the take-off back to Revising${and}`;
+      return `${who} set the take-off back to Revising${and}${dropped}`;
     }
+    case "takeoff_note_set":
+      return p.note
+        ? `${who} noted on the take-off: “${String(p.note)}”`
+        : `${who} cleared the note on the take-off`;
     case "takeoff_ticked":
       return `${who} ticked “${lineName(p)}”`;
     case "takeoff_unticked": {
@@ -265,6 +292,7 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
         const c = f[key];
         if (c) clauses.push(`${word} ${inches(c.from as number | null)} → ${inches(c.to as number | null)}`);
       }
+      if (f.quantity) clauses.push(`quantity ${String(f.quantity.from ?? "—")} → ${String(f.quantity.to ?? "—")}`);
       if (f.content) clauses.push("content");
       if (f.arrival) clauses.push(`arrival ${arrivalLabel(f.arrival.from)} → ${arrivalLabel(f.arrival.to)}`);
       return `${who} changed the sign “${signName(p)}”: ${clauses.join(", ") || "nothing"}`;
