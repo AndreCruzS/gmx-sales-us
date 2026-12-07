@@ -101,6 +101,6 @@ export const config = {
   // fetch the sign-in metadata unauthenticated; the session check would redirect
   // them to /login and swallow the 401 challenge they need to start OAuth.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|sw.js|manifest|api/hubspot/sync|api/hubspot/admin|api/email/sync|api/calendar/team/sync|api/mcp|\\.well-known).*)",
+    "/((?!_next/static|_next/image|favicon.ico|favicon.svg|apple-touch-icon.png|icon.svg|sw.js|manifest|api/hubspot/sync|api/hubspot/admin|api/email/sync|api/calendar/team/sync|api/mcp|\\.well-known).*)",
   ],
 };
