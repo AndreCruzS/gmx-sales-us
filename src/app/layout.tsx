@@ -1,13 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Anybody, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
 // THE MAXIMO WOOD FACES (spec 2026-11-28). Anybody is variable in width and
 // is set WIDE — that is the brand's voice in titles and key figures. Plex
-// Sans is for words, Plex Mono for data. next/font self-hosts all three.
-const anybody = Anybody({
-  subsets: ["latin"],
-  axes: ["wdth"],
+// Sans is for words, Plex Mono for data.
+//
+// THE FILES ARE IN THE REPOSITORY (src/fonts, 2026-12-07). They used to come
+// from Google Fonts at every build (next/font/google), and a build failed
+// whenever that fetch did — on Vercel and on GitHub alike. Now a build asks
+// nobody for them.
+const anybody = localFont({
+  src: "../fonts/anybody-latin-wdth-normal.woff2",
+  weight: "100 900",
+  style: "normal",
+  // The width axis: without this range `font-stretch` in the CSS does nothing.
+  declarations: [{ prop: "font-stretch", value: "50% 150%" }],
   display: "swap",
   variable: "--font-anybody",
   // next/font's automatic fallback is a metric-matched Arial, which is
@@ -16,15 +24,23 @@ const anybody = Anybody({
   adjustFontFallback: false,
   fallback: ["Arial Black", "Segoe UI Black", "Helvetica Neue", "system-ui", "sans-serif"],
 });
-const plexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const plexSans = localFont({
+  src: [
+    { path: "../fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/ibm-plex-sans-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-plex-sans",
 });
-const plexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const plexMono = localFont({
+  src: [
+    { path: "../fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/ibm-plex-mono-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/ibm-plex-mono-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-plex-mono",
 });
