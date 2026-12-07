@@ -11,6 +11,7 @@ import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ChipSelect } from "@/components/chip-select";
 import { PlusIcon, SearchIcon } from "@/components/icons";
+import { useOffline } from "@/components/offline-provider";
 import { Pager, usePaged, usePageSize } from "@/components/pager";
 import { personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
@@ -30,6 +31,7 @@ import {
   wallsInView,
 } from "@/lib/walls/logic";
 import type { WallStat } from "@/lib/walls/logic";
+import { canKeepPeople } from "@/lib/walls/people";
 import type { WallBoardRow } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallRailMini } from "./wall-rail";
@@ -49,6 +51,7 @@ const uniq = (values: (string | null)[]) =>
 
 export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
   const { access, defs, teams, people, board } = useWallShell();
+  const { profile } = useOffline();
   const pathname = usePathname();
   const [now] = useState(() => new Date());
   const [region, setRegion] = useState("");
@@ -117,12 +120,19 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
 
       <header className="dw-head">
         <h1 className="t-page">{priorityOnly ? "Priority" : "Projects"}</h1>
-        {canStartWall(access, defs) && (
-          <Link href="/walls/new" className="btn-secondary dw-new">
-            <PlusIcon size={15} strokeWidth={2.5} />
-            New project
-          </Link>
-        )}
+        <div className="dw-head-links">
+          {canKeepPeople(access, profile?.role) && (
+            <Link href="/walls/people" className="btn-secondary dw-new">
+              People
+            </Link>
+          )}
+          {canStartWall(access, defs) && (
+            <Link href="/walls/new" className="btn-secondary dw-new">
+              <PlusIcon size={15} strokeWidth={2.5} />
+              New project
+            </Link>
+          )}
+        </div>
       </header>
 
       {/* THE FIGURES ARE ALSO THE QUICKEST FILTER (Andre, 3 Dec): press one and

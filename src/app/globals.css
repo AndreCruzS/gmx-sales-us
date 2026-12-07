@@ -8979,6 +8979,13 @@ textarea.pkd-select {
 .dw-new {
   width: auto;
 }
+/* The board's ways out, side by side: People (for who keeps them), New project. */
+.dw-head-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .dw-btn {
   width: auto;
   min-height: 44px;
@@ -9472,6 +9479,56 @@ textarea.pkd-select {
 .dw-own-line {
   font-size: var(--text-md);
   color: var(--ink);
+}
+
+/* PEOPLE — who is in the module, for who keeps them. The lists take a
+   sentence's width; the words to send sit on paper, in the text face. */
+.dw-people-lead {
+  max-width: 70ch;
+}
+.dw-people .dw-lines {
+  max-width: 760px;
+}
+/* a heading and its count: a gap between them, on one baseline */
+.dw-people .dw-own-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+/* the address and the name side by side on the desk, one under the other on the phone */
+.dw-people .dw-fields {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  max-width: 640px;
+}
+.dw-people .dw-line-form {
+  max-width: 760px;
+}
+.dw-people-said {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 70ch;
+  font-size: var(--text-md);
+  color: var(--ink);
+}
+.dw-people-words {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--wash);
+  font-family: var(--font-text);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dw-people-row-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 14px;
 }
 
 /* The word on the take-off's status: one line, no wider than a sentence. */
