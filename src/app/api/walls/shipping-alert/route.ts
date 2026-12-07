@@ -111,6 +111,7 @@ export async function POST(req: Request) {
     documents: stepDocumentNames(detail.files ?? [], "shipping"),
     next: install ? `${install.name}${installerName ? `, with ${installerName}` : ""}` : null,
     link: `${new URL(req.url).origin}/walls/${wallId}`,
+    delivery: detail.delivery ?? null,
   });
 
   try {
