@@ -92,6 +92,28 @@ describe("composeMail", () => {
     });
   });
 
+  it("carries the brand's mark inside a message whose page shows it, and only then", async () => {
+    const plain = composeMail(settings, { to: ["rep@example.com"], subject: "s", text: "t", html: "<p>t</p>" });
+    expect("attachments" in plain).toBe(false);
+    const branded = composeMail(settings, {
+      to: ["rep@example.com"],
+      subject: "s",
+      text: "t",
+      html: '<img src="cid:maximo-badge" alt="Maximo">',
+    });
+    expect(branded.attachments).toHaveLength(1);
+    expect(branded.attachments?.[0]).toMatchObject({
+      cid: "maximo-badge",
+      contentType: "image/png",
+      contentDisposition: "inline",
+    });
+    // A real PNG, as nodemailer will send it.
+    const content = branded.attachments?.[0].content as Buffer;
+    expect(content.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    const sent = await nodemailer.createTransport({ jsonTransport: true }).sendMail(branded);
+    expect(JSON.parse(sent.message as unknown as string).attachments).toHaveLength(1);
+  });
+
   it("names each address once, however it was written", () => {
     const mail = composeMail(settings, {
       to: ["Rep@Example.com", "rep@example.com ", "", "installer@example.com"],

@@ -20,6 +20,7 @@
 // silently.
 
 import nodemailer from "nodemailer";
+import { MAIL_BADGE_CID, MAIL_BADGE_PNG_BASE64 } from "./badge";
 
 export interface MailSettings {
   user: string;
@@ -87,9 +88,24 @@ export function transportOptions(settings: MailSettings) {
   };
 }
 
-/** The message as nodemailer takes it: from the mailbox, each address once. */
+/**
+ * The message as nodemailer takes it: from the mailbox, each address once. A
+ * page that shows the brand's mark (template.ts) carries the picture inside
+ * the message, so it is there without the reader allowing pictures.
+ */
 export function composeMail(settings: MailSettings, m: MailMessage) {
   const to = [...new Set(m.to.map((a) => a.trim().toLowerCase()).filter(Boolean))];
+  const mark = m.html?.includes(`cid:${MAIL_BADGE_CID}`)
+    ? [
+        {
+          filename: "maximo.png",
+          content: Buffer.from(MAIL_BADGE_PNG_BASE64, "base64"),
+          contentType: "image/png",
+          contentDisposition: "inline" as const,
+          cid: MAIL_BADGE_CID,
+        },
+      ]
+    : null;
   return {
     from: { name: settings.fromName, address: settings.fromAddress },
     to,
@@ -97,6 +113,7 @@ export function composeMail(settings: MailSettings, m: MailMessage) {
     text: m.text,
     ...(m.html ? { html: m.html } : {}),
     ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+    ...(mark ? { attachments: mark } : {}),
   };
 }
 
