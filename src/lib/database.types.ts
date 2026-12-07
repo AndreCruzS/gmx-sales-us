@@ -10778,7 +10778,32 @@ export type Database = {
         Args: { p_patch: Json; p_wall_id: string }
         Returns: undefined
       }
+      wall_invitation_cancel: {
+        Args: { p_invitation_id: string }
+        Returns: undefined
+      }
+      wall_invite: {
+        Args: {
+          p_email: string
+          p_full_name: string
+          p_is_admin: boolean
+          p_team_ids: string[]
+        }
+        Returns: Json
+      }
       wall_me: { Args: never; Returns: Json }
+      wall_member_remove: {
+        Args: { p_membership_id: string }
+        Returns: undefined
+      }
+      wall_member_set: {
+        Args: {
+          p_is_admin: boolean
+          p_membership_id: string
+          p_team_ids: string[]
+        }
+        Returns: undefined
+      }
       wall_people: {
         Args: never
         Returns: {
@@ -10791,6 +10816,7 @@ export type Database = {
           team_ids: string[]
         }[]
       }
+      wall_roster: { Args: never; Returns: Json }
       wall_rendering_status: {
         Args: { p_status: string; p_wall_id: string }
         Returns: undefined

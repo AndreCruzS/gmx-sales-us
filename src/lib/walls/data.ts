@@ -24,6 +24,7 @@ import {
 import { makeCopies } from "./image";
 import { isPdf, makePdfCopies } from "./pdf";
 import type { RenderingStatus } from "./steps";
+import type { InviteStatus, Roster } from "./people";
 import type { TakeoffStatus } from "./takeoff";
 import type {
   WallAccess,
@@ -80,6 +81,49 @@ export async function fetchDetail(id: string): Promise<WallDetail | null> {
 
 export async function fetchPeople(): Promise<WallPerson[]> {
   return must(await db().rpc("wall_people")) as WallPerson[];
+}
+
+/** The module's people, the invitations still open and the teams: for who keeps the people. */
+export async function fetchRoster(): Promise<Roster> {
+  return must(await db().rpc("wall_roster")) as unknown as Roster;
+}
+
+/** Somebody with a login is in at once ("added"); somebody with none is in when they first sign in ("invited"). */
+export async function invitePerson(input: {
+  email: string;
+  fullName: string | null;
+  teamIds: string[];
+  isAdmin: boolean;
+}): Promise<InviteStatus> {
+  const r = must(
+    await db().rpc("wall_invite", {
+      p_email: input.email,
+      p_full_name: input.fullName ?? "",
+      p_team_ids: input.teamIds,
+      p_is_admin: input.isAdmin,
+    }),
+  ) as { status: InviteStatus };
+  return r.status;
+}
+
+export async function cancelInvitation(invitationId: string): Promise<void> {
+  must(await db().rpc("wall_invitation_cancel", { p_invitation_id: invitationId }));
+}
+
+/** Somebody's teams and the admin's key, as they are to be from now on. */
+export async function setMemberRoles(membershipId: string, teamIds: string[], isAdmin: boolean): Promise<void> {
+  must(
+    await db().rpc("wall_member_set", {
+      p_membership_id: membershipId,
+      p_team_ids: teamIds,
+      p_is_admin: isAdmin,
+    }),
+  );
+}
+
+/** Out of the module; a wall-only person then signs in to nothing. */
+export async function removeMember(membershipId: string): Promise<void> {
+  must(await db().rpc("wall_member_remove", { p_membership_id: membershipId }));
 }
 
 export async function fetchStepDefs(): Promise<WallStepDef[]> {
