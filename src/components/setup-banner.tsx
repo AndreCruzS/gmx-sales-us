@@ -86,6 +86,7 @@ export function SetupBanner() {
     !asked ||
     (connected !== false && !reconnect) ||
     pathname === "/login" ||
+    pathname.startsWith("/invite/") ||
     pathname.startsWith("/settings/google")
   ) {
     return null;

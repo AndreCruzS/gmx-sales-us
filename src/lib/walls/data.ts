@@ -24,7 +24,8 @@ import {
 import { makeCopies } from "./image";
 import { isPdf, makePdfCopies } from "./pdf";
 import type { RenderingStatus } from "./steps";
-import type { InviteStatus, Roster } from "./people";
+import type { InviteOutcome } from "./invite-link";
+import type { Roster } from "./people";
 import type { TakeoffStatus } from "./takeoff";
 import type {
   WallAccess,
@@ -88,22 +89,37 @@ export async function fetchRoster(): Promise<Roster> {
   return must(await db().rpc("wall_roster")) as unknown as Roster;
 }
 
-/** Somebody with a login is in at once ("added"); somebody with none is in when they first sign in ("invited"). */
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!r.ok || !data) throw new Error(data?.error ?? "The server did not answer");
+  return data;
+}
+
+/**
+ * Invites somebody and e-mails them (the server route makes the link and
+ * sends it). Somebody with a login is in at once ("added") and is told;
+ * somebody with none gets the invitation with its link ("invited"). An e-mail
+ * that did not go is in the answer, not an error: the invitation stands.
+ */
 export async function invitePerson(input: {
   email: string;
   fullName: string | null;
   teamIds: string[];
   isAdmin: boolean;
-}): Promise<InviteStatus> {
-  const r = must(
-    await db().rpc("wall_invite", {
-      p_email: input.email,
-      p_full_name: input.fullName ?? "",
-      p_team_ids: input.teamIds,
-      p_is_admin: input.isAdmin,
-    }),
-  ) as { status: InviteStatus };
-  return r.status;
+}): Promise<InviteOutcome> {
+  return postJson<InviteOutcome>("/api/walls/people/invite", input);
+}
+
+/** Sends an open invitation again (its older link stops working), or a sign-in link to a wall-only person. */
+export async function sendLink(
+  target: { invitationId: string } | { membershipId: string },
+): Promise<{ email: string; mailed: boolean; mailError: string | null }> {
+  return postJson("/api/walls/people/link", target);
 }
 
 export async function cancelInvitation(invitationId: string): Promise<void> {

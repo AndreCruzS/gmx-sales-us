@@ -7,6 +7,7 @@ const gate = (r: {
   code: string | null;
   search?: string;
   wallOnly?: boolean;
+  invite?: string | null;
 }) =>
   rawGate({ search: "", ...r });
 
@@ -150,6 +151,52 @@ describe("a wall-only session stays inside /walls", () => {
   });
   it("a stranger is still a stranger", () => {
     expect(gate({ pathname: "/walls", signedIn: false, code: null, wallOnly: true })).toEqual({
+      kind: "redirect",
+      pathname: "/login",
+    });
+  });
+});
+
+describe("the invitation's link (2026-12-07): its page is open to a stranger, and Google comes back to it", () => {
+  const token = "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmF";
+
+  it("lets a stranger open the link's page and speak to its routes", () => {
+    expect(gate({ pathname: `/invite/${token}`, signedIn: false, code: null })).toEqual({ kind: "pass" });
+    expect(gate({ pathname: "/api/walls/invite/peek", signedIn: false, code: null })).toEqual({ kind: "pass" });
+  });
+
+  it("opens nothing else of the module to a stranger", () => {
+    expect(gate({ pathname: "/api/walls/people/invite", signedIn: false, code: null })).toEqual({
+      kind: "redirect",
+      pathname: "/login",
+    });
+    expect(gate({ pathname: "/invited", signedIn: false, code: null })).toEqual({ kind: "redirect", pathname: "/login" });
+  });
+
+  it("still mints the session first when Google comes back to the link's page", () => {
+    expect(gate({ pathname: `/invite/${token}`, signedIn: false, code: "abc" })).toEqual({ kind: "exchange" });
+  });
+
+  it("lets a wall-only person open a link (a sign-in link is theirs)", () => {
+    expect(gate({ pathname: `/invite/${token}`, signedIn: true, code: null, wallOnly: true })).toEqual({ kind: "pass" });
+  });
+
+  it("sends somebody who came back from Google to the front page on to the link they were taking up", () => {
+    expect(gate({ pathname: "/", signedIn: true, code: null, invite: token })).toEqual({
+      kind: "redirect",
+      pathname: `/invite/${token}`,
+    });
+    expect(gate({ pathname: "/walls", signedIn: true, code: null, wallOnly: true, invite: token })).toEqual({
+      kind: "redirect",
+      pathname: `/invite/${token}`,
+    });
+  });
+
+  it("does that only from where Google leaves them, and only for something shaped like a link", () => {
+    expect(gate({ pathname: "/accounts", signedIn: true, code: null, invite: token })).toEqual({ kind: "pass" });
+    expect(gate({ pathname: `/invite/${token}`, signedIn: true, code: null, invite: token })).toEqual({ kind: "pass" });
+    expect(gate({ pathname: "/", signedIn: true, code: null, invite: "../login" })).toEqual({ kind: "pass" });
+    expect(gate({ pathname: "/", signedIn: false, code: null, invite: token })).toEqual({
       kind: "redirect",
       pathname: "/login",
     });

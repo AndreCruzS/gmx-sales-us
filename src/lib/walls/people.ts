@@ -4,8 +4,8 @@
 // says which teams they are on and whether they are an admin of the module
 // too, changes that afterwards, and takes somebody out. Somebody who already
 // has a login is in at once; somebody who has none is in the first time they
-// sign in with Google at that address (a password proves nothing about whose
-// the address is, and takes up no invitation). Nothing is e-mailed from here: the page hands
+// sign in with Google at that address, or through the link in the e-mail the
+// invitation now sends (invite-link.ts). The page also hands
 // the admin the words to send. The rules are the database's (wall_invite,
 // wall_member_set, wall_member_remove, wall_invitation_cancel, wall_roster);
 // what is here is the words and what is worth offering.
@@ -40,6 +40,10 @@ export interface RosterInvitation {
   team_ids: string[];
   invited_by: string | null;
   created_at: string;
+  /** When its e-mail last went, why the last try did not, and until when its link is (or was) good. */
+  emailed_at: string | null;
+  email_error: string | null;
+  link_expires_at: string | null;
 }
 
 export interface Roster {
@@ -97,12 +101,6 @@ export function whoLine(p: RosterPerson, now: Date = new Date()): string {
   ]
     .filter(Boolean)
     .join(" · ");
-}
-
-export function inviteResultLine(status: InviteStatus, email: string): string {
-  return status === "added"
-    ? `${email} is in Display Walls now.`
-    : `${email} is invited, and is in the first time they sign in with Google. Nothing was e-mailed: send them the words below.`;
 }
 
 /** The words the admin sends: where to go, how to sign in, with which address. */

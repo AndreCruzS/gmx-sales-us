@@ -231,7 +231,7 @@ export function TabBar() {
   // A pending unmount must not outlive the component.
   useEffect(() => stopTimer, [stopTimer]);
 
-  if (pathname === "/login") return null;
+  if (pathname === "/login" || pathname.startsWith("/invite/")) return null;
 
   // DISPLAY WALLS ONLY (2026-12-02). A person whose role is `wall` has the
   // module and nothing else: the desk's bar shows one item, already selected,
