@@ -208,9 +208,9 @@ select is(
   (select count(*) from wall_invitations where email = 'victim@example.com' and accepted_at is null),
   1::bigint, 'the invitation stays open, for the admin to see nobody came in');
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
-select throws_ok(
-  $$ select wall_invite('victim@example.com', 'The Invited', '{}', false) $$,
-  '23514', null, 'and inviting that address again is refused in words, not answered with a way in');
+select is(
+  (select wall_invite('victim@example.com', 'The Invited', '{}', false) ->> 'status'),
+  'invited', 'and inviting that address again makes an invitation, never a way in for that login (20261207120000)');
 select lives_ok(
   $$ select wall_invitation_cancel((select (i ->> 'id')::uuid
          from jsonb_array_elements(wall_roster() -> 'invitations') i where i ->> 'email' = 'victim@example.com')) $$,
