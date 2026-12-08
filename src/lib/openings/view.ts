@@ -43,21 +43,26 @@ const OPENING_ZONE = "America/New_York";
 /**
  * The time to or past a deadline. Up to 48 hours it counts hours. Past that it
  * counts calendar days, the way the item's task line does (taskLabel): by the
- * task's own date and zone when the item has a task, else by the deadline's
- * day in the office zone. So the card's head and its task line agree.
+ * task's own date and zone when the task is on the deadline's day (in the
+ * task's zone, the office zone for an all-day task), so the card's head and
+ * its task line agree. A task moved to another day on its own (from /tasks)
+ * says nothing about the item's deadline: the count is then the deadline's
+ * own day in the office zone, as for an item with no task.
  */
 export function dueLabel(dueAt: string, now: Date, task: BoardTask | null = null): Label {
-  const diff = new Date(dueAt).getTime() - now.getTime();
+  const due = new Date(dueAt);
+  const diff = due.getTime() - now.getTime();
   const late = diff < 0;
   const span = Math.abs(diff);
   let amount: string;
   if (span < 2 * DAY) {
     amount = plural(Math.max(1, (late ? Math.floor : Math.ceil)(span / HOUR)), "hour");
   } else {
-    const days = task
+    const sameDay = task !== null && task.due_date === dateIn(due, task.time_zone ?? OPENING_ZONE);
+    const days = sameDay
       ? dayNumber(task.due_date) - dayNumber(dateIn(now, task.time_zone))
-      : dayNumber(dateIn(new Date(dueAt), OPENING_ZONE)) - dayNumber(dateIn(now, OPENING_ZONE));
-    amount = plural(Math.max(1, Math.abs(days)), "day");
+      : dayNumber(dateIn(due, OPENING_ZONE)) - dayNumber(dateIn(now, OPENING_ZONE));
+    amount = plural(Math.max(1, late ? -days : days), "day");
   }
   return { text: late ? `${amount} past the 24 hours` : `Due in ${amount}`, late };
 }

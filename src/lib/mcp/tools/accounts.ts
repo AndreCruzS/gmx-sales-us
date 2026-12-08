@@ -70,7 +70,8 @@ export function openingLines(dealer: BoardDealer, now: Date): string[] {
   const open = dealer.items.filter((i) => i.done_at === null).sort((a, b) => a.position - b.position);
   return [
     `Opening: ${done} of ${total} checks`,
-    ...open.map((i) => `- ${i.label}${i.task ? ` — ${taskLabel(i.task, now).text}` : ""}`),
+    // The task's id, so the agent can close or move it (update_follow_up).
+    ...open.map((i) => `- ${i.label}${i.task ? ` — ${taskLabel(i.task, now).text} — id ${i.task.id}` : ""}`),
   ];
 }
 

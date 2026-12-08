@@ -102,6 +102,26 @@ describe("dueLabel", () => {
   });
 });
 
+describe("dueLabel, when the task was moved on its own (from /tasks)", () => {
+  it("a task moved later does not shorten how late the item is", () => {
+    // The item was due Dec 1 in New York; its task was moved to Dec 20.
+    const task = { id: "t", due_date: "2026-12-20", due_time: null, time_zone: null };
+    expect(dueLabel("2026-12-01T15:00:00Z", NOW, task)).toEqual({
+      text: "7 days past the 24 hours",
+      late: true,
+    });
+  });
+  it("a task moved earlier does not turn the count around", () => {
+    // Due Dec 15 in New York; the task was moved back to Dec 5 (already past).
+    const task = { id: "t", due_date: "2026-12-05", due_time: "09:00:00", time_zone: "America/New_York" };
+    expect(dueLabel("2026-12-15T15:00:00Z", NOW, task)).toEqual({ text: "Due in 7 days", late: false });
+  });
+  it("a task on the deadline's own day in its zone still sets the count", () => {
+    const task = { id: "t", due_date: "2026-12-15", due_time: "10:00:00", time_zone: "America/New_York" };
+    expect(dueLabel("2026-12-15T15:00:00Z", NOW, task)).toEqual({ text: "Due in 7 days", late: false });
+  });
+});
+
 describe("cardsOf", () => {
   it("2/4, 0/2, 0/2: the first card is current and shows its earliest deadline", () => {
     const d = dealer([
