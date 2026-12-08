@@ -113,6 +113,9 @@ export default function RepsPage() {
   const [starting, setStarting] = useState(false);
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  // The row of words or the names Give to offers could not be read: said out
+  // loud, never drawn as an empty row or an empty list.
+  const [rosterError, setRosterError] = useState<string | null>(null);
 
   const readSummary = useCallback(async () => {
     try {
@@ -162,10 +165,15 @@ export default function RepsPage() {
         (error: unknown) => ({ data: [] as (QuoteLine & { opportunity_id: string })[], error }),
       ),
       supabase.from("memberships").select("id").eq("role", "rep").eq("status", "active"),
-      readSummary(),
+      // The summary is the desk's (Everyone, and the count beside No rep
+      // yet); a rep's own view never shows it, so it is not read for them.
+      desk ? readSummary() : null,
     ]);
     setReps(sc.error ? [] : ((sc.data as unknown as RepRow[]) ?? []));
     setRepIds(mr.error ? [] : ((mr.data as { id: string }[] | null) ?? []).map((m) => m.id));
+    setRosterError(
+      sc.error || mr.error ? "The list of reps could not be read. Try again in a moment." : null,
+    );
     const lines = new Map<string, QuoteLine[]>();
     for (const l of qi.error ? [] : qi.data) {
       const list = lines.get(l.opportunity_id) ?? [];
@@ -181,7 +189,7 @@ export default function RepsPage() {
     setStageEvents(se.error ? [] : se.data);
     setTodayIso(isoToday());
     setLoadedAt(Date.now());
-  }, [readSummary]);
+  }, [readSummary, desk]);
 
   // Every attempt must CONCLUDE: this board is network-only, so "no signal" is
   // a state it has to be able to say out loud rather than draw as zeros.
@@ -212,6 +220,20 @@ export default function RepsPage() {
       ? profile.membershipId
       : null;
   }, [profile, reps]);
+  // "No rep yet" lives only as long as its word: once Give to hands over the
+  // last ownerless dealer the word goes, and the page goes back to Everyone
+  // (adjusted while rendering, the way React asks for state that follows
+  // other state, rather than in an effect).
+  if (pick === NO_REP && summary !== null && summary.unassigned === 0) {
+    setPick(null);
+    setStarting(false);
+  }
+  /** A word pressed: whose cards, and "Start the cards" closes, so a panel
+   *  opened for one rep is not left open over another's board. */
+  const choose = useCallback((p: Pick) => {
+    setPick(p);
+    setStarting(false);
+  }, []);
   const at = desk ? (pick === undefined ? null : pick) : myDefault;
   const noRep = at === NO_REP;
   // The membership the quotes and the board are read for (null: everyone).
@@ -236,13 +258,15 @@ export default function RepsPage() {
   const { reload, toggle } = board;
   const refresh = useCallback(() => {
     void reload();
-    void readSummary();
-  }, [reload, readSummary]);
+    if (desk) void readSummary();
+  }, [reload, readSummary, desk]);
   const onToggle = useCallback(
     (itemId: string, done: boolean) => {
-      void toggle(itemId, done).then(() => void readSummary());
+      void toggle(itemId, done).then(() => {
+        if (desk) void readSummary();
+      });
     },
-    [toggle, readSummary],
+    [toggle, readSummary, desk],
   );
 
   const repOptions = useMemo<ChipOption[]>(() => {
@@ -368,7 +392,7 @@ export default function RepsPage() {
         <>
           {canStart && <StartLink open={starting} onToggle={() => setStarting((s) => !s)} />}
           {starting && start}
-          <OpeningSummary summary={summary} onPick={(id) => setPick(id)} />
+          <OpeningSummary summary={summary} onPick={(id) => choose(id)} />
         </>
       );
     }
@@ -407,18 +431,30 @@ export default function RepsPage() {
       onNextStepAdded: refresh,
     };
     const sum = totals(dealers, now);
+    // The desk, and a rep on a wide screen, read the board; a rep's phone
+    // reads one dealer at a time.
+    const asBoard = desk || wide;
     return (
       <>
         {desk && !noRep && (
+          // The mockup's line: the figure, a bar of a readable length, the
+          // counts beside it.
           <div className="op-totals">
-            <div className="op-progress">
-              <div className="op-bar op-bar-lg" aria-hidden="true">
-                <span style={{ width: `${sum.pct}%` }} />
-              </div>
+            <span className="op-totals-pct">{`${sum.pct}%`}</span>
+            <div className="op-bar op-totals-bar" aria-hidden="true">
+              <span style={{ width: `${sum.pct}%` }} />
             </div>
             <p className="op-totals-line">
-              {`${sum.pct}% · ${sum.done} of ${sum.total} checks · ${sum.opening} opening · ${sum.opened} opened · ${sum.late} late`}
+              {`${sum.done} of ${sum.total} checks · ${sum.opening} opening · ${sum.opened} opened · ${sum.late} late`}
             </p>
+          </div>
+        )}
+        {asBoard && (
+          // The board's own head, as the mockup has it: the section's name
+          // and, beside it, the legend.
+          <div className="op-head">
+            <h2 className="t-title">After the PK</h2>
+            <span className="t-hint">{LEGEND}</span>
           </div>
         )}
         {canStart && <StartLink open={starting} onToggle={() => setStarting((s) => !s)} />}
@@ -428,7 +464,7 @@ export default function RepsPage() {
             {board.loadError}
           </p>
         )}
-        {!desk && !wide ? (
+        {!asBoard ? (
           <OpeningPhone dealers={dealers} {...boardProps} />
         ) : (
           <OpeningBoard
@@ -441,7 +477,7 @@ export default function RepsPage() {
             }
           />
         )}
-        <p className="t-hint">{LEGEND}</p>
+        {!asBoard && <p className="t-hint">{LEGEND}</p>}
       </>
     );
   }
@@ -459,7 +495,7 @@ export default function RepsPage() {
               type="button"
               className="chip"
               aria-pressed={at === null}
-              onClick={() => setPick(null)}
+              onClick={() => choose(null)}
             >
               Everyone
             </button>
@@ -469,7 +505,7 @@ export default function RepsPage() {
                 type="button"
                 className="chip"
                 aria-pressed={r.membership_id === at}
-                onClick={() => setPick(r.membership_id)}
+                onClick={() => choose(r.membership_id)}
               >
                 {r.rep_name}
               </button>
@@ -479,7 +515,7 @@ export default function RepsPage() {
                 type="button"
                 className="chip"
                 aria-pressed={noRep}
-                onClick={() => setPick(NO_REP)}
+                onClick={() => choose(NO_REP)}
               >
                 {`No rep yet (${unassigned})`}
               </button>
@@ -489,6 +525,11 @@ export default function RepsPage() {
       )}
 
       <section className="op-area" data-desk="cards" data-span="full">
+        {rosterError && (
+          <p className="op-alert" role="alert">
+            {rosterError}
+          </p>
+        )}
         {cards()}
       </section>
 
