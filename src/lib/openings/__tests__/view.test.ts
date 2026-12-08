@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  canDate,
   cardsOf,
+  dateAction,
+  dueDraft,
   dealerProgress,
   dueLabel,
   nextStepLabel,
@@ -348,5 +351,48 @@ describe("nextStepFromItem", () => {
   it("ignores one in the past or for another dealer, as the board does", () => {
     expect(nextStepFromItem({ ...saved, due_date: "2026-12-07" }, "a1", NOW)).toBeNull();
     expect(nextStepFromItem(saved, "a2", NOW)).toBeNull();
+  });
+});
+
+describe("canDate", () => {
+  const owned = (items: BoardItem[]) => dealer(items, { owner_id: "m1" });
+  it("an open item of an opening with a rep can be given a date", () => {
+    const i = item("DEALER");
+    expect(canDate(i, owned([i]))).toBe(true);
+  });
+  it("so can one that already has a task (the date moves)", () => {
+    const i = item("DEALER", { task: { id: "t", due_date: "2026-12-09", due_time: null, time_zone: null } });
+    expect(canDate(i, owned([i]))).toBe(true);
+  });
+  it("never a done item", () => {
+    const i = ticked("DEALER");
+    expect(canDate(i, owned([i]))).toBe(false);
+  });
+  it("never on an opening with no rep (the database refuses it)", () => {
+    const i = item("DEALER");
+    expect(canDate(i, dealer([i]))).toBe(false);
+  });
+});
+
+describe("dateAction", () => {
+  it("is Set a date with no task, Change date with one", () => {
+    expect(dateAction(item("DEALER"))).toBe("Set a date");
+    expect(
+      dateAction(item("DEALER", { task: { id: "t", due_date: "2026-12-09", due_time: null, time_zone: null } })),
+    ).toBe("Change date");
+  });
+});
+
+describe("dueDraft", () => {
+  it("is empty for an item with no task", () => {
+    expect(dueDraft(item("DEALER"))).toEqual({ date: null, time: null });
+  });
+  it("is the task's day and its time as HH:MM", () => {
+    const task = { id: "t", due_date: "2026-12-09", due_time: "09:30:00", time_zone: "America/New_York" };
+    expect(dueDraft(item("DEALER", { task }))).toEqual({ date: "2026-12-09", time: "09:30" });
+    expect(dueDraft(item("DEALER", { task: { ...task, due_time: null } }))).toEqual({
+      date: "2026-12-09",
+      time: null,
+    });
   });
 });

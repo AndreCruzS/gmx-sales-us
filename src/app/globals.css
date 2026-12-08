@@ -11020,3 +11020,53 @@ textarea.pkd-select {
 .date-field-input:disabled {
   opacity: 0.6;
 }
+
+/* "Set a date" / "Change date" under an open item, and its editor. The quiet
+   button lines up with the item's words (box 20px + gap 10px); the editor
+   takes the card's whole width so the day and the time fit a phone. */
+.op-item {
+  display: flex;
+  flex-direction: column;
+}
+.op-date-link {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: -10px;
+  margin-inline-start: 30px;
+  padding: 0 2px;
+  background: none;
+  color: var(--graphite);
+  font-family: var(--font-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--sand);
+  text-underline-offset: 3px;
+}
+.op-date-link:hover {
+  text-decoration-color: var(--graphite);
+}
+.op-date-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.op-date-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0 12px;
+}
+.op-date-edit .field {
+  background: var(--surface-page);
+}
+.op-date-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.op-date-actions .btn-secondary:disabled {
+  opacity: 0.5;
+}
+.op-date-cancel {
+  min-height: 44px;
+}

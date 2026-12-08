@@ -165,6 +165,28 @@ export function taskLabel(task: BoardTask, now: Date): Label {
   return { text: `Task · due ${MONTHS[m - 1]} ${d}${year}`, late: false };
 }
 
+// ── A date from the card ─────────────────────────────────────────────────────
+
+/**
+ * The item can be given a day from its card: it is open, and its opening has a
+ * rep (the database books the task to the rep, and refuses an opening with
+ * none). Who may press it is the page's business, as for a tick.
+ */
+export function canDate(item: BoardItem, dealer: BoardDealer): boolean {
+  return item.done_at === null && dealer.owner_id !== null;
+}
+
+/** The quiet button under an open item: its first date, or a move of its task's. */
+export function dateAction(item: BoardItem): "Set a date" | "Change date" {
+  return item.task ? "Change date" : "Set a date";
+}
+
+/** What the date editor opens with: the task's day and time (HH:MM), or nothing. */
+export function dueDraft(item: BoardItem): { date: string | null; time: string | null } {
+  if (!item.task) return { date: null, time: null };
+  return { date: item.task.due_date, time: item.task.due_time ? item.task.due_time.slice(0, 5) : null };
+}
+
 // ── The dealer and the board ─────────────────────────────────────────────────
 
 export function dealerProgress(dealer: BoardDealer): {

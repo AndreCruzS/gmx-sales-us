@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { sortDealers } from "@/lib/openings/view";
 import type { BoardDealer } from "@/lib/openings/types";
+import type { SaveDate } from "./item-date";
 import { OpeningColumn } from "./opening-column";
 
 export type BoardProps = {
@@ -18,6 +19,8 @@ export type BoardProps = {
   /** The last tick's refusal, as the database worded it. */
   error?: string | null;
   onToggle: (itemId: string, done: boolean) => void;
+  /** Give an open item a day (its task follows); resolves false when refused. */
+  onSetDate?: SaveDate;
   onNextStepAdded?: () => void;
   /** Hung under each column: Give to…, for the dealers with no rep yet. */
   footer?: (dealer: BoardDealer) => ReactNode;
@@ -44,6 +47,7 @@ export function OpeningBoard({
   offline = false,
   error,
   onToggle,
+  onSetDate,
   onNextStepAdded,
   footer,
 }: BoardProps) {
@@ -58,6 +62,7 @@ export function OpeningBoard({
             now={now}
             disabled={disabled || offline}
             onToggle={onToggle}
+            onSetDate={onSetDate}
             onNextStepAdded={onNextStepAdded}
             footer={footer?.(d)}
           />

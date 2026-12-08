@@ -8,10 +8,13 @@
 // rules and may tick it from another contact, so the local flip is never taken
 // as the answer. On failure the item goes back to what it was and the
 // database's sentence is shown.
+//
+// A date is not optimistic: the item's task is made or moved by the database,
+// so the board is read again after it. A refusal is shown where a tick's is.
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { fetchBoard, setItem } from "@/lib/openings/data";
+import { fetchBoard, setDue, setItem } from "@/lib/openings/data";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 
 function subscribeOnline(onChange: () => void) {
@@ -118,5 +121,21 @@ export function useOpeningBoard(query: BoardQuery | null) {
     [reload],
   );
 
-  return { dealers, now, loadError, tickError, online, reload, toggle };
+  /** Give an open item a day (and an optional HH:MM); true once saved and read again. */
+  const setDate = useCallback(
+    async (itemId: string, date: string, time: string | null): Promise<boolean> => {
+      setTickError(null);
+      try {
+        await setDue(getSupabaseBrowserClient(), itemId, date, time ?? undefined);
+      } catch (e) {
+        setTickError(e instanceof Error ? e.message : "The date was not saved");
+        return false;
+      }
+      await reload();
+      return true;
+    },
+    [reload],
+  );
+
+  return { dealers, now, loadError, tickError, online, reload, toggle, setDate };
 }

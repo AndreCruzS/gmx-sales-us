@@ -256,7 +256,7 @@ export default function RepsPage() {
   }, [profile, desk, noRep, who]);
   const board = useOpeningBoard(query);
 
-  const { reload, toggle } = board;
+  const { reload, toggle, setDate } = board;
   const refresh = useCallback(() => {
     void reload();
     if (desk) void readSummary();
@@ -268,6 +268,15 @@ export default function RepsPage() {
       });
     },
     [toggle, readSummary, desk],
+  );
+  // A date can make an item late or not: the desk's summary is read again.
+  const onSetDate = useCallback(
+    async (itemId: string, date: string, time: string | null) => {
+      const ok = await setDate(itemId, date, time);
+      if (ok && desk) void readSummary();
+      return ok;
+    },
+    [setDate, readSummary, desk],
   );
 
   const repOptions = useMemo<ChipOption[]>(() => {
@@ -429,6 +438,7 @@ export default function RepsPage() {
       offline: !board.online,
       error: board.tickError,
       onToggle,
+      onSetDate,
       onNextStepAdded: refresh,
     };
     const sum = totals(dealers, now);

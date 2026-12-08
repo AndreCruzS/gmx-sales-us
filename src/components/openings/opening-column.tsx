@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { displayAccountName } from "@/lib/format";
 import { cardsOf, columnLine, dealerProgress } from "@/lib/openings/view";
 import type { BoardDealer } from "@/lib/openings/types";
+import type { SaveDate } from "./item-date";
 import { NextStepBlock } from "./next-step-block";
 import { OpeningCard } from "./opening-card";
 
@@ -17,6 +18,7 @@ export function OpeningColumn({
   now,
   disabled,
   onToggle,
+  onSetDate,
   onNextStepAdded,
   footer,
 }: {
@@ -24,6 +26,7 @@ export function OpeningColumn({
   now: Date;
   disabled: boolean;
   onToggle: (itemId: string, done: boolean) => void;
+  onSetDate?: SaveDate;
   onNextStepAdded?: () => void;
   footer?: ReactNode;
 }) {
@@ -43,7 +46,15 @@ export function OpeningColumn({
         <span className="op-eyebrow">{columnLine(dealer, now)}</span>
       </header>
       {cardsOf(dealer, now).map((card) => (
-        <OpeningCard key={card.key} card={card} now={now} disabled={disabled} onToggle={onToggle} />
+        <OpeningCard
+          key={card.key}
+          card={card}
+          dealer={dealer}
+          now={now}
+          disabled={disabled}
+          onToggle={onToggle}
+          onSetDate={onSetDate}
+        />
       ))}
       <NextStepBlock dealer={dealer} now={now} onAdded={onNextStepAdded} />
       {footer && <div className="op-col-foot">{footer}</div>}

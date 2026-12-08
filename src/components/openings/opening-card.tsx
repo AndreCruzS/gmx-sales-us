@@ -2,22 +2,30 @@
 
 // One of a dealer's three cards: its title (with the stroke while it is the
 // card in force), the count, a bar, the status word, then one box per item.
-// Under a ticked item, who or what ticked it; under an open one, its task.
-// Every word and number comes from the view model.
+// Under a ticked item, who or what ticked it; under an open one, its task,
+// and (for whoever may tick, online, on an opening with a rep) a quiet "Set a
+// date" or "Change date". Every word and number comes from the view model.
 
-import { originLabel, taskLabel, type CardView } from "@/lib/openings/view";
+import { canDate, originLabel, taskLabel, type CardView } from "@/lib/openings/view";
+import type { BoardDealer } from "@/lib/openings/types";
+import { ItemDate, type SaveDate } from "./item-date";
 
 export function OpeningCard({
   card,
+  dealer,
   now,
   disabled,
   onToggle,
+  onSetDate,
 }: {
   card: CardView;
+  dealer: BoardDealer;
   now: Date;
-  /** The boxes cannot be ticked: offline, or the viewer may not tick this rep's cards. */
+  /** The boxes cannot be ticked: offline, or the viewer may not tick this rep's cards. No dates either. */
   disabled: boolean;
   onToggle: (itemId: string, done: boolean) => void;
+  /** Give an open item a day; absent, the card offers no dates. */
+  onSetDate?: SaveDate;
 }) {
   return (
     <section className="op-card" data-current={card.current || undefined}>
@@ -45,7 +53,7 @@ export function OpeningCard({
           const task = !done && item.task ? taskLabel(item.task, now) : null;
           const note = done ? originLabel(item, now) : task?.text ?? "";
           return (
-            <li key={item.id}>
+            <li key={item.id} className="op-item">
               <label className="op-check">
                 <input
                   type="checkbox"
@@ -68,6 +76,9 @@ export function OpeningCard({
                   )}
                 </span>
               </label>
+              {onSetDate && !disabled && canDate(item, dealer) && (
+                <ItemDate item={item} now={now} onSave={onSetDate} />
+              )}
             </li>
           );
         })}
