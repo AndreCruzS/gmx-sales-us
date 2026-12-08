@@ -1,0 +1,181 @@
+// The words and numbers the account-opening cards show, from the board JSON.
+// Pure: the caller passes `now`; nothing here reads the clock.
+
+import { formatDay } from "../format";
+import type { BoardDealer, BoardItem, BoardTask, CardKey } from "./types";
+
+export type Label = { text: string; late: boolean };
+
+export type CardView = {
+  key: CardKey;
+  title: string;
+  done: number;
+  total: number;
+  pct: number;
+  status: string;
+  late: boolean;
+  current: boolean;
+  items: BoardItem[];
+};
+
+const CARDS: { key: CardKey; title: string }[] = [
+  { key: "DEALER", title: "1 · Dealer" },
+  { key: "DISTRIBUTOR", title: "2 · Distributor" },
+  { key: "MARKETING", title: "3 · Marketing" },
+];
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+const pct = (done: number, total: number) =>
+  total === 0 ? 0 : Math.round((done / total) * 100);
+
+export function dueLabel(dueAt: string, now: Date): Label {
+  const diff = new Date(dueAt).getTime() - now.getTime();
+  const late = diff < 0;
+  const span = Math.abs(diff);
+  const amount =
+    span < 2 * DAY
+      ? plural(Math.max(1, Math.ceil(span / HOUR)), "hour")
+      : plural(Math.floor(span / DAY), "day");
+  return { text: late ? `${amount} past the 24 hours` : `Due in ${amount}`, late };
+}
+
+const isOpenLate = (item: BoardItem, now: Date) =>
+  item.done_at === null &&
+  item.due_at !== null &&
+  new Date(item.due_at).getTime() < now.getTime();
+
+export function cardsOf(dealer: BoardDealer, now: Date): CardView[] {
+  const built = CARDS.map(({ key, title }) => {
+    const items = dealer.items
+      .filter((i) => i.card === key)
+      .sort((a, b) => a.position - b.position);
+    const done = items.filter((i) => i.done_at !== null).length;
+    return { key, title, items, done, total: items.length, complete: done === items.length };
+  });
+  const currentKey = built.find((c) => !c.complete)?.key;
+
+  return built.map(({ complete, ...c }) => {
+    const current = c.key === currentKey;
+    let status = "Later";
+    let late = false;
+    if (complete) {
+      status = "Done";
+    } else if (current) {
+      const due = c.items
+        .filter((i) => i.done_at === null && i.due_at !== null)
+        .sort((a, b) => new Date(a.due_at!).getTime() - new Date(b.due_at!).getTime())[0];
+      if (due) {
+        const label = dueLabel(due.due_at!, now);
+        status = label.text;
+        late = label.late;
+      } else {
+        status = "Now";
+      }
+    }
+    return { ...c, pct: pct(c.done, c.total), status, late, current };
+  });
+}
+
+export function originLabel(item: BoardItem): string {
+  if (item.done_at === null) return "";
+  if (item.origin === "AUTO") {
+    return item.evidence_label ? `Auto · ${item.evidence_label}` : "Auto";
+  }
+  const first = item.done_by_name?.trim().split(/\s+/)[0] ?? "";
+  const day = formatDay(item.done_at);
+  return first ? `${first} · ${day}` : day;
+}
+
+// ── Tasks ────────────────────────────────────────────────────────────────────
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Today's calendar date in a zone, as YYYY-MM-DD (the viewer's own zone if none or unknown). */
+function todayIn(now: Date, timeZone: string | null): string {
+  const pick = (tz?: string) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  try {
+    return pick(timeZone ?? undefined);
+  } catch {
+    return pick();
+  }
+}
+
+const dayNumber = (ymd: string) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return Date.UTC(y, m - 1, d) / DAY;
+};
+
+function clock(hhmmss: string): string {
+  const [h, m] = hhmmss.split(":").map(Number);
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+}
+
+export function taskLabel(task: BoardTask, now: Date): Label {
+  const today = todayIn(now, task.time_zone);
+  const gap = dayNumber(task.due_date) - dayNumber(today);
+  if (gap < 0) {
+    return { text: `Task · ${plural(-gap, "day")} late`, late: true };
+  }
+  if (gap === 0) {
+    const at = task.due_time ? `, ${clock(task.due_time)}` : "";
+    return { text: `Task · due today${at}`, late: false };
+  }
+  const [y, m, d] = task.due_date.split("-").map(Number);
+  const year = y === Number(today.slice(0, 4)) ? "" : `, ${y}`;
+  return { text: `Task · due ${MONTHS[m - 1]} ${d}${year}`, late: false };
+}
+
+// ── The dealer and the board ─────────────────────────────────────────────────
+
+export function dealerProgress(dealer: BoardDealer): {
+  done: number;
+  total: number;
+  pct: number;
+  state: "Opening" | "Opened";
+} {
+  const total = dealer.items.length;
+  const done = dealer.items.filter((i) => i.done_at !== null).length;
+  const opened = dealer.opened_at !== null || (total > 0 && done === total);
+  return { done, total, pct: pct(done, total), state: opened ? "Opened" : "Opening" };
+}
+
+const isOpened = (d: BoardDealer) => dealerProgress(d).state === "Opened";
+const isLate = (d: BoardDealer, now: Date) =>
+  !isOpened(d) && d.items.some((i) => isOpenLate(i, now));
+
+export function sortDealers(dealers: BoardDealer[], now: Date): BoardDealer[] {
+  const rank = (d: BoardDealer) => (isOpened(d) ? 2 : isLate(d, now) ? 0 : 1);
+  return [...dealers].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      new Date(a.started_at).getTime() - new Date(b.started_at).getTime(),
+  );
+}
+
+export function totals(
+  dealers: BoardDealer[],
+  now: Date,
+): { done: number; total: number; pct: number; opening: number; opened: number; late: number } {
+  let done = 0;
+  let total = 0;
+  let opened = 0;
+  let late = 0;
+  for (const d of dealers) {
+    const p = dealerProgress(d);
+    done += p.done;
+    total += p.total;
+    if (p.state === "Opened") opened += 1;
+    if (isLate(d, now)) late += 1;
+  }
+  return { done, total, pct: pct(done, total), opening: dealers.length - opened, opened, late };
+}

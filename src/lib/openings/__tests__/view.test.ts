@@ -1,0 +1,234 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cardsOf,
+  dealerProgress,
+  dueLabel,
+  originLabel,
+  sortDealers,
+  taskLabel,
+  totals,
+} from "../view";
+import type { BoardDealer, BoardItem, CardKey } from "../types";
+
+const NOW = new Date("2026-12-08T12:00:00Z");
+const H = 3_600_000;
+const at = (hours: number) => new Date(NOW.getTime() + hours * H).toISOString();
+
+let seq = 0;
+function item(card: CardKey, o: Partial<BoardItem> = {}): BoardItem {
+  seq += 1;
+  return {
+    id: `i${seq}`,
+    step_key: `step_${seq}`,
+    card,
+    position: seq,
+    label: `Step ${seq}`,
+    rule: "PERSON",
+    done_at: null,
+    origin: null,
+    done_by_name: null,
+    evidence_kind: null,
+    evidence_label: null,
+    due_at: null,
+    task: null,
+    ...o,
+  };
+}
+const ticked = (card: CardKey, o: Partial<BoardItem> = {}) =>
+  item(card, { done_at: "2026-12-01T10:00:00Z", origin: "PERSON", done_by_name: "Anthony Peca", ...o });
+
+function dealer(items: BoardItem[], o: Partial<BoardDealer> = {}): BoardDealer {
+  seq += 1;
+  return {
+    opening_id: `o${seq}`,
+    account_id: `a${seq}`,
+    account_name: `Dealer ${seq}`,
+    city: null,
+    state: null,
+    owner_id: null,
+    pk_activity_id: null,
+    started_at: "2026-12-01T00:00:00Z",
+    opened_at: null,
+    next_step: null,
+    items,
+    ...o,
+  };
+}
+
+describe("dueLabel", () => {
+  it("counts hours up to 48h, rounding up", () => {
+    expect(dueLabel(at(6), NOW)).toEqual({ text: "Due in 6 hours", late: false });
+    expect(dueLabel(at(1), NOW)).toEqual({ text: "Due in 1 hour", late: false });
+    expect(dueLabel(at(5.2), NOW).text).toBe("Due in 6 hours");
+  });
+  it("counts days after that", () => {
+    expect(dueLabel(at(72), NOW)).toEqual({ text: "Due in 3 days", late: false });
+  });
+  it("says how far past the 24 hours", () => {
+    expect(dueLabel(at(-5), NOW)).toEqual({ text: "5 hours past the 24 hours", late: true });
+    expect(dueLabel(at(-48), NOW)).toEqual({ text: "2 days past the 24 hours", late: true });
+  });
+});
+
+describe("cardsOf", () => {
+  it("2/4, 0/2, 0/2: the first card is current and shows its earliest deadline", () => {
+    const d = dealer([
+      ticked("DEALER"),
+      ticked("DEALER"),
+      item("DEALER", { due_at: at(30) }),
+      item("DEALER", { due_at: at(6) }),
+      item("DISTRIBUTOR"),
+      item("DISTRIBUTOR"),
+      item("MARKETING"),
+      item("MARKETING"),
+    ]);
+    const cards = cardsOf(d, NOW);
+    expect(cards.map((c) => c.title)).toEqual(["1 · Dealer", "2 · Distributor", "3 · Marketing"]);
+    expect(cards.map((c) => c.status)).toEqual(["Due in 6 hours", "Later", "Later"]);
+    expect(cards.map((c) => c.current)).toEqual([true, false, false]);
+    expect(cards[0]).toMatchObject({ done: 2, total: 4, pct: 50, late: false });
+  });
+  it("flags the current card late when its earliest deadline has passed", () => {
+    const d = dealer([item("DEALER", { due_at: at(-5) }), item("DISTRIBUTOR"), item("MARKETING")]);
+    expect(cardsOf(d, NOW)[0]).toMatchObject({ status: "5 hours past the 24 hours", late: true });
+  });
+  it("4/4, 1/2, 0/2: Done, Now, Later", () => {
+    const d = dealer([
+      ...[1, 2, 3, 4].map(() => ticked("DEALER")),
+      ticked("DISTRIBUTOR"),
+      item("DISTRIBUTOR"),
+      item("MARKETING"),
+      item("MARKETING"),
+    ]);
+    const cards = cardsOf(d, NOW);
+    expect(cards.map((c) => c.status)).toEqual(["Done", "Now", "Later"]);
+    expect(cards.map((c) => c.current)).toEqual([false, true, false]);
+  });
+  it("8/8: every card Done, none current, the dealer Opened at 100%", () => {
+    const d = dealer([
+      ...[1, 2, 3, 4].map(() => ticked("DEALER")),
+      ticked("DISTRIBUTOR"),
+      ticked("DISTRIBUTOR"),
+      ticked("MARKETING"),
+      ticked("MARKETING"),
+    ]);
+    expect(cardsOf(d, NOW).map((c) => c.status)).toEqual(["Done", "Done", "Done"]);
+    expect(cardsOf(d, NOW).some((c) => c.current)).toBe(false);
+    expect(dealerProgress(d)).toEqual({ done: 8, total: 8, pct: 100, state: "Opened" });
+  });
+  it("a tick in a later card counts while the first is incomplete: 5 of 8 is 63%", () => {
+    const d = dealer([
+      ticked("DEALER"),
+      ticked("DEALER"),
+      item("DEALER"),
+      item("DEALER"),
+      ticked("DISTRIBUTOR"),
+      ticked("DISTRIBUTOR"),
+      ticked("MARKETING"),
+      item("MARKETING"),
+    ]);
+    expect(dealerProgress(d)).toEqual({ done: 5, total: 8, pct: 63, state: "Opening" });
+    expect(cardsOf(d, NOW)[1]).toMatchObject({ status: "Done", done: 2, pct: 100 });
+    expect(cardsOf(d, NOW)[2]).toMatchObject({ status: "Later", done: 1, pct: 50 });
+  });
+  it("orders each card's items by position", () => {
+    const b = item("DEALER", { position: 2 });
+    const a = item("DEALER", { position: 1 });
+    expect(cardsOf(dealer([b, a]), NOW)[0].items).toEqual([a, b]);
+  });
+});
+
+describe("originLabel", () => {
+  afterEach(() => vi.useRealTimers());
+  it("names the evidence of an automatic tick", () => {
+    const i = ticked("DEALER", {
+      origin: "AUTO",
+      done_by_name: null,
+      evidence_label: "Gmail, Dec 2, 3:10 PM",
+    });
+    expect(originLabel(i)).toBe("Auto · Gmail, Dec 2, 3:10 PM");
+  });
+  it("gives a person's first name and the day", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
+    const i = ticked("DEALER", { done_at: "2026-11-10T18:00:00Z" });
+    expect(originLabel(i)).toBe("Anthony · Nov 10");
+  });
+  it("is empty while the item is open", () => {
+    expect(originLabel(item("DEALER"))).toBe("");
+  });
+});
+
+describe("taskLabel", () => {
+  const base = { id: "t", time_zone: "America/Los_Angeles" };
+  // 2026-12-08 12:00Z is 04:00 on Dec 8 in Los Angeles.
+  it("reads a task due today with its time", () => {
+    expect(taskLabel({ ...base, due_date: "2026-12-08", due_time: "22:00:00" }, NOW)).toEqual({
+      text: "Task · due today, 10 PM",
+      late: false,
+    });
+  });
+  it("reads a task due today with no time", () => {
+    expect(taskLabel({ ...base, due_date: "2026-12-08", due_time: null }, NOW).text).toBe(
+      "Task · due today",
+    );
+  });
+  it("reads a later day by date", () => {
+    expect(taskLabel({ ...base, due_date: "2026-12-11", due_time: null }, NOW)).toEqual({
+      text: "Task · due Dec 11",
+      late: false,
+    });
+  });
+  it("counts days late", () => {
+    expect(taskLabel({ ...base, due_date: "2026-12-06", due_time: null }, NOW)).toEqual({
+      text: "Task · 2 days late",
+      late: true,
+    });
+    expect(taskLabel({ ...base, due_date: "2026-12-07", due_time: "09:30:00" }, NOW).text).toBe(
+      "Task · 1 day late",
+    );
+  });
+  it("judges the day in the task's own zone", () => {
+    // 2026-12-09 03:00Z is still Dec 8 in Los Angeles, already Dec 9 in UTC.
+    const late = new Date("2026-12-09T03:00:00Z");
+    expect(taskLabel({ ...base, due_date: "2026-12-08", due_time: null }, late).late).toBe(false);
+    expect(
+      taskLabel({ id: "t", time_zone: "UTC", due_date: "2026-12-08", due_time: null }, late).late,
+    ).toBe(true);
+  });
+});
+
+describe("sortDealers", () => {
+  it("puts late first, then on time by start, opened last", () => {
+    const opened = dealer([ticked("DEALER")], { opened_at: "2026-12-05T00:00:00Z", started_at: "2026-11-01T00:00:00Z" });
+    const onTime = dealer([item("DEALER", { due_at: at(5) })], { started_at: "2026-12-02T00:00:00Z" });
+    const late = dealer([item("DEALER", { due_at: at(-5) })], { started_at: "2026-12-03T00:00:00Z" });
+    const input = [opened, onTime, late];
+    expect(sortDealers(input, NOW)).toEqual([late, onTime, opened]);
+    expect(input).toEqual([opened, onTime, late]);
+  });
+  it("breaks ties by the earliest start", () => {
+    const a = dealer([item("DEALER")], { started_at: "2026-12-04T00:00:00Z" });
+    const b = dealer([item("DEALER")], { started_at: "2026-12-02T00:00:00Z" });
+    expect(sortDealers([a, b], NOW)).toEqual([b, a]);
+  });
+});
+
+describe("totals", () => {
+  it("adds checks, counts dealers by state and the late ones", () => {
+    const opened = dealer([ticked("DEALER"), ticked("DEALER")], { opened_at: "2026-12-05T00:00:00Z" });
+    const late = dealer([ticked("DEALER"), item("DEALER", { due_at: at(-5) })]);
+    const onTime = dealer([item("DEALER", { due_at: at(5) }), item("DEALER")]);
+    expect(totals([opened, late, onTime], NOW)).toEqual({
+      done: 3,
+      total: 6,
+      pct: 50,
+      opening: 2,
+      opened: 1,
+      late: 1,
+    });
+  });
+  it("is zero for an empty board", () => {
+    expect(totals([], NOW)).toEqual({ done: 0, total: 0, pct: 0, opening: 0, opened: 0, late: 0 });
+  });
+});
