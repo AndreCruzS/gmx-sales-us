@@ -66,8 +66,18 @@ export function parseSize(text: string): { width_in: number; height_in: number }
   if (!t) return "empty";
   const sides = t.split(/\s*(?:x|×|\bby\b)\s*/i);
   if (sides.length !== 2) return null;
-  const width_in = parseMeasure(sides[0]);
-  const height_in = parseMeasure(sides[1]);
+  // "1,000 x 30" is a thousand, not one: a comma followed by three digits is
+  // refused rather than read as a decimal.
+  if (sides.some((s) => /\d,\d{3}(?!\d)/.test(s))) return null;
+  // A unit said once is meant for both sides: "9 x 2ft" is nine feet by two.
+  const UNIT = /(ft|feet|foot|'|in|inch|inches|")\s*$/i;
+  const bare = (s: string) => /^\d+(?:[.,]\d+)?$/.test(s.trim());
+  const [a, b] = sides;
+  const unitOf = (s: string) => UNIT.exec(s.trim())?.[1] ?? null;
+  const left = bare(a) && unitOf(b) ? `${a.trim()}${unitOf(b)}` : a;
+  const right = bare(b) && unitOf(a) ? `${b.trim()}${unitOf(a)}` : b;
+  const width_in = parseMeasure(left);
+  const height_in = parseMeasure(right);
   if (width_in === null || height_in === null) return null;
   return { width_in, height_in };
 }
@@ -76,4 +86,17 @@ export function parseSize(text: string): { width_in: number; height_in: number }
 export function sizeLabel(w: number | null | undefined, h: number | null | undefined): string {
   if ((w === null || w === undefined) && (h === null || h === undefined)) return "";
   return `${inches(w)} × ${inches(h)}`;
+}
+
+/**
+ * What the size field starts from: the two measures as they would be typed. A
+ * piece with only ONE side said (the old form had two fields) shows that side
+ * — "20 x" — so leaving the field never empties what was there.
+ */
+export function sizeTyped(w: number | null | undefined, h: number | null | undefined): string {
+  const has = (v: number | null | undefined): v is number => v !== null && v !== undefined;
+  if (has(w) && has(h)) return `${w} x ${h}`;
+  if (has(w)) return `${w} x`;
+  if (has(h)) return `x ${h}`;
+  return "";
 }

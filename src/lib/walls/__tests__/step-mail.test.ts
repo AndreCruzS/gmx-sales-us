@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { givenMail, ownerOwed, quietReason, turnMail, turnOwed, whatStarted } from "../step-mail";
+import { givenMail, ownerOwed, printOrderHanded, quietReason, turnMail, turnOwed, whatStarted } from "../step-mail";
 import type { WallEvent, WallInfo, WallStepDef } from "../types";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
@@ -157,5 +157,37 @@ describe("quietReason — why a send failed, with no address in it", () => {
   it("keeps a reason that names nobody, and says so when there is none", () => {
     expect(quietReason(new Error("Connection timeout"))).toBe("Connection timeout");
     expect(quietReason("nope")).toBe("unknown reason");
+  });
+});
+
+describe("turnMail: what the step before handed over (9 Dec)", () => {
+  it("tells Production the print order's number and the day it is expected", () => {
+    const m = turnMail({
+      wall: wall(),
+      stepNo: 7,
+      stepName: "Production",
+      because: "Gabriela Traya completed 6 · Plaques & Signage",
+      toTeam: false,
+      link: LINK,
+      handed: {
+        heading: "From Plaques & Signage",
+        rows: [
+          { label: "Print order", value: "1730", data: true },
+          { label: "Expected delivery", value: "16 Dec 2026", data: true },
+        ],
+      },
+    });
+    expect(m.text).toContain("From Plaques & Signage\nPrint order: 1730\nExpected delivery: 16 Dec 2026");
+    expect(m.html).toContain("1730");
+  });
+  it("printOrderHanded is those two rows, or nothing when neither was said", () => {
+    expect(printOrderHanded({ print_order_no: "1730", print_expected_on: "2026-12-16" })).toEqual({
+      heading: "From Plaques & Signage",
+      rows: [
+        { label: "Print order", value: "1730", data: true },
+        { label: "Expected delivery", value: "16 Dec 2026", data: true },
+      ],
+    });
+    expect(printOrderHanded({ print_order_no: null, print_expected_on: null })).toBeNull();
   });
 });

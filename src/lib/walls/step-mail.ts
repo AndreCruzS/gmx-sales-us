@@ -87,6 +87,8 @@ export function turnMail(a: {
   /** Nobody is on the step: the e-mail went to its team. */
   toTeam: boolean;
   link: string;
+  /** What the step before handed over, when it has something to hand (printOrderHanded). */
+  handed?: { heading: string; rows: MailRow[] } | null;
 }): Mail {
   const step = `${a.stepNo} · ${a.stepName}`;
   const lead = `${a.because}. ${step} has started${
@@ -99,7 +101,7 @@ export function turnMail(a: {
     title: a.wall.account_name,
     lead,
     textLead,
-    sections: [{ heading: "Project", rows: projectRows(a.wall) }],
+    sections: [...(a.handed ? [a.handed] : []), { heading: "Project", rows: projectRows(a.wall) }],
     cta: { label: "Open the project", href: a.link },
     footer: [
       "Maximo Channel · Display Walls",
@@ -181,4 +183,20 @@ export function ownerOwed(
 export function quietReason(e: unknown): string {
   if (!(e instanceof Error) || !e.message.trim()) return "unknown reason";
   return e.message.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "an address");
+}
+
+/**
+ * What Plaques & Signage hands Production (Gabriela, 8 Dec): the print shop's
+ * order number, which Juan answers to, and the day he promised the pieces.
+ * Null when neither was said (a step 6 that was skipped).
+ */
+export function printOrderHanded(
+  wall: Pick<WallInfo, "print_order_no" | "print_expected_on">,
+): { heading: string; rows: MailRow[] } | null {
+  const rows: MailRow[] = [];
+  if (wall.print_order_no?.trim()) rows.push({ label: "Print order", value: wall.print_order_no.trim(), data: true });
+  if (wall.print_expected_on) {
+    rows.push({ label: "Expected delivery", value: fullDate(wall.print_expected_on), data: true });
+  }
+  return rows.length ? { heading: "From Plaques & Signage", rows } : null;
 }

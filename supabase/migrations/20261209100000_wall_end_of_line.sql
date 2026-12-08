@@ -135,6 +135,16 @@ begin
   if v_fields = '{}'::jsonb then
     return;
   end if;
+  -- Once step 6 is completed the order is corrected, never emptied: emptying
+  -- it then would be the way round the rule that it is said first.
+  if ((v_no is null and w.print_order_no is not null)
+      or (v_on is null and w.print_expected_on is not null))
+     and exists (select 1 from public.wall_steps s
+                  where s.wall_id = w.id and s.status = 'completed'
+                    and s.step_no = private.wall_step_no(w.org_id, 'signage')) then
+    raise exception 'Step 6 is completed: its print order is corrected, not emptied'
+      using errcode = '23514';
+  end if;
 
   update public.walls set print_order_no = v_no, print_expected_on = v_on where id = w.id;
   perform private.wall_log(w.id, private.wall_step_no(w.org_id, 'signage'), 'print_order_set',
@@ -330,16 +340,20 @@ begin
   if w.archived_at is not null then
     raise exception 'This wall is archived' using errcode = '23514';
   end if;
-  -- A finished project takes one thing besides a reopening: Installation's
-  -- completion, which comes when it comes.
+  -- A finished project takes, besides a reopening, what closes Installation:
+  -- its completion when it comes, or an admin saying there will be none by us.
   if w.completed_at is not null and p_action <> 'reopen'
-     and not (p_action = 'complete'
+     and not (p_action in ('complete', 'skip')
               and p_step_no is not distinct from private.wall_step_no(w.org_id, 'installation')) then
     raise exception 'This wall is finished; reopen a step first' using errcode = '23514';
   end if;
 
   if p_action = 'complete' then
-    if s.status <> 'in_progress' then
+    -- Installation on a finished project happened out of sight: nobody
+    -- "started" it here, and it is completed straight from waiting.
+    if s.status <> 'in_progress'
+       and not (s.status = 'pending' and w.completed_at is not null
+                and p_step_no is not distinct from private.wall_step_no(w.org_id, 'installation')) then
       raise exception 'Only a step in progress can be completed' using errcode = '23514';
     end if;
     -- Step 6 hands Production a project it can ask the printer about: the
@@ -354,7 +368,8 @@ begin
         using errcode = '23514';
     end if;
     update public.wall_steps
-       set status = 'completed', finished_at = now(), finished_by = v_me
+       set status = 'completed', finished_at = now(), finished_by = v_me,
+           started_at = coalesce(started_at, now())
      where id = s.id;
     perform private.wall_log(w.id, p_step_no, 'step_completed', jsonb_build_object(
       'days', round((extract(epoch from now() - coalesce(s.started_at, now())) / 86400)::numeric, 1)));
@@ -383,7 +398,9 @@ begin
            skip_reason = null, started_at = now()
      where id = s.id;
     perform private.wall_log(w.id, p_step_no, 'step_reopened');
-    if w.completed_at is not null then
+    -- Reopening Installation leaves the project finished: it is optional.
+    if w.completed_at is not null
+       and p_step_no is distinct from private.wall_step_no(w.org_id, 'installation') then
       update public.walls set completed_at = null, completed_by = null where id = w.id;
       perform private.wall_log(w.id, null, 'wall_reopened');
     end if;
@@ -482,6 +499,43 @@ begin
 
   perform private.wall_log(w.id, p_step_no, 'step_people_set',
     jsonb_build_object('added', to_jsonb(v_added), 'removed', to_jsonb(v_removed)));
+end;
+$function$;
+
+-- ── A step's own day: Installation's too, on a finished project ───────────────
+
+CREATE OR REPLACE FUNCTION public.wall_step_due(p_wall_id uuid, p_step_no integer, p_due date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  w public.walls;
+  s public.wall_steps;
+begin
+  -- By the step's own key: Installation still says its day on a finished project.
+  w := private.wall_open_for_key(p_wall_id, (
+    select d.key from public.wall_step_definitions d
+     where d.org_id = private.jwt_org_id() and d.step_no = p_step_no));
+  select * into s from public.wall_steps
+   where wall_id = w.id and step_no = p_step_no
+     for update;
+  if not found then
+    raise exception 'This wall has no step %', p_step_no using errcode = '23514';
+  end if;
+  if not private.wall_step_mine(w.id, p_step_no) then
+    raise exception 'This step is with somebody else' using errcode = '42501';
+  end if;
+  if s.status in ('completed', 'skipped') then
+    raise exception 'This step is closed' using errcode = '23514';
+  end if;
+  if s.due_date is not distinct from p_due then
+    return;
+  end if;
+  update public.wall_steps set due_date = p_due where id = s.id;
+  perform private.wall_log(w.id, p_step_no, 'step_due_set',
+    jsonb_build_object('from', s.due_date, 'to', p_due));
 end;
 $function$;
 

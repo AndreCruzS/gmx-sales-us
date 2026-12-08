@@ -27,6 +27,7 @@ import {
   kpis,
   installationOpen,
   isWallSort,
+  readyToFinish,
   sortWalls,
   WALL_SORTS,
   wallState,
@@ -139,7 +140,8 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
     const state = wallState(r);
     if (state === "archived") return "Archived";
     if (state === "done") return installationOpen(r.steps, defs) ? "Finished · installation open" : "Finished";
-    if (state === "ready") return "Ready to finish";
+    // With only Installation left it can be finished: the list says what the page says.
+    if (state === "ready" || readyToFinish(r.steps, defs)) return "Ready to finish";
     return `${r.current_step_no} · ${stepName(r.current_step_no)}`;
   }
 

@@ -6,9 +6,7 @@
 // inches, and said back. What is not two measures is said so and not saved.
 
 import { useState } from "react";
-import { parseSize, sizeLabel } from "@/lib/walls/measure";
-
-const typed = (w: number | null, h: number | null) => (w !== null && h !== null ? `${w} x ${h}` : "");
+import { parseSize, sizeLabel, sizeTyped as typed } from "@/lib/walls/measure";
 
 export function SizeField({
   width,
@@ -31,6 +29,12 @@ export function SizeField({
         placeholder="20 x 30"
         aria-invalid={bad || undefined}
         onBlur={(e) => {
+          // Left as it was found: nothing to save, and nothing to complain of
+          // (a piece with one side said reads "20 x", which is not yet a size).
+          if (e.target.value.trim() === typed(width, height)) {
+            setBad(false);
+            return;
+          }
           const size = parseSize(e.target.value);
           if (size === "empty") {
             setBad(false);

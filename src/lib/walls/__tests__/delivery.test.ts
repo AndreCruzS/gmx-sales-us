@@ -108,15 +108,12 @@ describe("storeAddress — the store's point of contact, to start the delivery f
   });
   it("falls back to the account's own address where the project says none", () => {
     const bare = { ...wall, store_street: null, store_city: null, store_state: null, store_zip: null, contact_name: null, contact_phone: null, contact_email: null } as WallInfo;
-    expect(storeAddress(bare, null)).toEqual({
+    // Only what is known is written: a contact already typed on the delivery is not emptied.
+    expect(storeAddress(bare, delivery({ contact_name: "Tony at the dock" }))).toEqual({
       recipient: "Golden State Lumber Concord",
       street: "1 Yard Rd",
       city: "Concord",
       state: "CA",
-      zip: null,
-      contact_name: null,
-      contact_phone: null,
-      contact_email: null,
     });
   });
   it("offers nothing once somebody wrote where it goes, or when there is no address anywhere", () => {

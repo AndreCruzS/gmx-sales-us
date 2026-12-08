@@ -81,23 +81,28 @@ export function storeAddress(
     | "store_zip"
   >,
   d: WallDelivery | null,
-): Record<
-  "recipient" | "street" | "city" | "state" | "zip" | "contact_name" | "contact_phone" | "contact_email",
-  string | null
+): Partial<
+  Record<
+    "recipient" | "street" | "city" | "state" | "zip" | "contact_name" | "contact_phone" | "contact_email",
+    string
+  >
 > | null {
   if (d && (d.recipient || d.street || d.city)) return null;
   const own = !!(wall.store_street || wall.store_city);
   if (!own && !wall.account_address && !wall.account_city) return null;
-  return {
+  const all = {
     recipient: wall.account_name,
-    street: own ? (wall.store_street ?? null) : wall.account_address,
-    city: own ? (wall.store_city ?? null) : wall.account_city,
-    state: own ? (wall.store_state ?? null) : wall.account_state,
-    zip: own ? (wall.store_zip ?? null) : null,
-    contact_name: wall.contact_name ?? null,
-    contact_phone: wall.contact_phone ?? null,
-    contact_email: wall.contact_email ?? null,
+    street: own ? wall.store_street : wall.account_address,
+    city: own ? wall.store_city : wall.account_city,
+    state: own ? wall.store_state : wall.account_state,
+    zip: own ? wall.store_zip : null,
+    contact_name: wall.contact_name,
+    contact_phone: wall.contact_phone,
+    contact_email: wall.contact_email,
   };
+  // Only what is known is written: a contact already typed on the delivery is
+  // not emptied by a project that says none.
+  return Object.fromEntries(Object.entries(all).filter((e): e is [string, string] => !!e[1]?.trim()));
 }
 
 /** A tracking link as it may be followed: a web address, or nothing. */

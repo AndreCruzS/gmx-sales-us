@@ -13,6 +13,7 @@ import {
   kpis,
   nextToStart,
   railFigure,
+  readyToFinish,
   sortWalls,
   stepActions,
   wallState,
@@ -509,6 +510,12 @@ describe("finishing with Installation still open (9 Dec)", () => {
     expect(canFinish(open, plan("CCCSCCCIP"), access({ admin: true }), defs9)).toBe(false);
     expect(canFinish(open, plan("CCCSCCCCI"), access({ teamIds: ["team-9"] }), defs9)).toBe(false);
   });
+  it("readyToFinish is the same for the page and the list, whoever looks", () => {
+    expect(readyToFinish(plan("CCCSCCCCI"), defs9)).toBe(true);
+    expect(readyToFinish(plan("CCCSCCCCC"), defs9)).toBe(true);
+    expect(readyToFinish(plan("CCCSCCCIP"), defs9)).toBe(false);
+    expect(readyToFinish([], defs9)).toBe(false);
+  });
   it("installationOpen says whether it still is", () => {
     expect(installationOpen(plan("CCCSCCCCI"), defs9)).toBe(true);
     expect(installationOpen(plan("CCCSCCCCP"), defs9)).toBe(true);
@@ -520,7 +527,13 @@ describe("finishing with Installation still open (9 Dec)", () => {
     const inst = defs9[8];
     const s = step({ step_no: 9, status: "in_progress" });
     expect(stepActions(s, inst, access({ teamIds: ["team-9"] }), done)).toEqual(["complete", "assign"]);
-    expect(stepActions(step({ step_no: 9, status: "pending" }), inst, access({ stepNos: [9] }), done)).toEqual(["assign"]);
+    // It happened out of sight: nobody "started" it here, and it is completed all the same.
+    expect(stepActions(step({ step_no: 9, status: "pending" }), inst, access({ stepNos: [9] }), done)).toEqual([
+      "complete",
+      "assign",
+    ]);
+    // An admin may also say there will be none by us.
+    expect(stepActions(s, inst, access({ admin: true }), done)).toEqual(["complete", "assign", "skip"]);
     expect(stepActions(s, inst, access({ teamIds: ["team-3"] }), done)).toEqual([]);
     // Any other step of a finished project takes nothing but an admin's reopening.
     expect(stepActions(step({ step_no: 3, status: "in_progress" }), DEFS[2], access({ admin: true }), done)).toEqual([]);

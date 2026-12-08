@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMeasure, parseMeasure, parseSize, sizeLabel } from "../measure";
+import { formatMeasure, parseMeasure, parseSize, sizeLabel, sizeTyped } from "../measure";
 
 describe("parseMeasure", () => {
   it("reads plain inches", () => {
@@ -81,5 +81,30 @@ describe("sizeLabel — the size said back", () => {
   it("is what there is when one side is missing, and nothing when both are", () => {
     expect(sizeLabel(20, null)).toBe("20″ × —");
     expect(sizeLabel(null, null)).toBe("");
+  });
+});
+
+describe("parseSize: a unit said once is meant for both sides; a thousands comma is not a size", () => {
+  it("gives a bare side the unit of the other", () => {
+    expect(parseSize("9 x 2ft")).toEqual({ width_in: 108, height_in: 24 });
+    expect(parseSize("9ft x 2")).toEqual({ width_in: 108, height_in: 24 });
+    expect(parseSize("20 x 30 in")).toEqual({ width_in: 20, height_in: 30 });
+  });
+  it("leaves a side alone that says its own unit", () => {
+    expect(parseSize("9ft x 6in")).toEqual({ width_in: 108, height_in: 6 });
+    expect(parseSize("9' 7\" x 30")).toEqual({ width_in: 115, height_in: 30 });
+  });
+  it("refuses a number written with a thousands comma rather than read it as a decimal", () => {
+    expect(parseSize("1,000 x 30")).toBeNull();
+    expect(parseSize("14,5 x 30")).toEqual({ width_in: 14.5, height_in: 30 });
+  });
+});
+
+describe("sizeTyped — what the size field starts from", () => {
+  it("is the two measures, one, or nothing: a side that is there is never hidden", () => {
+    expect(sizeTyped(20, 30)).toBe("20 x 30");
+    expect(sizeTyped(20, null)).toBe("20 x");
+    expect(sizeTyped(null, 30)).toBe("x 30");
+    expect(sizeTyped(null, null)).toBe("");
   });
 });

@@ -30,7 +30,7 @@ import {
 import { deleteTyped, deleteWarning } from "@/lib/walls/delete";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
-import { canFinish, deadlineStanding, installationOpen, isNewWall } from "@/lib/walls/logic";
+import { canFinish, deadlineStanding, installationOpen, isNewWall, readyToFinish } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
 import { useWallShell, WallOnProject } from "./wall-context";
 import { WallDealerResponse } from "./wall-dealer-response";
@@ -142,10 +142,7 @@ export function WallProject({ id }: { id: string }) {
   // Installation is optional (9 Dec): a project is ready to finish once every
   // OTHER step is closed, and a finished one says so while Installation is open.
   const installOpen = installationOpen(steps, defs);
-  const installNo = defs.find((d) => d.key === "installation")?.step_no;
-  const readyToFinish = steps.every(
-    (s) => s.step_no === installNo || s.status === "completed" || s.status === "skipped",
-  );
+  const ready = readyToFinish(steps, defs);
   const untold =
     cameUntold &&
     steps.some((s) => s.step_no === 1 && s.people.some((p) => p.id === wall.owner_id && !p.told));
@@ -221,7 +218,7 @@ export function WallProject({ id }: { id: string }) {
               {installOpen ? " · installation open" : ""}
             </span>
           )}
-          {!wall.completed_at && !wall.archived_at && readyToFinish && (
+          {!wall.completed_at && !wall.archived_at && ready && (
             <span className="tag dw-tag-act">Ready to finish</span>
           )}
           {isNewWall({ ...wall, current_step_no: allClosed ? null : current }, defs) && (

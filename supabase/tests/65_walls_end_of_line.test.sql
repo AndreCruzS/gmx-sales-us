@@ -16,7 +16,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(63);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -92,6 +92,18 @@ select lives_ok(
   $$ select wall_step_action(pg_temp.w('b'), 6, 'complete') $$,
   'with the number and the day, it is');
 select is(pg_temp.status(pg_temp.w('b'), 7), 'in_progress', 'and Production starts');
+-- Once the step is completed the order is corrected, never emptied: that
+-- would be the way round the rule.
+select throws_ok(
+  $$ select wall_print_order_set(pg_temp.w('b'), '{"print_order_no": ""}') $$,
+  '23514', null, 'the number of a completed step 6 is not emptied');
+select throws_ok(
+  $$ select wall_print_order_set(pg_temp.w('b'), '{"print_expected_on": null}') $$,
+  '23514', null, 'nor its day');
+select lives_ok(
+  $$ select wall_print_order_set(pg_temp.w('b'), '{"print_order_no": "1731-B"}') $$,
+  'but corrected, when the print shop renumbers it');
+select wall_print_order_set(pg_temp.w('b'), '{"print_order_no": "1731"}');
 select lives_ok(
   $$ select wall_step_action(pg_temp.w('c'), 6, 'skip', 'This wall has no signage') $$,
   'a project with no signage still skips step 6, with no print order');
@@ -202,6 +214,12 @@ select lives_ok(
 select throws_ok(
   $$ select wall_step_people_set(pg_temp.w('b'), 8, array['c0000000-0000-0000-0000-000000000023']::uuid[]) $$,
   '23514', null, 'another step takes nobody new');
+select lives_ok(
+  $$ select wall_step_due(pg_temp.w('b'), 9, current_date + 30) $$,
+  'Installation says the day it expects to deliver, on the finished project');
+select throws_ok(
+  $$ select wall_step_due(pg_temp.w('b'), 8, current_date + 30) $$,
+  '23514', null, 'no other step does');
 select throws_ok(
   $$ select wall_file_add('fd650000-0000-0000-0000-000000000002', pg_temp.w('b'),
        'completed_photo', null, 'done.jpg', 'image/jpeg', 1000, 'jpg', false, null, null) $$,
@@ -241,9 +259,28 @@ select is(
   'true/completed', 'the project stays finished, now installed');
 
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
+-- Reopening Installation, or skipping it, leaves the project finished: it is optional.
+select wall_step_action(pg_temp.w('b'), 9, 'reopen');
+select is(
+  (select (completed_at is not null)::text || '/' || pg_temp.status(id, 9) from walls where id = pg_temp.w('b')),
+  'true/in_progress', 'Installation reopened, the project stays finished');
+select lives_ok(
+  $$ select wall_step_action(pg_temp.w('b'), 9, 'skip', 'The store put it up itself') $$,
+  'an admin says there will be no installation by us');
+select is(
+  (select (completed_at is not null)::text || '/' || pg_temp.status(id, 9) from walls where id = pg_temp.w('b')),
+  'true/skipped', 'and the project is still finished');
 select lives_ok(
   $$ select wall_installation_set(pg_temp.w('e'), '{"installed_on": "2027-02-10"}') $$,
   'on a project finished before Installation started, its day is said when it comes');
+-- Nobody "started" it in the app: it happened out of sight. It is completed all the same.
+select lives_ok(
+  $$ select wall_step_action(pg_temp.w('e'), 9, 'complete') $$,
+  'and Installation is completed straight from waiting');
+select is(pg_temp.status(pg_temp.w('e'), 9), 'completed', 'it is');
+select throws_ok(
+  $$ select wall_step_action(pg_temp.w('e'), 7, 'start') $$,
+  '23514', null, 'no other step of the finished project moves');
 select wall_step_action(pg_temp.w('e'), 8, 'reopen');
 reset role;
 select is(

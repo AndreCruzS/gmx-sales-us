@@ -2,7 +2,15 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { mailSettings, sendMail } from "@/lib/mail/smtp";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { givenMail, ownerOwed, quietReason, turnMail, turnOwed, whatStarted } from "@/lib/walls/step-mail";
+import {
+  givenMail,
+  ownerOwed,
+  printOrderHanded,
+  quietReason,
+  turnMail,
+  turnOwed,
+  whatStarted,
+} from "@/lib/walls/step-mail";
 import type { WallDetail, WallEvent, WallPerson, WallStepDef } from "@/lib/walls/types";
 import { owedGiven, turnAudience } from "@/lib/walls/with";
 
@@ -162,6 +170,8 @@ export async function POST(req: Request) {
       because: whatStarted(events, started!, defs, people),
       toTeam,
       link,
+      // Production is handed the print order: the number it asks the print shop by.
+      handed: def!.key === "production" ? printOrderHanded(detail.wall) : null,
     });
     try {
       await sendMail(settings, { to: told.map((r) => r.users!.email!), ...mail, replyTo });

@@ -224,8 +224,10 @@ export function stepActions(
   if (wall.completed_at) {
     // A finished project is open for Installation alone (9 Dec): it is
     // completed, and passed on, when it happens.
+    // It happens out of sight, so it is completed straight from waiting too;
+    // and an admin may say there will be none by us.
     if (def.key === "installation" && !closed && mine) {
-      return step.status === "in_progress" ? ["complete", "assign"] : ["assign"];
+      return access.admin ? ["complete", "assign", "skip"] : ["complete", "assign"];
     }
     return access.admin && closed ? ["reopen"] : [];
   }
@@ -280,13 +282,18 @@ export function canFinish(
   access: WallAccess,
   defs: readonly Pick<WallStepDef, "step_no" | "key">[] = [],
 ): boolean {
+  return access.admin && !wall.archived_at && !wall.completed_at && readyToFinish(steps, defs);
+}
+
+/** Every step but Installation is closed: the project can be finished. The same for the page and the list. */
+export function readyToFinish(
+  steps: readonly { step_no?: number; no?: number; status: StepStatus }[],
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[],
+): boolean {
   const installNo = defs.find((d) => d.key === "installation")?.step_no;
   return (
-    access.admin &&
-    !wall.archived_at &&
-    !wall.completed_at &&
     steps.length > 0 &&
-    steps.every((s) => s.step_no === installNo || s.status === "completed" || s.status === "skipped")
+    steps.every((s) => (s.step_no ?? s.no) === installNo || s.status === "completed" || s.status === "skipped")
   );
 }
 

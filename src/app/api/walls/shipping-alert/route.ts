@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { mailSettings, sendMail } from "@/lib/mail/smtp";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  MAIL_CARRY_BYTES,
   pickAttachments,
   shippingAlertMail,
   shippingAlertRecipients,
@@ -126,10 +127,23 @@ export async function POST(req: Request) {
     if (!have || f.version_no > have.version_no) newest.set(f.doc_id, f);
   }
   const carried: { name: string; bytes: number; file: MailAttachment; photo: boolean }[] = [];
-  for (const f of [...newest.values()].sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).slice(0, 12)) {
+  // Named in the message as not carried: past the twelfth, plainly too large
+  // to be worth reading into memory, or not readable just now.
+  const skipped: string[] = [];
+  const ordered = [...newest.values()].sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+  for (const [i, f] of ordered.entries()) {
     const photo = f.mime_type.startsWith("image/") && !!f.view_path;
+    // A photo travels as its light copy; anything else as it was uploaded, and
+    // its size is known before it is read.
+    if (i >= 12 || (!photo && f.size_bytes > MAIL_CARRY_BYTES)) {
+      skipped.push(f.file_name);
+      continue;
+    }
     const got = await admin.storage.from("walls").download(photo ? f.view_path! : f.storage_path);
-    if (got.error || !got.data) continue;
+    if (got.error || !got.data) {
+      skipped.push(f.file_name);
+      continue;
+    }
     const content = Buffer.from(await got.data.arrayBuffer());
     carried.push({
       name: f.file_name,
@@ -159,7 +173,7 @@ export async function POST(req: Request) {
     link: `${new URL(req.url).origin}/walls/${wallId}`,
     delivery: detail.delivery ?? null,
     photos: photos.map((p) => ({ cid: p.cid, alt: p.alt })),
-    left: pick.left,
+    left: [...pick.left, ...skipped],
   });
 
   try {
