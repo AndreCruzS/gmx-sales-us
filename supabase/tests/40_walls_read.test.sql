@@ -162,8 +162,8 @@ reset role;
 select tests.clear_auth();
 select is(
   pg_get_function_result('public.wall_account_search(text)'::regprocedure),
-  'TABLE(id uuid, name text, city text, state text, parent_name text, region text, owner_id uuid)',
-  'the search hands out a name and a place — no lead source, no strategy, no money');
+  'TABLE(id uuid, name text, city text, state text, parent_name text, region text, owner_id uuid, address text)',
+  'the search hands out a name and a place (its street too, since 8 Dec) — no lead source, no strategy, no money');
 
 select is(
   pg_get_function_result('public.wall_people()'::regprocedure),
