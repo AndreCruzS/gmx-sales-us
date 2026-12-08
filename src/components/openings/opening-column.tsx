@@ -7,7 +7,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { displayAccountName } from "@/lib/format";
-import { cardsOf, dealerProgress, startLabel } from "@/lib/openings/view";
+import { cardsOf, columnLine, dealerProgress } from "@/lib/openings/view";
 import type { BoardDealer } from "@/lib/openings/types";
 import { NextStepBlock } from "./next-step-block";
 import { OpeningCard } from "./opening-card";
@@ -40,9 +40,7 @@ export function OpeningColumn({
           </div>
           <span className="op-fig">{progress.pct}%</span>
         </div>
-        <span className="op-eyebrow">
-          {startLabel(dealer, now)} · {progress.state} · {progress.done} of {progress.total} checks
-        </span>
+        <span className="op-eyebrow">{columnLine(dealer, now)}</span>
       </header>
       {cardsOf(dealer, now).map((card) => (
         <OpeningCard key={card.key} card={card} now={now} disabled={disabled} onToggle={onToggle} />

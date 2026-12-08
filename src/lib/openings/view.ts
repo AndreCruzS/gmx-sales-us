@@ -5,6 +5,9 @@ import type { BoardDealer, BoardItem, BoardTask, CardKey, NextStep, SummaryRep }
 
 export type Label = { text: string; late: boolean };
 
+/** An item as a card shows it: the board's row, and whether it is ticked. */
+export type ItemView = BoardItem & { done: boolean };
+
 export type CardView = {
   key: CardKey;
   title: string;
@@ -14,7 +17,9 @@ export type CardView = {
   status: string;
   late: boolean;
   current: boolean;
-  items: BoardItem[];
+  /** Every item ticked (an empty card never is). */
+  complete: boolean;
+  items: ItemView[];
 };
 
 const CARDS: { key: CardKey; title: string }[] = [
@@ -50,19 +55,20 @@ const isOpenLate = (item: BoardItem, now: Date) =>
 
 export function cardsOf(dealer: BoardDealer, now: Date): CardView[] {
   const built = CARDS.map(({ key, title }) => {
-    const items = dealer.items
+    const items: ItemView[] = dealer.items
       .filter((i) => i.card === key)
-      .sort((a, b) => a.position - b.position);
+      .sort((a, b) => a.position - b.position)
+      .map((i) => ({ ...i, done: i.done_at !== null }));
     const done = items.filter((i) => i.done_at !== null).length;
     return { key, title, items, done, total: items.length, complete: items.length > 0 && done === items.length };
   });
   const currentKey = built.find((c) => !c.complete)?.key;
 
-  return built.map(({ complete, ...c }) => {
+  return built.map((c) => {
     const current = c.key === currentKey;
     let status = "Later";
     let late = false;
-    if (complete) {
+    if (c.complete) {
       status = "Done";
     } else if (current) {
       const due = c.items
@@ -203,6 +209,29 @@ export function nextStepLabel(step: NextStep, now: Date): string {
   const [y, m, d] = step.due_date.split("-").map(Number);
   const day = `${MONTHS[m - 1]} ${d}${y === now.getFullYear() ? "" : `, ${y}`}`;
   return step.action ? `${step.action} · ${day}` : day;
+}
+
+/** The column's eyebrow: "PK Dec 4 · Opening · 3 of 8 checks". */
+export function columnLine(dealer: BoardDealer, now: Date): string {
+  const p = dealerProgress(dealer);
+  return `${startLabel(dealer, now)} · ${p.state} · ${p.done} of ${p.total} checks`;
+}
+
+/**
+ * A to-do just written from the Next step block, read as the dealer's next
+ * step until the board has it. The board's own rule applies: this dealer, due
+ * today or later (the viewer's day).
+ */
+export function nextStepFromItem(
+  item: { id: string; action: string; due_date: string; account_id: string | null },
+  accountId: string,
+  now: Date,
+): NextStep | null {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate(),
+  ).padStart(2, "0")}`;
+  if (item.account_id !== accountId || item.due_date < today) return null;
+  return { id: item.id, action: item.action, due_date: item.due_date, due_time: null };
 }
 
 /** One rep's row on the summary: the share of checks done and the three counts. */

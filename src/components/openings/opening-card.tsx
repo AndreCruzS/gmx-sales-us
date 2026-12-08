@@ -35,13 +35,13 @@ export function OpeningCard({
       <span
         className="op-status"
         data-late={card.late || undefined}
-        data-done={card.status === "Done" || undefined}
+        data-done={card.complete || undefined}
       >
         {card.status}
       </span>
       <ul className="op-items">
         {card.items.map((item) => {
-          const done = item.done_at !== null;
+          const done = item.done;
           const task = !done && item.task ? taskLabel(item.task, now) : null;
           const note = done ? originLabel(item, now) : task?.text ?? "";
           return (

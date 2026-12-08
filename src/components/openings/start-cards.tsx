@@ -29,9 +29,18 @@ export function StartCards({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void getOfflineLayer()
+    let gone = false;
+    getOfflineLayer()
       .local.getAccounts()
-      .then((all) => setAccounts(all.filter((a) => a.account_type === "DEALER")));
+      .then((all) => {
+        if (!gone) setAccounts(all.filter((a) => a.account_type === "DEALER"));
+      })
+      .catch((e: unknown) => {
+        if (!gone) setError(e instanceof Error ? e.message : "The dealers on this device could not be read");
+      });
+    return () => {
+      gone = true;
+    };
   }, []);
 
   const q = query.trim().toLowerCase();

@@ -4,6 +4,8 @@ import {
   dealerProgress,
   dueLabel,
   nextStepLabel,
+  columnLine,
+  nextStepFromItem,
   originLabel,
   repLine,
   sortDealers,
@@ -145,7 +147,13 @@ describe("cardsOf", () => {
   it("orders each card's items by position", () => {
     const b = item("DEALER", { position: 2 });
     const a = item("DEALER", { position: 1 });
-    expect(cardsOf(dealer([b, a]), NOW)[0].items).toEqual([a, b]);
+    expect(cardsOf(dealer([b, a]), NOW)[0].items.map((i) => i.id)).toEqual([a.id, b.id]);
+  });
+  it("says whether each card and each item is done", () => {
+    const d = dealer([ticked("DEALER"), item("DEALER"), ticked("DISTRIBUTOR"), ticked("DISTRIBUTOR")]);
+    const cards = cardsOf(d, NOW);
+    expect(cards.map((c) => c.complete)).toEqual([false, true, false]);
+    expect(cards[0].items.map((i) => i.done)).toEqual([true, false]);
   });
 });
 
@@ -285,5 +293,38 @@ describe("repLine", () => {
   it("is zero percent with no checks", () => {
     const rep = { membership_id: "m1", name: null, checks_done: 0, checks_total: 0, opening: 0, opened: 0, late: 0 };
     expect(repLine(rep)).toEqual({ pct: 0, line: "0 opening · 0 opened · 0 late" });
+  });
+});
+
+describe("columnLine", () => {
+  it("reads when it started, the state and the checks", () => {
+    const d = dealer([ticked("DEALER"), ticked("DEALER"), item("DEALER")], {
+      pk_activity_id: "pk1",
+      started_at: "2026-12-04T15:00:00Z",
+    });
+    expect(columnLine(d, NOW)).toBe("PK Dec 4 · Opening · 2 of 3 checks");
+  });
+  it("says Opened when every check is done", () => {
+    const d = dealer([ticked("DEALER")], { started_at: "2026-12-04T15:00:00Z" });
+    expect(columnLine(d, NOW)).toBe("Started Dec 4 · Opened · 1 of 1 checks");
+  });
+});
+
+describe("nextStepFromItem", () => {
+  const saved = { id: "t9", action: "Visit the yard", due_date: "2026-12-21", account_id: "a1" };
+  it("turns a to-do just written for this dealer into its next step", () => {
+    expect(nextStepFromItem(saved, "a1", NOW)).toEqual({
+      id: "t9",
+      action: "Visit the yard",
+      due_date: "2026-12-21",
+      due_time: null,
+    });
+  });
+  it("counts one due today", () => {
+    expect(nextStepFromItem({ ...saved, due_date: "2026-12-08" }, "a1", NOW)).not.toBeNull();
+  });
+  it("ignores one in the past or for another dealer, as the board does", () => {
+    expect(nextStepFromItem({ ...saved, due_date: "2026-12-07" }, "a1", NOW)).toBeNull();
+    expect(nextStepFromItem(saved, "a2", NOW)).toBeNull();
   });
 });
