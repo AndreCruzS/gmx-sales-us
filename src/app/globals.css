@@ -10997,8 +10997,10 @@ textarea.pkd-select {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
+/* Day and time side by side where both fit whole (the 16px figure face needs
+   about 10rem each); stacked on a phone card, where the time was clipped. */
 .date-field[data-time] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 8.5rem);
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 }
 .date-field-part {
   display: flex;
