@@ -11147,3 +11147,48 @@ textarea.pkd-select {
 .op-date-cancel {
   min-height: 44px;
 }
+
+/* ── THE WAYS OUT OF THE CARDS, AND THE HELP PAGE (2026-12-08) ───────────────
+   Under the title of the cards screen: the rep's day and "How this works".
+   Words, 44px tall for a thumb. */
+.op-head-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.op-head-links > a,
+.back-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+/* The help page is prose: the text face throughout, a measure a phone and a
+   desk both read well, the eyebrow over each card in the figure face. */
+.help-page,
+.navbar ~ main > article.help-page {
+  max-width: 62ch;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--ink-primary);
+}
+.help-lead {
+  margin-top: 8px;
+  color: var(--ink-secondary);
+}
+.help-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: var(--rule-strong);
+}
+.help-part > .t-section {
+  font-size: var(--text-title);
+}
+.help-part ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 18px;
+  list-style: disc;
+}

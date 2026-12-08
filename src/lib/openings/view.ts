@@ -296,3 +296,50 @@ export function repLine(rep: SummaryRep): { pct: number; line: string } {
     line: `${rep.opening} opening · ${rep.opened} opened · ${rep.late} late`,
   };
 }
+
+// ── Whose board, and the ways out of the screen ──────────────────────────────
+
+/** The word for the dealers with no rep yet; never a membership id. */
+export const NO_REP_PICK = "no-rep";
+
+export interface BoardScope {
+  /** A role that reads other people's boards: the row of names is drawn. */
+  desk: boolean;
+  /** Whose cards: a membership id, the no-rep word, or null for everyone. */
+  at: string | null;
+  /** What the board is asked for; null asks for no board (the summary). */
+  query: { ownerId?: string; unassigned?: boolean } | null;
+}
+
+/**
+ * Whose board the screen asks for. A rep is never the desk: whatever was
+ * picked, the question is the empty one, which the database answers with the
+ * rep's own dealers. Only a manager is offered the dealers with no rep.
+ * `pick` undefined means nobody chose yet.
+ */
+export function boardScope(
+  role: string | null,
+  pick: string | null | undefined,
+  myDefault: string | null,
+): BoardScope {
+  const desk = manages(role) || role === "support";
+  if (!desk) return { desk, at: myDefault, query: {} };
+  const at = pick === undefined || (pick === NO_REP_PICK && !manages(role)) ? null : pick;
+  if (at === NO_REP_PICK) return { desk, at, query: { unassigned: true } };
+  return { desk, at, query: at ? { ownerId: at } : null };
+}
+
+export interface HeadLink {
+  href: string;
+  label: string;
+}
+
+/**
+ * The links under the screen's title. "Today" is the day a rep or a support
+ * member had as Home before the cards took its place, so it is offered only
+ * there; the help page is offered to everybody, everywhere.
+ */
+export function headLinks(role: string | null, home: boolean): HeadLink[] {
+  const help = { href: "/help", label: "How this works" };
+  return home && !manages(role) ? [{ href: "/today", label: "Today" }, help] : [help];
+}
