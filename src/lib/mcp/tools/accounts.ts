@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { applyDecisionMaker, isDecisionMaker, type InfluenceLevel } from "@/lib/domain/decision-maker";
 import { ACCOUNT_TYPES, LEAD_SOURCES_ALL, REFERRAL_LEAD_SOURCES } from "@/lib/domain/enums";
 import { placeAddress, type TerritoryCityRow, type TerritoryStateRow } from "@/lib/domain/placement";
 import {
@@ -9,6 +10,8 @@ import {
   contactCreateSchema,
   contactUpdateSchema,
 } from "@/lib/domain/schemas";
+import type { BoardDealer } from "@/lib/openings/types";
+import { dealerProgress, taskLabel } from "@/lib/openings/view";
 import { logActionQuiet } from "../actions-log";
 import type { AgentContext } from "../context";
 import { changes, receipt } from "../receipt";
@@ -42,6 +45,7 @@ export type AddContactArgs = {
   email?: string;
   phone?: string;
   is_champion?: boolean;
+  is_decision_maker?: boolean;
 };
 export type UpdateContactArgs = {
   id: string;
@@ -51,10 +55,24 @@ export type UpdateContactArgs = {
   email?: string;
   phone?: string;
   is_champion?: boolean;
+  is_decision_maker?: boolean;
 };
 export type AddAccountNoteArgs = { account_id: string; body: string };
 
 const CANT = "You can't change this account.";
+
+/** The dealer's opening as the agent reads it: progress, then what is still open. */
+export function openingLines(dealer: BoardDealer, now: Date): string[] {
+  const { done, total, state } = dealerProgress(dealer);
+  if (state === "Opened") {
+    return [`Opened on ${dealer.opened_at ? dealer.opened_at.slice(0, 10) : "(date not recorded)"}`];
+  }
+  const open = dealer.items.filter((i) => i.done_at === null).sort((a, b) => a.position - b.position);
+  return [
+    `Opening: ${done} of ${total} checks`,
+    ...open.map((i) => `- ${i.label}${i.task ? ` — ${taskLabel(i.task, now).text}` : ""}`),
+  ];
+}
 
 /** Writes the database refuses on row-level security read as one plain sentence. */
 function scopeProblem(e: { code?: string; message?: string }): CallToolResult | null {
@@ -76,7 +94,7 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
   const [c, na, nt, th, qs] = await Promise.all([
     ctx.db
       .from("contacts")
-      .select("id, name, job_title, email, phone, is_champion, updated_at")
+      .select("id, name, job_title, email, phone, is_champion, influence_level, updated_at")
       .eq("account_id", args.id)
       .order("is_champion", { ascending: false })
       .order("name"),
@@ -106,6 +124,11 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
       .limit(20),
   ]);
   for (const r of [c, na, nt, th, qs]) if (r.error) throw r.error;
+  // The dealer's opening cards. No opening (null) or not visible to this
+  // person (42501) just means no section; anything else is a real failure.
+  const op = await ctx.db.rpc("opening_for_account", { p_account_id: args.id });
+  if (op.error && op.error.code !== "42501") throw op.error;
+  const opening = op.error ? null : (op.data as unknown as BoardDealer | null);
   const quotes = qs.data ?? [];
   const contacts = c.data ?? [];
   const items = na.data ?? [];
@@ -117,8 +140,9 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
     `Contacts (${contacts.length}):`,
     ...contacts.map(
       (x) =>
-        `- ${x.name}${x.is_champion ? " (champion)" : ""}${x.job_title ? `, ${x.job_title}` : ""}${x.email ? `, ${x.email}` : ""}${x.phone ? `, ${x.phone}` : ""} — id ${x.id}, updated_at ${x.updated_at}`,
+        `- ${x.name}${x.is_champion ? " (champion)" : ""}${isDecisionMaker(x.influence_level) ? " (decision maker)" : ""}${x.job_title ? `, ${x.job_title}` : ""}${x.email ? `, ${x.email}` : ""}${x.phone ? `, ${x.phone}` : ""} — id ${x.id}, updated_at ${x.updated_at}`,
     ),
+    ...(opening ? openingLines(opening, new Date()) : []),
     `Open follow-ups (${items.length}):`,
     ...items.map((x) => `- ${x.due_date}${x.due_time ? ` ${x.due_time.slice(0, 5)}` : ""}: ${x.action} — id ${x.id}`),
     `Recent notes (${notes.length}):`,
@@ -251,6 +275,7 @@ export async function addContact(ctx: AgentContext, args: AddContactArgs): Promi
     email: args.email ?? null,
     phone: args.phone ?? null,
     is_champion: args.is_champion,
+    influence_level: args.is_decision_maker === undefined ? undefined : applyDecisionMaker(null, args.is_decision_maker),
   });
   const { data, error } = await ctx.db
     .from("contacts")
@@ -277,16 +302,23 @@ export async function updateContact(ctx: AgentContext, args: UpdateContactArgs):
   });
   const patch: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(base)) if (k !== "id" && v !== undefined) patch[k] = v;
-  if (Object.keys(patch).length === 0) return fail("Nothing to change — say what should be different.");
+  const setsDecisionMaker = args.is_decision_maker !== undefined;
+  if (Object.keys(patch).length === 0 && !setsDecisionMaker) return fail("Nothing to change — say what should be different.");
 
   const { data: prior, error: readErr } = await ctx.db
     .from("contacts")
-    .select(`account_id, ${Object.keys(patch).join(", ")}`)
+    .select(`account_id, ${[...new Set([...Object.keys(patch), ...(setsDecisionMaker ? ["influence_level"] : [])])].join(", ")}`)
     .eq("id", args.id)
     .maybeSingle();
   if (readErr) throw readErr;
   if (!prior) return fail("I can't find that contact (or it isn't yours to change).");
   const { account_id, ...before } = prior as unknown as { account_id: string } & Record<string, unknown>;
+  if (setsDecisionMaker) {
+    // Same mapping as the forms: only the DECISION_MAKER value is touched.
+    const next = applyDecisionMaker(before.influence_level as InfluenceLevel | null, args.is_decision_maker!);
+    if (next !== before.influence_level) patch.influence_level = next;
+    else if (Object.keys(patch).length === 0) return fail("Nothing to change — that is already how it is.");
+  }
 
   const { data, error } = await ctx.db.from("contacts").update(dbRow(patch)).eq("id", args.id).eq("updated_at", args.updated_at).select("id");
   if (error) {
@@ -392,6 +424,7 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
         email: z.string().optional(),
         phone: z.string().optional(),
         is_champion: z.boolean().optional().describe("The account's elected champion"),
+        is_decision_maker: z.boolean().optional().describe("Whether this person decides at the account"),
       }),
     },
     tool<AddContactArgs>(getCtx, (ctx, a) => addContact(ctx, a)),
@@ -402,7 +435,7 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Correct a contact",
       description:
-        "Correct a contact's name, title, email, phone or champion flag. Read it first with get_account and pass its updated_at; if it changed meanwhile you are told to read again." +
+        "Correct a contact's name, title, email, phone, champion flag or decision-maker flag. Read it first with get_account and pass its updated_at; if it changed meanwhile you are told to read again." +
         writeNote,
       inputSchema: z.object({
         id: dbId(),
@@ -412,6 +445,7 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
         email: z.string().optional(),
         phone: z.string().optional(),
         is_champion: z.boolean().optional(),
+        is_decision_maker: z.boolean().optional().describe("Whether this person decides at the account"),
       }),
     },
     tool<UpdateContactArgs>(getCtx, (ctx, a) => updateContact(ctx, a)),
