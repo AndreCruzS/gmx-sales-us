@@ -21,6 +21,7 @@ function row(over: Partial<ContactListRow> & { id: string; name: string }): Cont
     email: null,
     phone: null,
     is_champion: false,
+    influence_level: null,
     account_id: "acc-boise",
     accountName: "Boise Cascade",
     accountType: "DISTRIBUTOR",
@@ -60,6 +61,12 @@ describe("where a contact sits (Andre, 2026-10-14: the contacts page gets the sa
     // Boise is filed under SoCal; its Nashville branch is not SoCal.
     expect(contactRegion(ROWS[3])).toBeNull();
     expect(contactRegion(ROWS[6])).toBeNull();
+  });
+
+  it("a decision maker does not change the sort or the narrowing", () => {
+    const dm = row({ id: "c9", name: "Dee Maker", influence_level: "DECISION_MAKER" });
+    expect(sortContacts([dm]).map((r) => r.id)).toEqual(["c9"]);
+    expect(narrowContacts([dm], { path: [], regionId: "", query: "dee" })).toHaveLength(1);
   });
 
   it("the kind is the account's type", () => {

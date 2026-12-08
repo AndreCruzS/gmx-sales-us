@@ -89,6 +89,7 @@ describe("working set (D56)", () => {
         email: null,
         phone: "+17145550101",
         is_champion: true,
+        influence_level: "DECISION_MAKER",
         updated_at: new Date().toISOString(),
       },
     ],
@@ -103,6 +104,9 @@ describe("working set (D56)", () => {
     const contacts = await store.getContacts(accountId);
     expect(contacts.map((c) => c.name)).toEqual(["Mike Torres", "Sam Lee"]);
     expect(contacts[0].is_champion).toBe(true);
+    // the level rides along in the cache; a row cached before it existed lacks it
+    expect(contacts[0].influence_level).toBe("DECISION_MAKER");
+    expect(contacts[1].influence_level).toBeUndefined();
     expect(await store.getContacts(crypto.randomUUID())).toHaveLength(0);
   });
 

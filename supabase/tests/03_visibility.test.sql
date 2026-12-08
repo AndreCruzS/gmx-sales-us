@@ -52,7 +52,8 @@ begin
   perform tests.set_claims('joao@gmxgroup.com', 'gmx-us');
   perform set_config('role', 'authenticated', true);
   insert into _vis select 'joao_team_activities', count(*) from public.activities where owner_id in (m_tj, m_deon);
-  insert into _vis select 'joao_team_next_actions', count(*) from public.next_actions where owner_id in (m_tj, m_deon);
+  -- An opening's own tasks (opening_item_id) come and go with the seed's PKs.
+  insert into _vis select 'joao_team_next_actions', count(*) from public.next_actions where owner_id in (m_tj, m_deon) and opening_item_id is null;
   perform set_config('role', 'postgres', true);
 
   -- ---- Bianca (admin) ----

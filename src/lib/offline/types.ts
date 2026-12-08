@@ -95,6 +95,8 @@ export interface CachedContact {
   email: string | null;
   phone: string | null;
   is_champion: boolean;
+  // Optional: a cache written before this field existed lacks it.
+  influence_level?: "LOW" | "MEDIUM" | "HIGH" | "DECISION_MAKER" | null;
   updated_at: string;
 }
 

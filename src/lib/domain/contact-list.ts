@@ -47,6 +47,7 @@ export interface ContactListRow {
   email: string | null;
   phone: string | null;
   is_champion: boolean;
+  influence_level?: string | null;
   account_id: string;
   accountName: string | null;
   accountType: string | null;

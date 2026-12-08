@@ -52,6 +52,7 @@ import {
   type ContactStep,
   type Stage,
 } from "@/lib/domain/contact-list";
+import { applyDecisionMaker, decisionMakerPatch, isDecisionMaker } from "@/lib/domain/decision-maker";
 import { displayAccountName } from "@/lib/format";
 import { getOfflineLayer, type CachedContact } from "@/lib/offline";
 import { fetchAllPages } from "@/lib/supabase/page";
@@ -83,7 +84,7 @@ interface AccountOption {
 }
 
 const COLUMNS =
-  "id, account_id, name, job_title, email, phone, is_champion, updated_at, " +
+  "id, account_id, name, job_title, email, phone, is_champion, influence_level, updated_at, " +
   "accounts(name, account_type, territory_id), distributor_branches(name, territory_id)";
 
 // The form's working copy — one shape for both acts. `editing` carries the
@@ -96,6 +97,7 @@ interface Draft {
   email: string;
   phone: string;
   champion: boolean;
+  decisionMaker: boolean;
 }
 
 const BLANK: Draft = {
@@ -106,6 +108,7 @@ const BLANK: Draft = {
   email: "",
   phone: "",
   champion: false,
+  decisionMaker: false,
 };
 
 export default function ContactsPage() {
@@ -328,6 +331,7 @@ export default function ContactsPage() {
       email: c.email ?? "",
       phone: c.phone ?? "",
       champion: c.is_champion,
+      decisionMaker: isDecisionMaker(c.influence_level),
     });
   }
 
@@ -348,6 +352,10 @@ export default function ContactsPage() {
       const layer = getOfflineLayer();
       const now = new Date().toISOString();
       if (draft.editing) {
+        // The level travels only when the control moved: a cache written
+        // before influence_level existed must not make a save erase it.
+        const levelPatch = decisionMakerPatch(draft.editing.influence_level, draft.decisionMaker);
+        const nextLevel = levelPatch.influence_level;
         // D61: the edit lands only if the row hasn't moved since we read it.
         await layer.sync.enqueue({
           clientId: draft.editing.id,
@@ -360,6 +368,7 @@ export default function ContactsPage() {
             email: draft.email.trim() || null,
             phone: draft.phone.trim() || null,
             is_champion: draft.champion,
+            ...levelPatch,
           },
           baseVersion: draft.editing.updated_at,
           blobRef: null,
@@ -372,6 +381,8 @@ export default function ContactsPage() {
             email: draft.email.trim() || null,
             phone: draft.phone.trim() || null,
             is_champion: draft.champion,
+            influence_level:
+              nextLevel !== undefined ? nextLevel : draft.editing!.influence_level,
             updated_at: now,
           }),
         );
@@ -390,6 +401,7 @@ export default function ContactsPage() {
             email: draft.email.trim() || null,
             phone: draft.phone.trim() || null,
             is_champion: draft.champion,
+            influence_level: applyDecisionMaker(null, draft.decisionMaker),
           },
           baseVersion: null,
           blobRef: null,
@@ -403,6 +415,7 @@ export default function ContactsPage() {
             email: draft.email.trim() || null,
             phone: draft.phone.trim() || null,
             is_champion: draft.champion,
+            influence_level: applyDecisionMaker(null, draft.decisionMaker),
             updated_at: now,
             accountName: chosenAccount?.name ?? null,
             accountType: chosenAccount?.account_type ?? null,
@@ -544,7 +557,7 @@ export default function ContactsPage() {
               }
               className="field"
             />
-            <label className="flex items-center gap-2 py-1">
+            <label className="flex min-h-[44px] items-center gap-2">
               <input
                 type="checkbox"
                 checked={draft.champion}
@@ -554,6 +567,20 @@ export default function ContactsPage() {
               />
               <span className="t-sub">
                 Champion — your fan at this account
+              </span>
+            </label>
+            <label className="flex min-h-[44px] items-center gap-2">
+              <input
+                type="checkbox"
+                checked={draft.decisionMaker}
+                onChange={(e) =>
+                  setDraft((d) =>
+                    d ? { ...d, decisionMaker: e.target.checked } : d,
+                  )
+                }
+              />
+              <span className="t-sub">
+                Decision maker — signs off at this account
               </span>
             </label>
 
@@ -636,6 +663,9 @@ export default function ContactsPage() {
                     <span className="t-title truncate">{c.name}</span>
                     {c.is_champion && (
                       <span className="tag tag-accent shrink-0">Champion</span>
+                    )}
+                    {isDecisionMaker(c.influence_level) && (
+                      <span className="tag tag-accent shrink-0">Decision maker</span>
                     )}
                   </span>
                   <span className="t-sub block truncate">

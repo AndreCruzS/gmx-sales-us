@@ -194,6 +194,417 @@ export type Database = {
           },
         ]
       }
+      account_opening_events: {
+        Row: {
+          action: string
+          at: string
+          by: string | null
+          confidence: number | null
+          created_at: string
+          evidence_kind: string | null
+          evidence_ref: string | null
+          id: string
+          item_id: string
+          org_id: string
+          origin: string | null
+          reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          action: string
+          at?: string
+          by?: string | null
+          confidence?: number | null
+          created_at?: string
+          evidence_kind?: string | null
+          evidence_ref?: string | null
+          id?: string
+          item_id: string
+          org_id: string
+          origin?: string | null
+          reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          at?: string
+          by?: string | null
+          confidence?: number | null
+          created_at?: string
+          evidence_kind?: string | null
+          evidence_ref?: string | null
+          id?: string
+          item_id?: string
+          org_id?: string
+          origin?: string | null
+          reason?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_opening_events_by_fkey"
+            columns: ["by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "account_opening_events_by_fkey"
+            columns: ["by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "account_opening_events_by_fkey"
+            columns: ["by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "account_opening_events_by_fkey"
+            columns: ["by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_opening_events_by_fkey"
+            columns: ["by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "account_opening_events_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "account_opening_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_opening_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      account_opening_items: {
+        Row: {
+          created_at: string
+          done_at: string | null
+          done_by: string | null
+          due_at: string | null
+          evidence_kind: string | null
+          evidence_label: string | null
+          evidence_ref: string | null
+          id: string
+          opening_id: string
+          org_id: string
+          origin: string | null
+          step_key: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          due_at?: string | null
+          evidence_kind?: string | null
+          evidence_label?: string | null
+          evidence_ref?: string | null
+          id?: string
+          opening_id: string
+          org_id: string
+          origin?: string | null
+          step_key: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          due_at?: string | null
+          evidence_kind?: string | null
+          evidence_label?: string | null
+          evidence_ref?: string | null
+          id?: string
+          opening_id?: string
+          org_id?: string
+          origin?: string | null
+          step_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_opening_items_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "account_opening_items_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "account_opening_items_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "account_opening_items_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_opening_items_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "account_opening_items_opening_id_fkey"
+            columns: ["opening_id"]
+            isOneToOne: false
+            referencedRelation: "account_openings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_opening_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      account_openings: {
+        Row: {
+          account_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          opened_at: string | null
+          org_id: string
+          owner_id: string | null
+          pk_activity_id: string | null
+          started_at: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          opened_at?: string | null
+          org_id: string
+          owner_id?: string | null
+          pk_activity_id?: string | null
+          started_at: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          opened_at?: string | null
+          org_id?: string
+          owner_id?: string | null
+          pk_activity_id?: string | null
+          started_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "account_material_evidence"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "account_rollout_status"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "dashboard_customer_sales"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "dashboard_won_monthly"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "exception_display_not_verified"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "exception_new_account_no_follow_up"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "exception_no_champion"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "exception_strategic_account_quiet"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "sell_through_house_periods"
+            referencedColumns: ["distributor_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["dealer_id"]
+          },
+          {
+            foreignKeyName: "account_openings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["distributor_id"]
+          },
+          {
+            foreignKeyName: "account_openings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "account_openings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "account_openings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "account_openings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_openings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "account_openings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_openings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "dashboard_rep_scorecard"
+            referencedColumns: ["membership_id"]
+          },
+          {
+            foreignKeyName: "account_openings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["owner_membership_id"]
+          },
+          {
+            foreignKeyName: "account_openings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "exception_next_week_not_planned"
+            referencedColumns: ["subject_id"]
+          },
+          {
+            foreignKeyName: "account_openings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_openings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "sell_through_rows"
+            referencedColumns: ["market_owner_id"]
+          },
+          {
+            foreignKeyName: "account_openings_pk_activity_id_fkey"
+            columns: ["pk_activity_id"]
+            isOneToOne: false
+            referencedRelation: "activities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_openings_pk_activity_id_fkey"
+            columns: ["pk_activity_id"]
+            isOneToOne: false
+            referencedRelation: "weekly_review_recent_activity"
+            referencedColumns: ["activity_id"]
+          },
+        ]
+      }
       account_relationships: {
         Row: {
           account_a_id: string
@@ -3492,6 +3903,7 @@ export type Database = {
           last_changed_by: string | null
           objective: Database["public"]["Enums"]["visit_objective"] | null
           objective_detail: string | null
+          opening_item_id: string | null
           opportunity_id: string | null
           org_id: string
           owner_id: string
@@ -3527,6 +3939,7 @@ export type Database = {
           last_changed_by?: string | null
           objective?: Database["public"]["Enums"]["visit_objective"] | null
           objective_detail?: string | null
+          opening_item_id?: string | null
           opportunity_id?: string | null
           org_id: string
           owner_id: string
@@ -3562,6 +3975,7 @@ export type Database = {
           last_changed_by?: string | null
           objective?: Database["public"]["Enums"]["visit_objective"] | null
           objective_detail?: string | null
+          opening_item_id?: string | null
           opportunity_id?: string | null
           org_id?: string
           owner_id?: string
@@ -3828,6 +4242,13 @@ export type Database = {
             referencedColumns: ["market_owner_id"]
           },
           {
+            foreignKeyName: "next_actions_opening_item_id_fkey"
+            columns: ["opening_item_id"]
+            isOneToOne: false
+            referencedRelation: "account_opening_items"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "next_actions_opportunity_id_fkey"
             columns: ["opportunity_id"]
             isOneToOne: false
@@ -3909,6 +4330,59 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      opening_step_definitions: {
+        Row: {
+          active: boolean
+          card: string
+          created_at: string
+          due_hours: number | null
+          id: string
+          key: string
+          label: string
+          org_id: string
+          position: number
+          reader_hint: string | null
+          rule: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          card: string
+          created_at?: string
+          due_hours?: number | null
+          id?: string
+          key: string
+          label: string
+          org_id: string
+          position: number
+          reader_hint?: string | null
+          rule: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          card?: string
+          created_at?: string
+          due_hours?: number | null
+          id?: string
+          key?: string
+          label?: string
+          org_id?: string
+          position?: number
+          reader_hint?: string | null
+          rule?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "opening_step_definitions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -10594,6 +11068,28 @@ export type Database = {
         Args: { p_rows: Json; p_upload: Json }
         Returns: string
       }
+      opening_assign: {
+        Args: { p_opening_id: string; p_owner_id: string }
+        Returns: undefined
+      }
+      opening_board: {
+        Args: { p_owner_id?: string; p_unassigned?: boolean }
+        Returns: Json
+      }
+      opening_for_account: { Args: { p_account_id: string }; Returns: Json }
+      opening_item_due: {
+        Args: { p_due_date: string; p_due_time?: string; p_item_id: string }
+        Returns: string
+      }
+      opening_item_set: {
+        Args: { p_done: boolean; p_item_id: string }
+        Returns: Json
+      }
+      opening_start: {
+        Args: { p_account_id: string; p_owner_id?: string }
+        Returns: string
+      }
+      opening_summary: { Args: never; Returns: Json }
       pk_board_items: {
         Args: never
         Returns: {
@@ -10619,6 +11115,7 @@ export type Database = {
           last_changed_by: string | null
           objective: Database["public"]["Enums"]["visit_objective"] | null
           objective_detail: string | null
+          opening_item_id: string | null
           opportunity_id: string | null
           org_id: string
           owner_id: string

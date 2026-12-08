@@ -183,7 +183,7 @@ export class SupabaseSyncBackend implements SyncBackend {
     const contactsRes = await this.supabase
       .from("contacts")
       .select(
-        "id, account_id, name, job_title, email, phone, is_champion, updated_at",
+        "id, account_id, name, job_title, email, phone, is_champion, influence_level, updated_at",
       )
       .order("is_champion", { ascending: false })
       .order("name")
