@@ -8,6 +8,7 @@ import {
   shippingAlertState,
   stepDocumentNames,
 } from "@/lib/walls/alerts";
+import { quietReason } from "@/lib/walls/step-mail";
 import type { WallDetail, WallEvent, WallStepDef } from "@/lib/walls/types";
 
 // THE SHIPPING ALERT (Gabi, 3 Dec). When the shipping step of a wall is
@@ -127,7 +128,7 @@ export async function POST(req: Request) {
       replyTo: sender?.users?.email ?? undefined,
     });
   } catch (e) {
-    return no(502, `The mail server refused it: ${e instanceof Error ? e.message : "unknown reason"}`);
+    return no(502, `The mail server refused it: ${quietReason(e)}`);
   }
 
   const sentTo = told.map((r) => r.id);

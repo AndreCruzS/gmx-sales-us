@@ -63,6 +63,9 @@ describe("transportOptions", () => {
       secure: true,
       requireTLS: false,
       auth: { user: "no-reply@example.com", pass: "abcdefghijklmnop" },
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
     });
   });
 

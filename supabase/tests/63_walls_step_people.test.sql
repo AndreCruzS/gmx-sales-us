@@ -16,7 +16,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(63);
+select plan(65);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -261,6 +261,22 @@ reset role;
 select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
 select is_empty($$ select 1 from wall_step_people $$, 'somebody outside it reads nothing');
 reset role;
+
+-- Somebody who is no longer active stays where they were until taken off: they
+-- are no reason to refuse the others, and are given nothing new.
+update memberships set status = 'suspended' where id = 'c0000000-0000-0000-0000-000000000023';
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
+select lives_ok(
+  $$ select wall_step_people_set(pg_temp.w('a'), 5, array['c0000000-0000-0000-0000-000000000001',
+       'c0000000-0000-0000-0000-000000000022', 'c0000000-0000-0000-0000-000000000023',
+       'c0000000-0000-0000-0000-000000000020']::uuid[]) $$,
+  'with somebody on the step who has since left, another person is still added');
+select throws_ok(
+  $$ select wall_step_people_set(pg_temp.w('a'), 6, array['c0000000-0000-0000-0000-000000000001',
+       'c0000000-0000-0000-0000-000000000023']::uuid[]) $$,
+  '23514', null, 'but who left is given no new step');
+reset role;
+update memberships set status = 'active' where id = 'c0000000-0000-0000-0000-000000000023';
 
 -- Somebody taken out of the module is taken off every step.
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');

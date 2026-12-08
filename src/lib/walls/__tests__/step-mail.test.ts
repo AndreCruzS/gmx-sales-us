@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { givenMail, ownerOwed, turnMail, turnOwed, whatStarted } from "../step-mail";
+import { givenMail, ownerOwed, quietReason, turnMail, turnOwed, whatStarted } from "../step-mail";
 import type { WallEvent, WallInfo, WallStepDef } from "../types";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
@@ -145,5 +145,17 @@ describe("ownerOwed — is the “this project is yours” e-mail owed?", () => 
     expect(ownerOwed([ev("field_changed", { params: { field: "next_action" } })], wall(), "m-me", NOW)).toBe(false);
     expect(ownerOwed([ev("wall_created", { actor_id: "m-x" })], wall(), "m-me", NOW)).toBe(false);
     expect(ownerOwed([ev("wall_created", { created_at: ago(11) })], wall(), "m-me", NOW)).toBe(false);
+  });
+});
+
+describe("quietReason — why a send failed, with no address in it", () => {
+  it("takes any address out of what the mail server said", () => {
+    expect(quietReason(new Error("550 recipient address <kelcy@maximowood.com> is not valid"))).toBe(
+      "550 recipient address <an address> is not valid",
+    );
+  });
+  it("keeps a reason that names nobody, and says so when there is none", () => {
+    expect(quietReason(new Error("Connection timeout"))).toBe("Connection timeout");
+    expect(quietReason("nope")).toBe("unknown reason");
   });
 });

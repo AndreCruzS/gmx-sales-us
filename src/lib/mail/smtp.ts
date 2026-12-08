@@ -85,6 +85,11 @@ export function transportOptions(settings: MailSettings) {
     secure: settings.secure,
     requireTLS: !settings.secure,
     auth: { user: settings.user, pass: settings.pass },
+    // A server that stops answering is given up on: a send that hangs would
+    // hold the request until the platform kills it, with nothing written down.
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 30_000,
   };
 }
 

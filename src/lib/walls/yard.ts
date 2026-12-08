@@ -52,12 +52,12 @@ export function yardProblem(y: { name: string; city: string; state: string }): s
 }
 
 /**
- * Who adds a yard from the New project form: who starts a project, when they
- * are the module's admin or already keep accounts in the app. A wall-only
- * person on the Sales team who is no admin sees no account and adds none.
+ * Who adds a yard from the New project form: whoever starts a project — a
+ * module admin or step 1's team, whatever they may see in the rest of the app
+ * (8 Dec: whoever asks for walls starts her own; wall_account_add agrees).
  */
 export function canAddYard(access: WallAccess, defs: WallStepDef[]): boolean {
-  return canStartWall(access, defs) && (access.admin || !access.wallOnly);
+  return canStartWall(access, defs);
 }
 
 export type YardAdded = WallAccountHit & { status: "created" | "existing" };

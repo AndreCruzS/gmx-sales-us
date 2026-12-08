@@ -238,9 +238,6 @@ begin
 
   select coalesce(array_agg(distinct x), '{}') into v_ids
     from unnest(coalesce(p_people, '{}'::uuid[])) x where x is not null;
-  if exists (select 1 from unnest(v_ids) x where not private.wall_is_person(w.org_id, x)) then
-    raise exception 'Everybody on a step must be in Display Walls' using errcode = '23514';
-  end if;
 
   select coalesce(array_agg(x), '{}') into v_added
     from unnest(v_ids) x
@@ -253,6 +250,12 @@ begin
      and p.membership_id <> all (v_ids);
   if cardinality(v_added) = 0 and cardinality(v_removed) = 0 then
     return;
+  end if;
+  -- Whoever is PUT on the step is somebody of the module, active. Somebody
+  -- already on it who has since left stays until taken off: they are no
+  -- reason to refuse the others.
+  if exists (select 1 from unnest(v_added) x where not private.wall_is_person(w.org_id, x)) then
+    raise exception 'Whoever is given a step must be in Display Walls' using errcode = '23514';
   end if;
 
   update public.wall_step_people

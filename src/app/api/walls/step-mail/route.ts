@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { mailSettings, sendMail } from "@/lib/mail/smtp";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { givenMail, ownerOwed, turnMail, turnOwed, whatStarted } from "@/lib/walls/step-mail";
+import { givenMail, ownerOwed, quietReason, turnMail, turnOwed, whatStarted } from "@/lib/walls/step-mail";
 import type { WallDetail, WallEvent, WallPerson, WallStepDef } from "@/lib/walls/types";
 import { owedGiven, turnAudience } from "@/lib/walls/with";
 
@@ -83,12 +83,21 @@ export async function POST(req: Request) {
   } else {
     started = turnOwed(events, stepNo!, me, now);
     if (!started) return nobody();
-    // Shipping's own alert tells Installation's people; they are not told twice.
+    // Shipping COMPLETED sends its own alert to the people with Installation;
+    // they are not told twice. With nobody on Installation that alert reaches
+    // none of its people, so its team is told here; and a Shipping that was
+    // skipped sends no alert at all.
     const shipNo = defs.find((d) => d.key === "shipping")?.step_no;
     const closed = events.find(
       (e) => e.seq < started!.seq && e.actor_id === me && (e.kind === "step_completed" || e.kind === "step_skipped"),
     );
-    if (def!.key === "installation" && started.params.auto === true && closed?.step_no === shipNo && closed?.kind === "step_completed") {
+    if (
+      def!.key === "installation" &&
+      step!.people.length > 0 &&
+      started.params.auto === true &&
+      closed?.step_no === shipNo &&
+      closed?.kind === "step_completed"
+    ) {
       return nobody();
     }
     // Whoever is with it; with nobody on it, its team. Who is on a team is the
@@ -126,22 +135,47 @@ export async function POST(req: Request) {
     return !!first && first.status !== "completed" && first.status !== "skipped";
   })();
 
-  // One message a person: the owner's says something the others' does not.
+  const replyTo = sender?.users?.email ?? undefined;
   const sent: Row[] = [];
   let refused: string | null = null;
-  for (const r of told) {
-    const isOwner = r.id === detail.wall.owner_id;
-    const mail =
-      kind === "turn"
-        ? turnMail({
-            wall: detail.wall,
-            stepNo: def!.step_no,
-            stepName: def!.name,
-            because: whatStarted(events, started!, defs, people),
-            toTeam,
-            link,
-          })
-        : kind === "owner"
+  // What could not be written down after a send that DID go: said to the page,
+  // because the next asking would otherwise tell the same people again.
+  let unrecorded: string | null = null;
+  const mark = async (ids2: string[], no: number) => {
+    const res = await admin
+      .from("wall_step_people")
+      .update({ told_at: new Date().toISOString() })
+      .eq("wall_id", wallId)
+      .eq("step_no", no)
+      .in("membership_id", ids2)
+      .is("told_at", null);
+    if (res.error) unrecorded = res.error.message;
+  };
+
+  if (kind === "turn") {
+    // The same words for everybody: ONE message, so it goes to all or to none,
+    // and the line that says it went can never be half true.
+    const mail = turnMail({
+      wall: detail.wall,
+      stepNo: def!.step_no,
+      stepName: def!.name,
+      because: whatStarted(events, started!, defs, people),
+      toTeam,
+      link,
+    });
+    try {
+      await sendMail(settings, { to: told.map((r) => r.users!.email!), ...mail, replyTo });
+      sent.push(...told);
+    } catch (e) {
+      refused = `The mail server refused it: ${quietReason(e)}`;
+    }
+  } else {
+    // One message a person (the owner's says something the others' does not),
+    // and each person is written down as told the moment her message goes: a
+    // send that hangs later never costs the ones before it a second e-mail.
+    for (const r of told) {
+      const mail =
+        kind === "owner"
           ? givenMail({
               wall: detail.wall,
               stepNo: step1Open ? 1 : null,
@@ -155,34 +189,26 @@ export async function POST(req: Request) {
               stepNo: def!.step_no,
               stepName: def!.name,
               giver: senderName,
-              owner: isOwner && def!.step_no === 1,
+              owner: r.id === detail.wall.owner_id && def!.step_no === 1,
               link,
             });
-    try {
-      await sendMail(settings, { to: [r.users!.email!], ...mail, replyTo: sender?.users?.email ?? undefined });
+      try {
+        await sendMail(settings, { to: [r.users!.email!], ...mail, replyTo });
+      } catch (e) {
+        refused = `The mail server refused it: ${quietReason(e)}`;
+        break;
+      }
       sent.push(r);
-    } catch (e) {
-      refused = `The mail server refused it: ${e instanceof Error ? e.message : "unknown reason"}`;
-      break;
+      if (kind === "given") await mark([r.id], def!.step_no);
+      // The owner's e-mail said step 1 is with her: she is not told that again.
+      if (kind === "owner" && step1Open) await mark([r.id], 1);
     }
   }
 
-  // Write down who was told, whatever happened to the rest.
+  // The line in the history: for "turn" and "owner" it is also what stops a second e-mail.
   const sentIds = sent.map((r) => r.id);
   if (sentIds.length > 0) {
-    const stamp = new Date().toISOString();
-    const mark = (no: number) =>
-      admin
-        .from("wall_step_people")
-        .update({ told_at: stamp })
-        .eq("wall_id", wallId)
-        .eq("step_no", no)
-        .in("membership_id", sentIds)
-        .is("told_at", null);
-    if (kind === "given") await mark(def!.step_no);
-    // The owner's e-mail said step 1 is with her: she is not told that again.
-    if (kind === "owner" && step1Open) await mark(1);
-    await admin.from("wall_events").insert({
+    const res = await admin.from("wall_events").insert({
       org_id: orgId,
       wall_id: wallId,
       step_no: kind === "owner" ? null : def!.step_no,
@@ -190,9 +216,16 @@ export async function POST(req: Request) {
       params: { to: sentIds },
       actor_id: me,
     });
+    if (res.error) unrecorded = res.error.message;
   }
 
   const names = sent.map((r) => r.users?.full_name?.trim() || "Someone");
   if (refused) return json({ sent: names, error: refused }, 502);
+  if (unrecorded) {
+    return json(
+      { sent: names, error: "The e-mail went, but it could not be written down that it did. Do not send it again; tell whoever keeps the app." },
+      500,
+    );
+  }
   return json({ sent: names });
 }

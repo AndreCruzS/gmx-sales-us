@@ -16,7 +16,7 @@ import { nameList, personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
 import { deadlineStanding, nextToStart, stepActions } from "@/lib/walls/logic";
 import type { WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
-import { turnAudience, withIds } from "@/lib/walls/with";
+import { startSentence, turnAudience, turnSentence, withIds } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
 import { WallWith } from "./wall-with";
 
@@ -56,23 +56,16 @@ export function WallStepPanel({
   const nextNo = nextToStart(steps, step.step_no);
   const nextStep = steps.find((s) => s.step_no === nextNo);
   const nextDef = defs.find((d) => d.step_no === nextNo);
-  // Shipping's own alert tells Installation's people: they get one e-mail, not two.
-  const viaShipping = def.key === "shipping" && nextDef?.key === "installation";
   const audience = nextStep && nextDef ? turnAudience(nextStep, nextDef, people, me) : null;
-  let nextSays: string | null = null;
-  if (nextStep && nextDef && audience) {
-    const what = `${nextDef.step_no} · ${nextDef.name}`;
-    if (viaShipping) nextSays = `${what} starts.`;
-    else if (audience.ids.length === 0) {
-      nextSays = audience.team
-        ? `${what} starts. Nobody is on it yet, so nobody is told.`
-        : `${what} starts. It is with you.`;
-    } else {
-      nextSays = `${what} starts, and ${nameList(audience.ids, people)} ${
-        audience.ids.length === 1 ? "is" : "are"
-      } told by e-mail${audience.team ? " (its team: nobody is on the step yet)" : ""}.`;
-    }
-  }
+  const nextWhat = nextDef ? `${nextDef.step_no} · ${nextDef.name}` : "";
+  // Shipping COMPLETED sends its own alert to the people with Installation:
+  // they get that one e-mail, not two. Skipped, it sends none, so they are told here.
+  const viaShipping =
+    def.key === "shipping" && nextDef?.key === "installation" && (nextStep?.people.length ?? 0) > 0;
+  const completeSays = audience ? turnSentence(nextWhat, audience, people, viaShipping) : null;
+  const skipSays = audience ? turnSentence(nextWhat, audience, people) : null;
+  // Starting THIS step out of turn tells its own people.
+  const startSays = startSentence(turnAudience(step, def, people, me), people);
 
   /** After an act that starts a step: its people are told, or the page says why not. */
   async function tell(stepNo: number | null, done: string) {
@@ -239,9 +232,10 @@ export function WallStepPanel({
         </div>
       )}
 
-      {actions.includes("complete") && nextSays && (
-        <p className="t-hint dw-next-says">When this step is completed, {nextSays}</p>
+      {actions.includes("complete") && completeSays && (
+        <p className="t-hint dw-next-says">When this step is completed, {completeSays}</p>
       )}
+      {actions.includes("start") && startSays && <p className="t-hint dw-next-says">{startSays}</p>}
 
       <WallWith
         wall={wall}
@@ -293,6 +287,7 @@ export function WallStepPanel({
             </button>
           </div>
           <p className="t-hint">The reason stays in the history and on the step.</p>
+          {skipSays && <p className="t-hint">When it is skipped, {skipSays}</p>}
         </form>
       )}
 

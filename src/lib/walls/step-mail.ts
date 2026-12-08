@@ -172,3 +172,13 @@ export function ownerOwed(
   const told = latest(events, (e) => e.kind === "owner_mail");
   return !(told && told.seq > named.seq);
 }
+
+/**
+ * Why a send failed, as the page may show it: what the mail server said, with
+ * any address taken out. A refusal can quote the recipient, and no address
+ * reaches a browser in this module.
+ */
+export function quietReason(e: unknown): string {
+  if (!(e instanceof Error) || !e.message.trim()) return "unknown reason";
+  return e.message.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "an address");
+}

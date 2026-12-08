@@ -7,7 +7,7 @@
 // what is here decides what is worth offering, and what the confirmation says
 // before anything is saved.
 
-import { personName } from "./events";
+import { nameList, personName } from "./events";
 import type { WallAccess, WallPerson, WallStep, WallStepDef } from "./types";
 
 /** The ids of whoever is with the step, oldest first. */
@@ -93,4 +93,35 @@ export function turnAudience(
       .map((p) => p.membership_id),
     team: true,
   };
+}
+
+/**
+ * What the page says BEFORE the click that starts a step, so nobody is
+ * e-mailed by a click that did not announce it. `covered` is for a step whose
+ * people another e-mail already tells (Shipping's own alert tells Installation's).
+ */
+export function turnSentence(
+  what: string,
+  audience: { ids: string[]; team: boolean },
+  people: readonly WallPerson[],
+  covered = false,
+): string {
+  if (covered) return `${what} starts.`;
+  if (audience.ids.length === 0) {
+    return audience.team ? `${what} starts. Nobody is on it yet, so nobody is told.` : `${what} starts. It is with you.`;
+  }
+  return `${what} starts, and ${nameList(audience.ids, [...people])} ${
+    audience.ids.length === 1 ? "is" : "are"
+  } told by e-mail${audience.team ? " (its team: nobody is on the step yet)" : ""}.`;
+}
+
+/** The same, for an admin starting a step out of turn; null when nobody would be told. */
+export function startSentence(
+  audience: { ids: string[]; team: boolean },
+  people: readonly WallPerson[],
+): string | null {
+  if (audience.ids.length === 0) return null;
+  return `Starting it now tells ${nameList(audience.ids, [...people])} by e-mail${
+    audience.team ? " (its team: nobody is on the step yet)" : ""
+  }.`;
 }

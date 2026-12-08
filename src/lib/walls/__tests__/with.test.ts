@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { WallAccess, WallPerson, WallStep, WallStepDef } from "../types";
-import { accessOnWall, confirmLines, mineStep, owedGiven, peopleLabel, turnAudience, withChange, withIds } from "../with";
+import {
+  accessOnWall,
+  confirmLines,
+  mineStep,
+  owedGiven,
+  peopleLabel,
+  startSentence,
+  turnAudience,
+  turnSentence,
+  withChange,
+  withIds,
+} from "../with";
 
 const access = (over: Partial<WallAccess> = {}): WallAccess => ({
   member: true,
@@ -150,5 +161,45 @@ describe("turnAudience — who is told when a step starts", () => {
   });
   it("is nobody when the step is with the asker alone", () => {
     expect(turnAudience(step(7, [{ id: "m-me", told: true }]), def(7), crowd, "m-me")).toEqual({ ids: [], team: false });
+  });
+});
+
+describe("turnSentence — what the page says BEFORE the click that starts the next step", () => {
+  const WHAT = "7 · Production";
+  it("names who is told by e-mail", () => {
+    expect(turnSentence(WHAT, { ids: ["m-alex", "m-gabi"], team: false }, PEOPLE)).toBe(
+      "7 · Production starts, and Alex Mattos and Gabriela Traya are told by e-mail.",
+    );
+    expect(turnSentence(WHAT, { ids: ["m-alex"], team: false }, PEOPLE)).toBe(
+      "7 · Production starts, and Alex Mattos is told by e-mail.",
+    );
+  });
+  it("says it is the team when nobody is on the step", () => {
+    expect(turnSentence(WHAT, { ids: ["m-alex"], team: true }, PEOPLE)).toBe(
+      "7 · Production starts, and Alex Mattos is told by e-mail (its team: nobody is on the step yet).",
+    );
+  });
+  it("says plainly when nobody is told", () => {
+    expect(turnSentence(WHAT, { ids: [], team: true }, PEOPLE)).toBe(
+      "7 · Production starts. Nobody is on it yet, so nobody is told.",
+    );
+    expect(turnSentence(WHAT, { ids: [], team: false }, PEOPLE)).toBe("7 · Production starts. It is with you.");
+  });
+  it("says only that it starts when another e-mail already tells its people", () => {
+    expect(turnSentence(WHAT, { ids: ["m-alex"], team: false }, PEOPLE, true)).toBe("7 · Production starts.");
+  });
+});
+
+describe("startSentence — what the page says before an admin starts a step out of turn", () => {
+  it("names who is told", () => {
+    expect(startSentence({ ids: ["m-alex", "m-gabi"], team: false }, PEOPLE)).toBe(
+      "Starting it now tells Alex Mattos and Gabriela Traya by e-mail.",
+    );
+    expect(startSentence({ ids: ["m-alex"], team: true }, PEOPLE)).toBe(
+      "Starting it now tells Alex Mattos by e-mail (its team: nobody is on the step yet).",
+    );
+  });
+  it("is nothing when nobody would be told", () => {
+    expect(startSentence({ ids: [], team: true }, PEOPLE)).toBeNull();
   });
 });
