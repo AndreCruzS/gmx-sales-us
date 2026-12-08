@@ -16,7 +16,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(62);
+select plan(63);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -105,6 +105,10 @@ select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select wall_step_people_set(pg_temp.w('a'), 5, array['c0000000-0000-0000-0000-000000000001',
   'c0000000-0000-0000-0000-000000000022']::uuid[]);
 select is(pg_temp.people(pg_temp.w('a'), 5), '01,22', 'David is taken off');
+select is(
+  wall_detail(pg_temp.w('a')) -> 'steps' -> 4 -> 'told_before',
+  '["c0000000-0000-0000-0000-000000000023"]'::jsonb,
+  'and the project remembers he was told, for the day he is put back');
 select wall_step_people_set(pg_temp.w('a'), 5, array['c0000000-0000-0000-0000-000000000001',
   'c0000000-0000-0000-0000-000000000022', 'c0000000-0000-0000-0000-000000000023']::uuid[]);
 reset role;

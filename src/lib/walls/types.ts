@@ -20,11 +20,17 @@ export interface WallBoardRow {
   /** The banner the yard belongs to (Ganahl Lumber), when it has one. */
   parent_name: string | null;
   region: string | null;
-  sales_rep_id: string | null;
+  /** The person the project is coordinated by; null on projects brought over. */
+  owner_id: string | null;
   /** Lowest step in progress; with none, lowest pending; null once all closed. */
   current_step_no: number | null;
   current_step_started_at: string | null;
-  current_assignee_id: string | null;
+  /** Everybody with the current step, oldest first. */
+  current_people: string[];
+  /** The signed-in person is with a step of it that is not closed. */
+  with_me: boolean;
+  /** The newest of its history and its comments. */
+  last_change_at: string;
   /** The date the current step's team promised to deliver by, when it said one. */
   current_step_due: string | null;
   steps: { no: number; status: StepStatus; due?: string | null }[];
@@ -33,7 +39,10 @@ export interface WallBoardRow {
 export interface WallStep {
   step_no: number;
   status: StepStatus;
-  assignee_id: string | null;
+  /** Who the step is with, oldest first, and whether each got the e-mail saying so. */
+  people: { id: string; told: boolean }[];
+  /** Off the step now, told when they were on it: put back, they are not told again. */
+  told_before?: string[];
   started_at: string | null;
   finished_at: string | null;
   finished_by: string | null;
@@ -61,8 +70,15 @@ export interface WallInfo {
   rendering_status_by: string | null;
   created_at: string;
   created_by: string | null;
-  sales_rep_id: string | null;
   owner_id: string | null;
+  /** The store's point of contact: who to talk to there, and where the wall will stand. */
+  contact_name: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  store_street: string | null;
+  store_city: string | null;
+  store_state: string | null;
+  store_zip: string | null;
   account_id: string;
   account_name: string;
   account_address: string | null;
@@ -270,6 +286,8 @@ export interface WallAccess {
   wallOnly: boolean;
   membershipId: string | null;
   teamIds: string[];
+  /** The steps OF THE PROJECT IN VIEW the person is with (with.ts accessOnWall). */
+  stepNos?: number[];
 }
 
 export interface WallEvent {

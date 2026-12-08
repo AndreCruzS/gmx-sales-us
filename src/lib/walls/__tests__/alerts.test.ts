@@ -11,7 +11,7 @@ const defs: WallStepDef[] = [
 const step = (step_no: number, over: Partial<WallStep> = {}): WallStep => ({
   step_no,
   status: "pending",
-  assignee_id: null,
+  people: [],
   started_at: null,
   finished_at: null,
   finished_by: null,
@@ -34,7 +34,6 @@ const wall = (over: Partial<WallInfo> = {}): WallInfo =>
     display_type: null,
     created_at: "2026-11-23T10:00:00Z",
     created_by: null,
-    sales_rep_id: "m-rep",
     owner_id: "m-owner",
     account_id: "a1",
     account_name: "Ganahl Anaheim",
@@ -59,17 +58,18 @@ const ev = (kind: string, step_no: number | null, params: Record<string, unknown
 });
 
 describe("shippingAlertRecipients", () => {
-  it("is the sales rep, the project owner and whoever has Installation", () => {
+  it("is the project owner and everybody with Installation; the sales rep is no longer told (8 Dec)", () => {
+    const with9 = [{ id: "m-david", told: true }, { id: "m-jorge", told: false }];
     expect(
-      shippingAlertRecipients(wall(), [step(8, { status: "completed" }), step(9, { assignee_id: "m-david" })], defs),
-    ).toEqual(["m-rep", "m-owner", "m-david"]);
+      shippingAlertRecipients(wall(), [step(8, { status: "completed" }), step(9, { people: with9 })], defs),
+    ).toEqual(["m-owner", "m-david", "m-jorge"]);
   });
 
   it("names a person once, and skips what is not set", () => {
     expect(
-      shippingAlertRecipients(wall({ owner_id: "m-rep" }), [step(9, { assignee_id: "m-rep" })], defs),
+      shippingAlertRecipients(wall({ owner_id: "m-rep" }), [step(9, { people: [{ id: "m-rep", told: true }] })], defs),
     ).toEqual(["m-rep"]);
-    expect(shippingAlertRecipients(wall({ sales_rep_id: null, owner_id: null }), [step(9)], defs)).toEqual([]);
+    expect(shippingAlertRecipients(wall({ owner_id: null }), [step(9)], defs)).toEqual([]);
   });
 });
 

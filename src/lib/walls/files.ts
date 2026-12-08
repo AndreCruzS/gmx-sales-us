@@ -7,6 +7,7 @@
 // shows the newest.
 
 import type { WallAccess, WallFile, WallFileKind, WallStepDef } from "./types";
+import { mineStep } from "./with";
 
 export const FILE_KINDS: Record<WallFileKind, { stepKey: string | null; label: string; images: boolean }> = {
   surface_photo: { stepKey: "measurements", label: "Surface photos", images: true },
@@ -188,9 +189,10 @@ export function sizeLabel(bytes: number): string {
 export function canWriteKind(access: WallAccess, defs: WallStepDef[], kind: WallFileKind): boolean {
   if (!access.member) return false;
   if (access.admin || kind === "additional") return true;
+  // The step's team, or whoever is with that step on the project in view.
   const onTeamOf = (key: string | null) => {
-    const team = defs.find((d) => d.key === key)?.team_id;
-    return team !== undefined && access.teamIds.includes(team);
+    const def = defs.find((d) => d.key === key);
+    return def !== undefined && mineStep(access, def);
   };
   if (onTeamOf(FILE_KINDS[kind].stepKey)) return true;
   // Sales is on site first: it may add a surface's photos.

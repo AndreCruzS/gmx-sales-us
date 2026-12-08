@@ -39,8 +39,28 @@ const FIELD_LABELS: Record<string, string> = {
   display_type: "Display type",
   sales_rep_id: "Sales rep",
   owner_id: "Project owner",
+  contact_name: "Contact name",
+  contact_phone: "Contact phone",
+  contact_email: "Contact e-mail",
+  store_street: "Store street",
+  store_city: "Store city",
+  store_state: "Store state",
+  store_zip: "Store ZIP",
 };
 const PERSON_FIELDS = new Set(["sales_rep_id", "owner_id"]);
+
+/** The ids a history line carries in a list; nothing else is let through. */
+function ids(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** "Alex Mattos", "Alex Mattos and Gabriela Traya", "A, B and C". */
+export function nameList(list: readonly string[], people: WallPerson[]): string {
+  const names = list.map((id) => personName(id, people));
+  if (names.length === 0) return "Nobody";
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
 
 function took(days: unknown): string {
   const n = typeof days === "number" ? days : Number(days);
@@ -151,6 +171,19 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return `${who} skipped ${step} — “${String(p.reason ?? "")}”`;
     case "step_reopened":
       return `${who} reopened ${step}`;
+    case "step_people_set": {
+      const added = ids(p.added);
+      const removed = ids(p.removed);
+      const gave = added.length ? `gave ${step} to ${nameList(added, ctx.people)}` : "";
+      const took = removed.length ? `took ${nameList(removed, ctx.people)} off ${added.length ? "it" : step}` : "";
+      return `${who} ${[gave, took].filter(Boolean).join(" and ") || `changed who has ${step}`}`;
+    }
+    case "step_given_mail":
+      return `${nameList(ids(p.to), ctx.people)} ${ids(p.to).length === 1 ? "was" : "were"} told by e-mail that ${step} is with them`;
+    case "step_turn_mail":
+      return `${nameList(ids(p.to), ctx.people)} ${ids(p.to).length === 1 ? "was" : "were"} told by e-mail that ${step} started`;
+    case "owner_mail":
+      return `${nameList(ids(p.to), ctx.people)} was told by e-mail that the project is theirs`;
     case "step_assigned":
       return p.assignee_id
         ? `${who} gave ${step} to ${personName(String(p.assignee_id), ctx.people)}`

@@ -1,0 +1,74 @@
+// Display Walls — who a step is with.
+//
+// The team that runs the module gives work to persons ("Alex has it"), several
+// at a time (meeting of 8 Dec 2026). Being with a step is the right to work it:
+// its fields, its documents, completing it, passing it on — on that step of
+// that project and nowhere else. The database decides (private.wall_step_mine);
+// what is here decides what is worth offering, and what the confirmation says
+// before anything is saved.
+
+import { personName } from "./events";
+import type { WallAccess, WallPerson, WallStep, WallStepDef } from "./types";
+
+/** The ids of whoever is with the step, oldest first. */
+export function withIds(step: Pick<WallStep, "people">): string[] {
+  return step.people.map((p) => p.id);
+}
+
+/** Who the person is ON THIS PROJECT: the same, plus the steps of it they are with. */
+export function accessOnWall(access: WallAccess, steps: readonly Pick<WallStep, "step_no" | "people">[]): WallAccess {
+  const me = access.membershipId;
+  const stepNos = me ? steps.filter((s) => s.people.some((p) => p.id === me)).map((s) => s.step_no) : [];
+  return { ...access, stepNos };
+}
+
+/** May this person work this step? An admin, the step's team, or whoever is with it. */
+export function mineStep(access: WallAccess, def: Pick<WallStepDef, "step_no" | "team_id">): boolean {
+  if (!access.member) return false;
+  return access.admin || access.teamIds.includes(def.team_id) || (access.stepNos ?? []).includes(def.step_no);
+}
+
+/** "Alex Mattos", "Alex Mattos +1", or nothing: who a step is with, in a list's room. */
+export function peopleLabel(ids: readonly string[], people: readonly WallPerson[]): string {
+  if (ids.length === 0) return "";
+  const first = personName(ids[0], [...people]);
+  return ids.length === 1 ? first : `${first} +${ids.length - 1}`;
+}
+
+/** What a new list does to the one that stands: who joins, who leaves. */
+export function withChange(before: readonly string[], after: readonly string[]): { added: string[]; removed: string[] } {
+  const next = [...new Set(after)];
+  return {
+    added: next.filter((id) => !before.includes(id)),
+    removed: before.filter((id) => !next.includes(id)),
+  };
+}
+
+/** Who is still owed the e-mail that says the step is theirs: with it, not told, never the asker. */
+export function owedGiven(step: Pick<WallStep, "people">, me: string | null): string[] {
+  return step.people.filter((p) => !p.told && p.id !== me).map((p) => p.id);
+}
+
+/**
+ * What the confirmation says before anything is saved, in names: who will be
+ * told by e-mail, who stays and was already told (somebody put back who was
+ * told when they were on the step before is one of these), who is taken off.
+ * The person confirming is told nothing: nobody e-mails themself.
+ */
+export function confirmLines(
+  step: Pick<WallStep, "people" | "told_before">,
+  next: readonly string[],
+  me: string | null,
+  people: readonly WallPerson[],
+): { told: string[]; already: string[]; off: string[] } {
+  const before = withIds(step);
+  const { removed } = withChange(before, next);
+  const wasTold = new Set([...step.people.filter((p) => p.told).map((p) => p.id), ...(step.told_before ?? [])]);
+  const stays = [...new Set(next)].filter((id) => id !== me);
+  const name = (id: string) => personName(id, [...people]);
+  return {
+    told: stays.filter((id) => !wasTold.has(id)).map(name),
+    already: stays.filter((id) => wasTold.has(id)).map(name),
+    off: removed.map(name),
+  };
+}

@@ -2,8 +2,9 @@
 //
 // Gabi, 3 Dec: "um alerta de envio para os envolvidos quando ela completar a
 // etapa do BOL". When the shipping step is completed, the people who need to
-// act on it are told by e-mail: the project's sales rep, its owner, and
-// whoever has Installation — the step that comes next for the yard.
+// act on it are told by e-mail: the project's owner and whoever is with
+// Installation — the step that comes next for the yard. (The sales rep was
+// told too until 8 Dec: a display wall is not the rep's, said the team.)
 //
 // This file is the part that can be reasoned about without a network: who is
 // told, whether an alert is owed, and what it says. Sending is the route's.
@@ -14,15 +15,15 @@ import { FILE_KINDS } from "./files";
 import { fullDate } from "./format";
 import type { WallDelivery, WallEvent, WallFile, WallInfo, WallStep, WallStepDef } from "./types";
 
-/** Membership ids, each once: sales rep, project owner, who has Installation. */
+/** Membership ids, each once: the project owner, then whoever is with Installation. */
 export function shippingAlertRecipients(
-  wall: Pick<WallInfo, "sales_rep_id" | "owner_id">,
-  steps: WallStep[],
+  wall: Pick<WallInfo, "owner_id">,
+  steps: Pick<WallStep, "step_no" | "people">[],
   defs: WallStepDef[],
 ): string[] {
   const installNo = defs.find((d) => d.key === "installation")?.step_no;
-  const installer = steps.find((s) => s.step_no === installNo)?.assignee_id ?? null;
-  return [...new Set([wall.sales_rep_id, wall.owner_id, installer].filter((id): id is string => !!id))];
+  const installers = steps.find((s) => s.step_no === installNo)?.people.map((p) => p.id) ?? [];
+  return [...new Set([wall.owner_id, ...installers].filter((id): id is string => !!id))];
 }
 
 /**

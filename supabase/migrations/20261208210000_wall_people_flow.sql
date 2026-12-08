@@ -819,6 +819,13 @@ begin
                    from public.wall_step_people sp
                   where sp.wall_id = s.wall_id and sp.step_no = s.step_no
                     and sp.removed_at is null), '[]'::jsonb),
+               -- Off the step now, but told when they were on it: put back, they
+               -- are not told again, and the confirmation can say so.
+               'told_before', coalesce((
+                 select jsonb_agg(sp.membership_id order by sp.membership_id)
+                   from public.wall_step_people sp
+                  where sp.wall_id = s.wall_id and sp.step_no = s.step_no
+                    and sp.removed_at is not null and sp.told_at is not null), '[]'::jsonb),
                'started_at', s.started_at, 'finished_at', s.finished_at,
                'finished_by', s.finished_by, 'skip_reason', s.skip_reason,
                'due_date', s.due_date)

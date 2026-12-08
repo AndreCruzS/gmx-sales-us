@@ -46,12 +46,14 @@ function row(over: Partial<WallBoardRow>): WallBoardRow {
     account_state: "CA",
     parent_name: "Ganahl Lumber",
     region: "Southern California",
-    sales_rep_id: "m-deon",
+    owner_id: "m-deon",
     current_step_no: 3,
     current_step_started_at: daysAgo(4),
-    current_assignee_id: null,
+    current_people: [],
     current_step_due: null,
     steps: [],
+    with_me: false,
+    last_change_at: daysAgo(4),
     ...over,
   };
 }
@@ -68,7 +70,7 @@ const access = (over: Partial<WallAccess>): WallAccess => ({
 const step = (over: Partial<WallStep>): WallStep => ({
   step_no: 3,
   status: "in_progress",
-  assignee_id: null,
+  people: [],
   started_at: daysAgo(4),
   finished_at: null,
   finished_by: null,
@@ -163,9 +165,10 @@ describe("filterWalls", () => {
       account_city: "Brooklyn",
       parent_name: null,
       region: "Northeast",
-      sales_rep_id: "m-peca",
+      owner_id: "m-peca",
       current_step_no: 5,
       priority: true,
+      with_me: true,
     }),
   ];
   const ids = (r: WallBoardRow[]) => r.map((x) => x.id);
@@ -174,7 +177,11 @@ describe("filterWalls", () => {
     expect(ids(filterWalls(rows, { dealer: "Ganahl Lumber" }))).toEqual(["a"]);
     expect(ids(filterWalls(rows, { dealer: "Dykes Lumber Brooklyn" }))).toEqual(["b"]);
   });
-  it("by rep", () => expect(ids(filterWalls(rows, { repId: "m-deon" }))).toEqual(["a"]));
+  it("by owner", () => expect(ids(filterWalls(rows, { ownerId: "m-deon" }))).toEqual(["a"]));
+  it("with me: the projects where the person is with an open step", () => {
+    expect(ids(filterWalls(rows, { withMe: true }))).toEqual(["b"]);
+    expect(ids(filterWalls(rows, { withMe: false }))).toEqual(["a", "b"]);
+  });
   it("by step", () => expect(ids(filterWalls(rows, { stepNo: 5 }))).toEqual(["b"]));
   it("priority only", () => expect(ids(filterWalls(rows, { priorityOnly: true }))).toEqual(["b"]));
   it("by text over the yard, the town, the code and the old label, any case", () => {
@@ -194,6 +201,65 @@ describe("sortWalls", () => {
       row({ id: "prio", priority: true, current_step_started_at: daysAgo(2) }),
     ];
     expect(sortWalls(rows, NOW).map((r) => r.id)).toEqual(["prio", "stale", "fresh", "done"]);
+  });
+
+  // Six projects: two finished, one priority, a tie on the deadline, codes out of order.
+  const six = [
+    row({ id: "d1", code: "DW-003", completed_at: daysAgo(9), current_step_no: null, last_change_at: daysAgo(9), account_name: "Zed Lumber" }),
+    row({ id: "p", code: "DW-012", priority: true, target_deadline: "2026-12-20", current_step_started_at: daysAgo(2), last_change_at: daysAgo(2), account_name: "Meeks Vacaville" }),
+    row({ id: "a", code: "DW-101", target_deadline: "2026-12-15", current_step_started_at: daysAgo(30), last_change_at: daysAgo(1), account_name: "alpine Yard" }),
+    row({ id: "b", code: "DW-009", target_deadline: null, current_step_started_at: daysAgo(5), last_change_at: daysAgo(12), account_name: "Boise Yard" }),
+    row({ id: "c", code: "DW-020", target_deadline: "2026-12-15", current_step_started_at: null, last_change_at: daysAgo(3), account_name: "Castle Rock" }),
+    row({ id: "d2", code: "DW-050", completed_at: daysAgo(1), current_step_no: null, last_change_at: daysAgo(1), account_name: "Able Lumber" }),
+  ];
+  const order = (sort: Parameters<typeof sortWalls>[2]) => sortWalls(six, NOW, sort).map((r) => r.id);
+
+  it("priority first is the order when none is asked", () => {
+    expect(sortWalls(six, NOW).map((r) => r.id)).toEqual(order("priority"));
+    expect(order("priority")).toEqual(["p", "a", "b", "c", "d2", "d1"]);
+  });
+  it("newest number: the highest code first, by its number and not its letters", () => {
+    expect(order("newest")).toEqual(["a", "c", "p", "b", "d2", "d1"]);
+  });
+  it("oldest number: the order they arrived", () => {
+    expect(order("oldest")).toEqual(["b", "p", "c", "a", "d2", "d1"]);
+  });
+  it("last change: the most recent movement first", () => {
+    expect(order("changed")).toEqual(["a", "p", "c", "b", "d2", "d1"]);
+  });
+  it("deadline: the nearest first, a tie by the older number, none last", () => {
+    expect(order("deadline")).toEqual(["c", "a", "p", "b", "d2", "d1"]);
+  });
+  it("dealer: by the yard's name, whatever its capitals", () => {
+    expect(order("dealer")).toEqual(["a", "b", "c", "p", "d2", "d1"]);
+  });
+  it("longest on the step: most days first, a step not started last", () => {
+    expect(order("onStep")).toEqual(["a", "b", "p", "c", "d2", "d1"]);
+  });
+  it("finished projects are last in every order, the newest finished first, and the priority lifts nothing outside its own", () => {
+    for (const s of ["newest", "oldest", "changed", "deadline", "dealer", "onStep"] as const) {
+      expect(order(s).slice(4).sort()).toEqual(["d1", "d2"]);
+    }
+    expect(order("newest")[0]).not.toBe("p");
+  });
+  it("leaves the rows it was given as they were", () => {
+    const before = six.map((r) => r.id);
+    sortWalls(six, NOW, "dealer");
+    expect(six.map((r) => r.id)).toEqual(before);
+  });
+});
+
+describe("stepActions for somebody with the step", () => {
+  const def = DEFS[2];
+  const wall = { archived_at: null, completed_at: null };
+  it("completes it and passes it on, and does not skip, start or reopen", () => {
+    const mine = access({ stepNos: [3] });
+    expect(stepActions(step({}), def, mine, wall)).toEqual(["complete", "assign"]);
+    expect(stepActions(step({ status: "pending" }), def, mine, wall)).toEqual(["assign"]);
+    expect(stepActions(step({ status: "completed" }), def, mine, wall)).toEqual([]);
+  });
+  it("is nothing on a step the person is not with", () => {
+    expect(stepActions(step({}), def, access({ stepNos: [5] }), wall)).toEqual([]);
   });
 });
 
@@ -251,6 +317,9 @@ describe("canFinish / canStartWall", () => {
     expect(canEditGeneral(access({ teamIds: ["team-1"] }), DEFS, open)).toBe(true);
     expect(canEditGeneral(access({ admin: true }), DEFS, open)).toBe(true);
     expect(canEditGeneral(access({ teamIds: ["team-3"] }), DEFS, open)).toBe(false);
+    // … and whoever is with step 1 of this project, and nobody with another step.
+    expect(canEditGeneral(access({ stepNos: [1] }), DEFS, open)).toBe(true);
+    expect(canEditGeneral(access({ stepNos: [3] }), DEFS, open)).toBe(false);
     expect(canEditGeneral(access({ admin: true }), DEFS, { ...open, completed_at: daysAgo(1) })).toBe(false);
     expect(canEditGeneral(access({ admin: true }), DEFS, { ...open, archived_at: daysAgo(1) })).toBe(false);
   });

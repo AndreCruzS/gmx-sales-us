@@ -7,8 +7,9 @@
 // is here is the words, and what is worth offering to whom.
 
 import type { WallAccess, WallFile, WallFileKind, WallInfo, WallStepDef } from "./types";
+import { mineStep } from "./with";
 
-/** The step's team and the module's admins, while the wall is open. The database decides again. */
+/** The step's team, the module's admins and whoever is with the step, while the wall is open. The database decides again. */
 export function canWriteStep(
   access: WallAccess,
   defs: WallStepDef[],
@@ -17,8 +18,8 @@ export function canWriteStep(
 ): boolean {
   if (!access.member || wall.archived_at || wall.completed_at) return false;
   if (access.admin) return true;
-  const team = defs.find((d) => d.key === key)?.team_id;
-  return team !== undefined && access.teamIds.includes(team);
+  const def = defs.find((d) => d.key === key);
+  return def !== undefined && mineStep(access, def);
 }
 
 /** Step 3: what the dealer said of the renderings. */

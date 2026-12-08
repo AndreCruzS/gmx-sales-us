@@ -91,6 +91,28 @@ describe("renderWallEvent", () => {
   it("step_reopened", () => {
     expect(line(ev("step_reopened", { step_no: 6 }))).toBe("Alex Mattos reopened 6 · Plaques & Signage");
   });
+  it("step_people_set: who was given the step, who was taken off, or both", () => {
+    expect(line(ev("step_people_set", { step_no: 2, params: { added: ["m-gabi"], removed: [] } }))).toBe(
+      "Alex Mattos gave 2 · Surfaces & Measurements to Gabriela Sousa",
+    );
+    expect(line(ev("step_people_set", { step_no: 2, params: { added: [], removed: ["m-gabi"] } }))).toBe(
+      "Alex Mattos took Gabriela Sousa off 2 · Surfaces & Measurements",
+    );
+    expect(
+      line(ev("step_people_set", { step_no: 2, params: { added: ["m-gabi", "m-alex"], removed: ["m-x"] } })),
+    ).toBe("Alex Mattos gave 2 · Surfaces & Measurements to Gabriela Sousa and Alex Mattos and took Someone off it");
+  });
+  it("the e-mails that went: the step given, the step started, the project's owner", () => {
+    expect(line(ev("step_given_mail", { step_no: 2, params: { to: ["m-gabi"] } }))).toBe(
+      "Gabriela Sousa was told by e-mail that 2 · Surfaces & Measurements is with them",
+    );
+    expect(line(ev("step_turn_mail", { step_no: 2, params: { to: ["m-gabi", "m-alex"] } }))).toBe(
+      "Gabriela Sousa and Alex Mattos were told by e-mail that 2 · Surfaces & Measurements started",
+    );
+    expect(line(ev("owner_mail", { params: { to: ["m-gabi"] } }))).toBe(
+      "Gabriela Sousa was told by e-mail that the project is theirs",
+    );
+  });
   it("step_assigned, and cleared", () => {
     expect(line(ev("step_assigned", { step_no: 2, params: { assignee_id: "m-gabi" } }))).toBe(
       "Alex Mattos gave 2 · Surfaces & Measurements to Gabriela Sousa",
