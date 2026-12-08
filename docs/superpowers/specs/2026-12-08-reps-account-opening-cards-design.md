@@ -219,6 +219,9 @@ writes go through security-definer functions that apply the rule themselves.
 - A manager reads those of the members they can see
   (`private.visible_membership_ids()`); an admin reads all. Both can tick and
   reassign.
+- A support member reads the openings of the reps they support, and ticks,
+  unticks and dates their items; never an opening with no rep, and they do not
+  start cards or move dealers (Andre, 2026-12-08: Eric acts for the reps).
 - Evidence that points at an e-mail shows its label (date and time) to
   everybody who can see the opening. Opening the thread itself stays under
   `private.can_see_thread`.
@@ -418,6 +421,9 @@ tests for the reader's candidate logic on fixtures (the sync core's pattern).
   the board would be. The mockup showed one rep only.
 - The opening happens once per dealer; later PKs do not restart it.
 - A rep can start the cards for any dealer they can see, and becomes owner.
+- A support member ticks and dates the cards of the reps they support (Andre,
+  2026-12-08); starting cards and moving dealers stay with reps, admins and
+  managers.
 - The opening's own tasks do not count as the next step.
 - A task closed without being done (eliminated or deleted) leaves its item
   open and unlinks.

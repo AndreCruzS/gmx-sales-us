@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canDate,
+  canWork,
   cardsOf,
   dateAction,
   dueDraft,
@@ -414,5 +415,26 @@ describe("dueDraft", () => {
       date: "2026-12-09",
       time: null,
     });
+  });
+});
+
+describe("canWork (who may tick and date a dealer's items)", () => {
+  const tj = dealer([], { owner_id: "tj" });
+  const noRep = dealer([]);
+  it("the owner works his own, not another rep's", () => {
+    expect(canWork(tj, "rep", "tj")).toBe(true);
+    expect(canWork(tj, "rep", "deon")).toBe(false);
+    expect(canWork(noRep, "rep", "tj")).toBe(false);
+  });
+  it("an admin or a manager works any dealer on the board, with a rep or not", () => {
+    expect(canWork(tj, "admin", "bianca")).toBe(true);
+    expect(canWork(noRep, "manager", "joao")).toBe(true);
+  });
+  it("support works a dealer with a rep (the board shows only the reps they support), never one with none", () => {
+    expect(canWork(tj, "support", "eric")).toBe(true);
+    expect(canWork(noRep, "support", "eric")).toBe(false);
+  });
+  it("nobody signed in works nothing", () => {
+    expect(canWork(tj, null, null)).toBe(false);
   });
 });

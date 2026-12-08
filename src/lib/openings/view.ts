@@ -1,6 +1,7 @@
 // The words and numbers the account-opening cards show, from the board JSON.
 // Pure: the caller passes `now`; nothing here reads the clock.
 
+import { manages } from "@/lib/domain/roles";
 import type { BoardDealer, BoardItem, BoardTask, CardKey, NextStep, SummaryRep } from "./types";
 
 export type Label = { text: string; late: boolean };
@@ -168,6 +169,20 @@ export function taskLabel(task: BoardTask, now: Date): Label {
   const [y, m, d] = task.due_date.split("-").map(Number);
   const year = y === Number(today.slice(0, 4)) ? "" : `, ${y}`;
   return { text: `Task · due ${MONTHS[m - 1]} ${d}${year}`, late: false };
+}
+
+// ── Who works the cards ──────────────────────────────────────────────────────
+
+/**
+ * The viewer may tick and date this dealer's items: its rep, an admin or a
+ * manager (the board holds only what they see), or a support member on a
+ * dealer with a rep (the board gives support only the reps they support;
+ * Andre, 2026-12-08). The database decides again on every write.
+ */
+export function canWork(dealer: BoardDealer, role: string | null, me: string | null): boolean {
+  if (manages(role)) return true;
+  if (role === "support") return dealer.owner_id !== null;
+  return me !== null && dealer.owner_id === me;
 }
 
 // ── A date from the card ─────────────────────────────────────────────────────

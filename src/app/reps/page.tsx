@@ -14,8 +14,9 @@
 // A rep lands on "My dealers": their own board (one dealer at a time on the
 // phone), then their own quotes.
 //
-// WHO MAY TICK: the opening's owner, an admin or a manager. A support member
-// reads the boards of the reps they support and cannot tick.
+// WHO MAY TICK (and set a date): the opening's owner, an admin or a manager,
+// and a support member on the boards of the reps they support (Andre,
+// 2026-12-08). Support does not start cards or move dealers.
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ChipOption } from "@/components/chip-select";
@@ -36,7 +37,7 @@ import {
 } from "@/lib/domain/quote-summary";
 import { fetchSummary } from "@/lib/openings/data";
 import type { BoardDealer, OpeningSummary as Summary } from "@/lib/openings/types";
-import { totals } from "@/lib/openings/view";
+import { canWork, totals } from "@/lib/openings/view";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/page";
 
@@ -287,11 +288,11 @@ export default function RepsPage() {
   }, [reps, repIds]);
 
   const canTick = useCallback(
-    (d: BoardDealer) => manages(role) || (me !== null && d.owner_id === me),
+    (d: BoardDealer) => canWork(d, role, me),
     [role, me],
   );
   const disabled = (board.dealers ?? []).some((d) => !canTick(d));
-  // Support reads; it does not start cards or hand dealers over.
+  // Support ticks and dates; it does not start cards or hand dealers over.
   const canStart = manages(role) || !desk;
 
   // ── THE SCOREBOARD (João, 2026-11-17) — the platform's quotes, read for

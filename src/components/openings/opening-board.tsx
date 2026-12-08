@@ -12,7 +12,7 @@ import { OpeningColumn } from "./opening-column";
 export type BoardProps = {
   dealers: BoardDealer[];
   now: Date;
-  /** The viewer may not tick these cards (support reading a rep's board). No line is shown. */
+  /** The viewer may not tick these cards (a rep reading another's). No line is shown. */
   disabled?: boolean;
   /** No connection: the boxes are off and a line says why. */
   offline?: boolean;
