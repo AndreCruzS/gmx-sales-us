@@ -1,7 +1,6 @@
 // The words and numbers the account-opening cards show, from the board JSON.
 // Pure: the caller passes `now`; nothing here reads the clock.
 
-import { formatDay } from "../format";
 import type { BoardDealer, BoardItem, BoardTask, CardKey } from "./types";
 
 export type Label = { text: string; late: boolean };
@@ -24,6 +23,8 @@ const CARDS: { key: CardKey; title: string }[] = [
   { key: "MARKETING", title: "3 · Marketing" },
 ];
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -37,7 +38,7 @@ export function dueLabel(dueAt: string, now: Date): Label {
   const span = Math.abs(diff);
   const amount =
     span < 2 * DAY
-      ? plural(Math.max(1, Math.ceil(span / HOUR)), "hour")
+      ? plural(Math.max(1, (late ? Math.floor : Math.ceil)(span / HOUR)), "hour")
       : plural(Math.floor(span / DAY), "day");
   return { text: late ? `${amount} past the 24 hours` : `Due in ${amount}`, late };
 }
@@ -53,7 +54,7 @@ export function cardsOf(dealer: BoardDealer, now: Date): CardView[] {
       .filter((i) => i.card === key)
       .sort((a, b) => a.position - b.position);
     const done = items.filter((i) => i.done_at !== null).length;
-    return { key, title, items, done, total: items.length, complete: done === items.length };
+    return { key, title, items, done, total: items.length, complete: items.length > 0 && done === items.length };
   });
   const currentKey = built.find((c) => !c.complete)?.key;
 
@@ -79,19 +80,29 @@ export function cardsOf(dealer: BoardDealer, now: Date): CardView[] {
   });
 }
 
-export function originLabel(item: BoardItem): string {
+/** A tick's day, in the viewer's local time: "today", "Nov 10", or "Nov 10, 2025" in another year. */
+function tickDay(doneAt: string, now: Date): string {
+  const d = new Date(doneAt);
+  if (Number.isNaN(d.getTime())) return doneAt;
+  const sameYear = d.getFullYear() === now.getFullYear();
+  if (sameYear && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+    return "today";
+  }
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}${sameYear ? "" : `, ${d.getFullYear()}`}`;
+}
+
+export function originLabel(item: BoardItem, now: Date): string {
   if (item.done_at === null) return "";
   if (item.origin === "AUTO") {
     return item.evidence_label ? `Auto · ${item.evidence_label}` : "Auto";
   }
   const first = item.done_by_name?.trim().split(/\s+/)[0] ?? "";
-  const day = formatDay(item.done_at);
+  const day = tickDay(item.done_at, now);
   return first ? `${first} · ${day}` : day;
 }
 
 // ── Tasks ────────────────────────────────────────────────────────────────────
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Today's calendar date in a zone, as YYYY-MM-DD (the viewer's own zone if none or unknown). */
 function todayIn(now: Date, timeZone: string | null): string {

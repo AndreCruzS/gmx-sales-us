@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   cardsOf,
   dealerProgress,
@@ -66,6 +66,8 @@ describe("dueLabel", () => {
   });
   it("says how far past the 24 hours", () => {
     expect(dueLabel(at(-5), NOW)).toEqual({ text: "5 hours past the 24 hours", late: true });
+    expect(dueLabel(at(-4.2), NOW).text).toBe("4 hours past the 24 hours");
+    expect(dueLabel(at(-0.2), NOW).text).toBe("1 hour past the 24 hours");
     expect(dueLabel(at(-48), NOW)).toEqual({ text: "2 days past the 24 hours", late: true });
   });
 });
@@ -131,6 +133,12 @@ describe("cardsOf", () => {
     expect(cardsOf(d, NOW)[1]).toMatchObject({ status: "Done", done: 2, pct: 100 });
     expect(cardsOf(d, NOW)[2]).toMatchObject({ status: "Later", done: 1, pct: 50 });
   });
+  it("never calls an empty card Done", () => {
+    const d = dealer([ticked("DEALER"), item("MARKETING")]);
+    const cards = cardsOf(d, NOW);
+    expect(cards[1]).toMatchObject({ total: 0, status: "Now", current: true });
+    expect(dealerProgress(dealer([])).state).toBe("Opening");
+  });
   it("orders each card's items by position", () => {
     const b = item("DEALER", { position: 2 });
     const a = item("DEALER", { position: 1 });
@@ -139,23 +147,29 @@ describe("cardsOf", () => {
 });
 
 describe("originLabel", () => {
-  afterEach(() => vi.useRealTimers());
+  // Local-time noon, so the calendar day is the same in any zone the suite runs in.
+  const now = new Date(2026, 11, 8, 12, 0, 0);
+  const by = (when: Date) => ticked("DEALER", { done_at: when.toISOString() });
   it("names the evidence of an automatic tick", () => {
     const i = ticked("DEALER", {
       origin: "AUTO",
       done_by_name: null,
       evidence_label: "Gmail, Dec 2, 3:10 PM",
     });
-    expect(originLabel(i)).toBe("Auto · Gmail, Dec 2, 3:10 PM");
+    expect(originLabel(i, now)).toBe("Auto · Gmail, Dec 2, 3:10 PM");
   });
-  it("gives a person's first name and the day", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
-    const i = ticked("DEALER", { done_at: "2026-11-10T18:00:00Z" });
-    expect(originLabel(i)).toBe("Anthony · Nov 10");
+  it("says today for a tick made on the same calendar day", () => {
+    expect(originLabel(by(new Date(2026, 11, 8, 0, 5)), now)).toBe("Anthony · today");
+  });
+  it("gives the date for another day this year, never a relative word", () => {
+    expect(originLabel(by(new Date(2026, 10, 10, 18)), now)).toBe("Anthony · Nov 10");
+    expect(originLabel(by(new Date(2026, 11, 5, 9)), now)).toBe("Anthony · Dec 5");
+  });
+  it("adds the year when it differs from now's", () => {
+    expect(originLabel(by(new Date(2025, 10, 10, 18)), now)).toBe("Anthony · Nov 10, 2025");
   });
   it("is empty while the item is open", () => {
-    expect(originLabel(item("DEALER"))).toBe("");
+    expect(originLabel(item("DEALER"), now)).toBe("");
   });
 });
 
