@@ -6,12 +6,15 @@
 // counted across other people's diaries, a Done button on someone else's stop
 // — is the wrong screen rather than the wrong permission.
 //
-// Reps and support keep the day. Managers and admins get the team.
+// Managers and admins get the team. Reps and support get the account-opening
+// cards (Andre, 2026-12-08: the cards are what a rep opens the app to); the day
+// they had here is whole at /today, one tap from the cards and still good with
+// no signal.
 
 import { ConnectorCard } from "@/components/connector-card";
 import { useOffline } from "@/components/offline-provider";
 import { manages } from "@/lib/domain/roles";
-import HomeClient from "./home-client";
+import { OpeningsScreen } from "@/components/openings/openings-screen";
 import { HomeBootSkeleton } from "./home-skeleton";
 import { ManagerHome } from "./manager-home";
 
@@ -49,7 +52,7 @@ export function HomeSwitch() {
   return (
     <>
       <ConnectorCard />
-      <HomeClient />
+      <OpeningsScreen home />
     </>
   );
 }

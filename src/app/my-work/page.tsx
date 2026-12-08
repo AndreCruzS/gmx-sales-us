@@ -194,8 +194,8 @@ function MyWork() {
   return (
     <div className="stack pt-2 mw-page">
       <div className="mw-top">
-        <Link href="/" className="t-action">
-          ← Home
+        <Link href="/today" className="t-action">
+          ← Today
         </Link>
         <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">My work</h1>
         {gave && gave.n > 0 && (

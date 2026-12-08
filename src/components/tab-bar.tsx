@@ -291,7 +291,11 @@ export function TabBar() {
 
   const isActive = (href: string) =>
     href === "/"
-      ? pathname === "/" || pathname.startsWith("/routine")
+      ? pathname === "/" ||
+        pathname.startsWith("/routine") ||
+        pathname.startsWith("/today") ||
+        // The help page is a rep's from Home; the desk reaches it from Reps.
+        (pathname.startsWith("/help") && !manages(profile?.role))
       : pathname.startsWith(href);
 
   const [today, agenda] = TABS;
