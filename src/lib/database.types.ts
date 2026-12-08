@@ -11377,6 +11377,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      wall_print_order_set: {
+        Args: { p_patch: Json; p_wall_id: string }
+        Returns: undefined
+      }
+      wall_production_note: {
+        Args: { p_note: string; p_wall_id: string }
+        Returns: undefined
+      }
       wall_step_people_set: {
         Args: { p_people: string[]; p_step_no: number; p_wall_id: string }
         Returns: undefined

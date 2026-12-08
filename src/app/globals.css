@@ -9744,6 +9744,79 @@ textarea.pkd-select {
   align-self: flex-start;
 }
 
+/* THE END OF THE LINE (9 Dec). A number somebody reads aloud to a printer is
+   a figure: the order number and the freight's cost are set in the data face. */
+.dw-fig-field {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+}
+.dw-production-notes {
+  margin-bottom: 18px;
+}
+/* THE PIECES, TO PRINT. Drawn for the printer alone: on the screen the sheet
+   is not there; on paper it is the only thing there. */
+.dw-sheet {
+  display: none;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .dw-sheet,
+  .dw-sheet * {
+    visibility: visible;
+  }
+  .dw-sheet {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    color: #000;
+    font-family: var(--font-text);
+    font-size: 11pt;
+  }
+  .dw-sheet-head h1 {
+    margin: 0 0 2pt;
+    font-family: var(--font-text);
+    font-size: 16pt;
+    font-weight: 700;
+  }
+  .dw-sheet-head p {
+    margin: 0 0 12pt;
+  }
+  .dw-sheet-fig {
+    font-family: var(--font-fig);
+    font-variant-numeric: tabular-nums;
+  }
+  .dw-sheet-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .dw-sheet-table th,
+  .dw-sheet-table td {
+    padding: 6pt 8pt 6pt 0;
+    border-bottom: 0.5pt solid #999;
+    text-align: left;
+    vertical-align: top;
+  }
+  .dw-sheet-table th {
+    font-size: 8pt;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 1pt solid #000;
+  }
+  .dw-sheet-table img {
+    display: block;
+    width: 72pt;
+    height: auto;
+  }
+  .dw-sheet-table tr {
+    break-inside: avoid;
+  }
+}
+
 /* Comments and history */
 .dw-comments,
 .dw-history {

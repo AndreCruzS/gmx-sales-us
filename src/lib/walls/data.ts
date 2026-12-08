@@ -284,10 +284,23 @@ export async function setRenderingStatus(wallId: string, status: RenderingStatus
   must(await db().rpc("wall_rendering_status", { p_wall_id: wallId, p_status: status }));
 }
 
-/** Installation: the day and the crew, either or both. */
+/** Step 6: the print shop's order number and the day it promised the pieces, either or both. */
+export async function setPrintOrder(
+  wallId: string,
+  patch: Partial<{ print_order_no: string | null; print_expected_on: string | null }>,
+): Promise<void> {
+  must(await db().rpc("wall_print_order_set", { p_wall_id: wallId, p_patch: patch }));
+}
+
+/** Step 7: what happened in Production. Empty clears it. */
+export async function setProductionNote(wallId: string, note: string | null): Promise<void> {
+  must(await db().rpc("wall_production_note", { p_wall_id: wallId, p_note: note ?? "" }));
+}
+
+/** Installation: the day, the crew, a note — any of them. */
 export async function setInstallation(
   wallId: string,
-  patch: Partial<{ installed_on: string | null; installed_by: string | null }>,
+  patch: Partial<{ installed_on: string | null; installed_by: string | null; notes: string | null }>,
 ): Promise<void> {
   must(await db().rpc("wall_installation_set", { p_wall_id: wallId, p_patch: patch }));
 }

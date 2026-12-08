@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shippingAlertMail, shippingAlertRecipients, shippingAlertState } from "../alerts";
+import { pickAttachments, shippingAlertMail, shippingAlertRecipients, shippingAlertState } from "../alerts";
 import type { WallDelivery, WallEvent, WallInfo, WallStep, WallStepDef } from "../types";
 
 const defs: WallStepDef[] = [
@@ -118,6 +118,8 @@ describe("shippingAlertMail", () => {
     carrier: "TQL",
     bol_number: "4471",
     tracking_number: "221955967",
+    tracking_url: null,
+    freight_cost: null,
     shipped_on: "2026-12-10",
     delivery_on: "2026-12-14",
     instructions: "Call before arriving",
@@ -246,5 +248,76 @@ describe("shippingAlertMail", () => {
     );
     expect(bare.html).not.toContain("Shipment");
     expect(bare.html).not.toContain("Project");
+  });
+});
+
+describe("pickAttachments — what the shipment e-mail carries, under its size (9 Dec)", () => {
+  const MB = 1024 * 1024;
+  const f = (name: string, mb: number) => ({ name, bytes: mb * MB });
+  it("keeps everything when it fits", () => {
+    expect(pickAttachments([f("a.jpg", 1), f("bol.pdf", 2)])).toEqual({ keep: [0, 1], left: [] });
+  });
+  it("leaves the largest out first until it fits, and names them", () => {
+    expect(pickAttachments([f("a.jpg", 6), f("huge.mov", 12), f("bol.pdf", 5), f("b.jpg", 3)])).toEqual({
+      keep: [0, 2, 3],
+      left: ["huge.mov"],
+    });
+    expect(pickAttachments([f("a.jpg", 9), f("b.jpg", 8), f("c.jpg", 7)], 15 * MB)).toEqual({
+      keep: [1, 2],
+      left: ["a.jpg"],
+    });
+  });
+  it("is nothing for an empty drawer", () => {
+    expect(pickAttachments([])).toEqual({ keep: [], left: [] });
+  });
+});
+
+describe("shippingAlertMail: the link to follow it, the photos, what was left out (9 Dec)", () => {
+  const delivery = {
+    recipient: "Ganahl Lumber",
+    street: "1220 E Ball Rd",
+    city: "Anaheim",
+    state: "CA",
+    zip: "92805",
+    carrier: "Estes",
+    bol_number: "4471",
+    tracking_number: "221955967",
+    tracking_url: "https://www.estes-express.com/track?pro=221955967",
+    freight_cost: "1000.50",
+    shipped_on: "2026-12-10",
+    delivery_on: "2026-12-14",
+  } as unknown as WallDelivery;
+  const args = {
+    wall: wall(),
+    stepName: "Shipping & Delivery",
+    senderName: "Gabriela Sousa",
+    documents: ["BOL 4471.pdf", "pallet.jpg"],
+    next: null,
+    link: "https://sales.example.com/walls/w1",
+    delivery,
+  };
+  it("has a button to track the shipment when a link was written", () => {
+    const m = shippingAlertMail(args);
+    expect(m.html).toContain("Track the shipment");
+    expect(m.html).toContain('href="https://www.estes-express.com/track?pro=221955967"');
+    expect(m.text).toContain("Track the shipment: https://www.estes-express.com/track?pro=221955967");
+  });
+  it("has none for a link that is not a web address, or no link", () => {
+    expect(shippingAlertMail({ ...args, delivery: { ...delivery, tracking_url: "javascript:alert(1)" } }).html).not.toContain("Track the shipment");
+    expect(shippingAlertMail({ ...args, delivery: { ...delivery, tracking_url: null } }).html).not.toContain("Track the shipment");
+  });
+  it("never says what the freight cost", () => {
+    const m = shippingAlertMail(args);
+    expect(m.text).not.toContain("1000");
+    expect(m.html).not.toContain("1,000");
+  });
+  it("shows the photos carried inside it and names what was too big to carry", () => {
+    const m = shippingAlertMail({
+      ...args,
+      photos: [{ cid: "photo-1@walls", alt: "pallet.jpg" }],
+      left: ["truck.mov"],
+    });
+    expect(m.html).toContain('src="cid:photo-1@walls"');
+    expect(m.text).toContain(["Too large to attach, on the project", "- truck.mov"].join("\n"));
   });
 });

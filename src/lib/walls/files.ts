@@ -22,6 +22,8 @@ export const FILE_KINDS: Record<WallFileKind, { stepKey: string | null; label: s
   final_marketing: { stepKey: "marketing", label: "Final marketing material", images: false },
   takeoff: { stepKey: "takeoff", label: "Take-off files", images: false },
   signage_art: { stepKey: "signage", label: "Artwork", images: false },
+  // The print shop's own order, when it comes as a document (9 Dec).
+  print_order: { stepKey: "signage", label: "Print order", images: false },
   shipping: { stepKey: "shipping", label: "Pallet photos & BOL", images: false },
   during_photo: { stepKey: "installation", label: "During installation", images: true },
   completed_photo: { stepKey: "installation", label: "Completed display", images: true },

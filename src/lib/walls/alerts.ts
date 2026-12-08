@@ -10,7 +10,7 @@
 // told, whether an alert is owed, and what it says. Sending is the route's.
 
 import { mailTemplate, type MailRow } from "@/lib/mail/template";
-import { deliveryPlace } from "./delivery";
+import { deliveryPlace, trackingLink } from "./delivery";
 import { FILE_KINDS } from "./files";
 import { fullDate } from "./format";
 import type { WallDelivery, WallEvent, WallFile, WallInfo, WallStep, WallStepDef } from "./types";
@@ -73,6 +73,10 @@ export function shippingAlertMail(a: {
   link: string;
   /** What Shipping & Delivery wrote of the delivery; null when nothing. */
   delivery?: WallDelivery | null;
+  /** The photos the message carries inside it (the route attaches them under these ids). */
+  photos?: { cid: string; alt: string }[];
+  /** What was too large to carry: named, so the reader knows to look on the project. */
+  left?: string[];
 }): { subject: string; text: string; html: string } {
   const { wall } = a;
   const d = a.delivery ?? null;
@@ -106,6 +110,7 @@ export function shippingAlertMail(a: {
     row("Next", said(a.next)),
   );
 
+  const track = trackingLink(d?.tracking_url);
   const textLead = `${a.senderName} marked ${a.stepName} complete for ${what}.`;
   // Beside the subject, before the message is opened: what a rep looks for first.
   const glance = d
@@ -122,7 +127,11 @@ export function shippingAlertMail(a: {
       { heading: "Shipment", rows: shipment },
       { heading: "Project", rows: project },
       { heading: "Documents on this step", lines: a.documents },
+      { heading: "Too large to attach, on the project", lines: a.left ?? [] },
     ],
+    images: a.photos,
+    // A click, not a number to copy: Gabriela pastes the carrier's own page (8 Dec).
+    ...(track ? { cta2: { label: "Track the shipment", href: track } } : {}),
     cta: { label: "Open the project", href: a.link },
     footer: [
       "Maximo Channel · Display Walls",
@@ -131,4 +140,30 @@ export function shippingAlertMail(a: {
   });
 
   return { subject: `Shipped: ${what}`, text, html };
+}
+
+/** The most an e-mail carries in all: mailboxes refuse more than about 25 MB once encoded. */
+export const MAIL_CARRY_BYTES = 15 * 1024 * 1024;
+
+/**
+ * Which of the step's files the shipment e-mail carries: all of them when they
+ * fit, otherwise the LARGEST are left out first until the rest fit. What is
+ * left out is named, never dropped in silence. `keep` is positions in `files`.
+ */
+export function pickAttachments(
+  files: readonly { name: string; bytes: number }[],
+  cap = MAIL_CARRY_BYTES,
+): { keep: number[]; left: string[] } {
+  const order = files.map((f, i) => ({ ...f, i })).sort((a, b) => b.bytes - a.bytes);
+  let total = files.reduce((n, f) => n + f.bytes, 0);
+  const out = new Set<number>();
+  for (const f of order) {
+    if (total <= cap) break;
+    out.add(f.i);
+    total -= f.bytes;
+  }
+  return {
+    keep: files.map((_, i) => i).filter((i) => !out.has(i)),
+    left: files.filter((_, i) => out.has(i)).map((f) => f.name),
+  };
 }

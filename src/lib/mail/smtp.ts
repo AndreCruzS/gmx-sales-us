@@ -40,6 +40,15 @@ export interface MailMessage {
   html?: string;
   /** Where an answer goes: the person who acted, not the shared mailbox. */
   replyTo?: string;
+  /** What the message carries: with a `cid` it is shown inside the page, without one it is a file to open. */
+  attachments?: MailAttachment[];
+}
+
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+  cid?: string;
 }
 
 const DEFAULT_NAME = "Maximo Channel";
@@ -111,6 +120,13 @@ export function composeMail(settings: MailSettings, m: MailMessage) {
         },
       ]
     : null;
+  const carried = (m.attachments ?? []).map((a) => ({
+    filename: a.filename,
+    content: a.content,
+    ...(a.contentType ? { contentType: a.contentType } : {}),
+    contentDisposition: a.cid ? ("inline" as const) : ("attachment" as const),
+    ...(a.cid ? { cid: a.cid } : {}),
+  }));
   return {
     from: { name: settings.fromName, address: settings.fromAddress },
     to,
@@ -118,7 +134,7 @@ export function composeMail(settings: MailSettings, m: MailMessage) {
     text: m.text,
     ...(m.html ? { html: m.html } : {}),
     ...(m.replyTo ? { replyTo: m.replyTo } : {}),
-    ...(mark ? { attachments: mark } : {}),
+    ...(mark || carried.length ? { attachments: [...(mark ?? []), ...carried] } : {}),
   };
 }
 

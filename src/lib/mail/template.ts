@@ -46,6 +46,10 @@ export interface MailTemplateInput {
   textLead?: string;
   sections?: MailSection[];
   cta?: { label: string; href: string };
+  /** A second way in, drawn before the first: "Track the shipment". */
+  cta2?: { label: string; href: string };
+  /** Pictures carried INSIDE the message (smtp.ts attachments with the same cid). */
+  images?: { cid: string; alt: string }[];
   /** The signature: the first line is the app's, the rest are quiet sentences. */
   footer: string[];
 }
@@ -135,6 +139,7 @@ function textOf(input: MailTemplateInput): string {
       ...(s.lines ?? []).map((l) => `- ${l}`),
     ]);
   }
+  if (input.cta2) blocks.push([`${input.cta2.label}: ${input.cta2.href}`]);
   if (input.cta) blocks.push([`${input.cta.label}: ${input.cta.href}`]);
   if (input.footer.length) blocks.push(input.footer);
   return blocks.map((b) => b.join("\n")).join("\n\n");
@@ -167,10 +172,32 @@ export function mailTemplate(input: MailTemplateInput): { html: string; text: st
     `<div style="margin-top:22px;${face(TEXT, 16, 400, 1.5)};color:${INK}">${prose(input.lead)}</div>` +
     `</td></tr>`;
 
-  const cta = input.cta
-    ? `<tr><td class="mx-pad" style="padding:32px 36px 0">` +
-      `<a href="${esc(input.cta.href)}" style="display:inline-block;background:${GRAPHITE};color:${PAPER};` +
-      `text-decoration:none;${face(TEXT, 15, 600, 1.2)};padding:14px 28px;border-radius:999px">${esc(input.cta.label)}</a>` +
+  // The first way in is the filled pill; a second one, before it, is the same
+  // shape in outline, so the page still has ONE thing that asks to be pressed.
+  const pill = (c: { label: string; href: string }, filledPill: boolean) =>
+    `<a href="${esc(c.href)}" style="display:inline-block;margin:0 10px 10px 0;` +
+    (filledPill
+      ? `background:${GRAPHITE};color:${PAPER};border:1.5px solid ${GRAPHITE};`
+      : `background:${PAPER};color:${INK};border:1.5px solid ${GRAPHITE};`) +
+    `text-decoration:none;${face(TEXT, 15, 600, 1.2)};padding:13px 27px;border-radius:999px">${esc(c.label)}</a>`;
+  const cta =
+    input.cta || input.cta2
+      ? `<tr><td class="mx-pad" style="padding:32px 36px 0">` +
+        (input.cta2 ? pill(input.cta2, false) : "") +
+        (input.cta ? pill(input.cta, true) : "") +
+        `</td></tr>`
+      : "";
+
+  // Pictures the message carries itself: seen without the reader allowing pictures.
+  const images = (input.images ?? []).length
+    ? `<tr><td class="mx-pad" style="padding:24px 36px 0">` +
+      (input.images ?? [])
+        .map(
+          (im) =>
+            `<img src="cid:${esc(im.cid)}" alt="${esc(im.alt)}" width="528" ` +
+            `style="display:block;width:100%;max-width:528px;height:auto;margin:0 0 12px;border:1px solid ${SAND}">`,
+        )
+        .join("") +
       `</td></tr>`
     : "";
 
@@ -212,6 +239,7 @@ export function mailTemplate(input: MailTemplateInput): { html: string; text: st
         bar +
         head +
         filled(input.sections).map(sectionHtml).join("") +
+        images +
         cta +
         foot +
         `</table>` +

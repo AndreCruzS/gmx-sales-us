@@ -30,7 +30,7 @@ import {
 import { deleteTyped, deleteWarning } from "@/lib/walls/delete";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
-import { canFinish, deadlineStanding, isNewWall } from "@/lib/walls/logic";
+import { canFinish, deadlineStanding, installationOpen, isNewWall } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
 import { useWallShell, WallOnProject } from "./wall-context";
 import { WallDealerResponse } from "./wall-dealer-response";
@@ -43,6 +43,7 @@ import { WallRail } from "./wall-rail";
 import { WallSignage } from "./wall-signage";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
+import { WallPrintOrder } from "./wall-print-order";
 import { WallStepPanel } from "./wall-step-panel";
 import { WallSurfaces } from "./wall-surfaces";
 import { WallTakeoffFields } from "./wall-takeoff";
@@ -138,6 +139,13 @@ export function WallProject({ id }: { id: string }) {
   const step = steps.find((s) => s.step_no === selected);
   const def = defs.find((d) => d.step_no === selected);
   const allClosed = steps.every((s) => s.status === "completed" || s.status === "skipped");
+  // Installation is optional (9 Dec): a project is ready to finish once every
+  // OTHER step is closed, and a finished one says so while Installation is open.
+  const installOpen = installationOpen(steps, defs);
+  const installNo = defs.find((d) => d.key === "installation")?.step_no;
+  const readyToFinish = steps.every(
+    (s) => s.step_no === installNo || s.status === "completed" || s.status === "skipped",
+  );
   const untold =
     cameUntold &&
     steps.some((s) => s.step_no === 1 && s.people.some((p) => p.id === wall.owner_id && !p.told));
@@ -208,9 +216,12 @@ export function WallProject({ id }: { id: string }) {
         <div className="dw-head-actions">
           {wall.archived_at && <span className="tag">Archived</span>}
           {wall.completed_at && (
-            <span className="tag tag-solid">Finished {shortDate(wall.completed_at, now)}</span>
+            <span className="tag tag-solid">
+              Finished {shortDate(wall.completed_at, now)}
+              {installOpen ? " · installation open" : ""}
+            </span>
           )}
-          {!wall.completed_at && !wall.archived_at && allClosed && (
+          {!wall.completed_at && !wall.archived_at && readyToFinish && (
             <span className="tag dw-tag-act">Ready to finish</span>
           )}
           {isNewWall({ ...wall, current_step_no: allClosed ? null : current }, defs) && (
@@ -253,14 +264,14 @@ export function WallProject({ id }: { id: string }) {
               Delete
             </button>
           )}
-          {canFinish(wall, steps, access) && (
+          {canFinish(wall, steps, access, defs) && (
             <button
               type="button"
               className="btn-primary dw-btn"
               disabled={busy}
               onClick={() => act(() => finishWall(wall.id))}
             >
-              Finish wall
+              Finish project
             </button>
           )}
         </div>
@@ -355,7 +366,10 @@ export function WallProject({ id }: { id: string }) {
               )}
               {def.key === "renderings" && <WallDealerResponse wall={wall} files={files} onChanged={refresh} />}
               {def.key === "signage" && (
-                <WallSignage wall={wall} items={data.detail.signage ?? []} files={files} onChanged={refresh} />
+                <>
+                  <WallPrintOrder wall={wall} onChanged={refresh} />
+                  <WallSignage wall={wall} items={data.detail.signage ?? []} files={files} onChanged={refresh} />
+                </>
               )}
               {def.key === "takeoff" && data.detail.takeoff && (
                 <WallTakeoffFields

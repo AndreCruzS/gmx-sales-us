@@ -6,6 +6,7 @@ import {
   daysInStep,
   deadlineStanding,
   filterWalls,
+  installationOpen,
   isNewWall,
   isOverdue,
   emptyListNote,
@@ -482,4 +483,47 @@ describe("nextToStart — the step that starts by itself when one is closed", ()
     expect(nextToStart(st("CCCICP"), 4)).toBe(6);
   });
   it("is nothing after the last step", () => expect(nextToStart(st("CCI"), 3)).toBeNull());
+});
+
+describe("finishing with Installation still open (9 Dec)", () => {
+  const defs9: WallStepDef[] = [
+    ...DEFS,
+    { step_no: 9, key: "installation", name: "Installation", team_id: "team-9", sla_days: 14 },
+  ];
+  const plan = (s: string) =>
+    s.split("").map((c, i) =>
+      step({
+        step_no: i + 1,
+        status: ({ C: "completed", S: "skipped", I: "in_progress", P: "pending" } as const)[c as "C" | "S" | "I" | "P"],
+      }),
+    );
+  const open = { archived_at: null, completed_at: null };
+  const done = { archived_at: null, completed_at: daysAgo(1) };
+
+  it("an admin finishes once every step but Installation is closed", () => {
+    expect(canFinish(open, plan("CCCSCCCCI"), access({ admin: true }), defs9)).toBe(true);
+    expect(canFinish(open, plan("CCCSCCCCP"), access({ admin: true }), defs9)).toBe(true);
+    expect(canFinish(open, plan("CCCSCCCCC"), access({ admin: true }), defs9)).toBe(true);
+  });
+  it("not with another step open, and not somebody who is no admin", () => {
+    expect(canFinish(open, plan("CCCSCCCIP"), access({ admin: true }), defs9)).toBe(false);
+    expect(canFinish(open, plan("CCCSCCCCI"), access({ teamIds: ["team-9"] }), defs9)).toBe(false);
+  });
+  it("installationOpen says whether it still is", () => {
+    expect(installationOpen(plan("CCCSCCCCI"), defs9)).toBe(true);
+    expect(installationOpen(plan("CCCSCCCCP"), defs9)).toBe(true);
+    expect(installationOpen(plan("CCCSCCCCC"), defs9)).toBe(false);
+    expect(installationOpen(plan("CCCSCCCCS"), defs9)).toBe(false);
+    expect(installationOpen(plan("CCC"), DEFS)).toBe(false);
+  });
+  it("on the finished project Installation is still completed and passed on by who may work it", () => {
+    const inst = defs9[8];
+    const s = step({ step_no: 9, status: "in_progress" });
+    expect(stepActions(s, inst, access({ teamIds: ["team-9"] }), done)).toEqual(["complete", "assign"]);
+    expect(stepActions(step({ step_no: 9, status: "pending" }), inst, access({ stepNos: [9] }), done)).toEqual(["assign"]);
+    expect(stepActions(s, inst, access({ teamIds: ["team-3"] }), done)).toEqual([]);
+    // Any other step of a finished project takes nothing but an admin's reopening.
+    expect(stepActions(step({ step_no: 3, status: "in_progress" }), DEFS[2], access({ admin: true }), done)).toEqual([]);
+    expect(stepActions(step({ step_no: 9, status: "completed" }), inst, access({ admin: true }), done)).toEqual(["reopen"]);
+  });
 });

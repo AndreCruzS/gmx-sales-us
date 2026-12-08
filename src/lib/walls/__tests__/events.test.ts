@@ -113,6 +113,31 @@ describe("renderWallEvent", () => {
       "Gabriela Sousa was told by e-mail that the project is theirs",
     );
   });
+  it("the end of the line (9 Dec): the print order, Production's note, a finish before Installation", () => {
+    expect(
+      line(
+        ev("print_order_set", {
+          step_no: 6,
+          params: { fields: { print_order_no: { from: null, to: "1730" }, print_expected_on: { from: null, to: "2026-12-16" } } },
+        }),
+      ),
+    ).toBe("Alex Mattos said the print order: number “1730”, expected 16 Dec 2026");
+    expect(
+      line(ev("print_order_set", { step_no: 6, params: { fields: { print_expected_on: { from: "2026-12-16", to: null } } } })),
+    ).toBe("Alex Mattos said the print order: expected —");
+    expect(line(ev("production_note_set", { step_no: 7, params: { cleared: false } }))).toBe(
+      "Alex Mattos wrote Production’s note",
+    );
+    expect(line(ev("production_note_set", { step_no: 7, params: { cleared: true } }))).toBe(
+      "Alex Mattos cleared Production’s note",
+    );
+    expect(line(ev("wall_completed", { params: { installation_open: true } }))).toBe(
+      "Alex Mattos finished the wall, with Installation still open",
+    );
+    expect(
+      line(ev("installation_changed", { step_no: 9, params: { fields: { notes: { from: null, to: "Jorge in January" } } } })),
+    ).toBe("Alex Mattos changed the installation: note — → “Jorge in January”");
+  });
   it("step_assigned, and cleared", () => {
     expect(line(ev("step_assigned", { step_no: 2, params: { assignee_id: "m-gabi" } }))).toBe(
       "Alex Mattos gave 2 · Surfaces & Measurements to Gabriela Sousa",

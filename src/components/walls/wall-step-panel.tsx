@@ -16,6 +16,7 @@ import { nameList, personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
 import { deadlineStanding, nextToStart, stepActions } from "@/lib/walls/logic";
 import type { WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
+import { printOrderMissing } from "@/lib/walls/steps";
 import { startSentence, turnAudience, turnSentence, withIds } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
 import { WallWith } from "./wall-with";
@@ -66,6 +67,9 @@ export function WallStepPanel({
   const skipSays = audience ? turnSentence(nextWhat, audience, people) : null;
   // Starting THIS step out of turn tells its own people.
   const startSays = startSentence(turnAudience(step, def, people, me), people);
+
+  // The one rule that blocks a completion: step 6 says its print order first.
+  const blocked = def.key === "signage" ? printOrderMissing(wall) : null;
 
   /** After an act that starts a step: its people are told, or the page says why not. */
   async function tell(stepNo: number | null, done: string) {
@@ -174,7 +178,7 @@ export function WallStepPanel({
             <button
               type="button"
               className="btn-primary dw-btn"
-              disabled={busy}
+              disabled={busy || blocked !== null}
               onClick={() =>
                 run(async () => {
                   await stepAction(wall.id, step.step_no, "complete");
@@ -232,7 +236,8 @@ export function WallStepPanel({
         </div>
       )}
 
-      {actions.includes("complete") && completeSays && (
+      {actions.includes("complete") && blocked && <p className="t-hint dw-next-says">{blocked}</p>}
+      {actions.includes("complete") && !blocked && completeSays && (
         <p className="t-hint dw-next-says">When this step is completed, {completeSays}</p>
       )}
       {actions.includes("start") && startSays && <p className="t-hint dw-next-says">{startSays}</p>}

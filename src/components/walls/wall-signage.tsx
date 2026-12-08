@@ -18,7 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChipSelect } from "@/components/chip-select";
 import { fetchSignageTypes, removeSignageItem, saveSignageItem } from "@/lib/walls/data";
 import { documents } from "@/lib/walls/files";
-import { formatMeasure } from "@/lib/walls/measure";
+import { sizeLabel } from "@/lib/walls/measure";
 import { serialQueue } from "@/lib/walls/queue";
 import { SIGN_ARRIVALS, arrivalLabel, countersLine, parseQuantity, signName } from "@/lib/walls/signage";
 import { canWriteStep } from "@/lib/walls/steps";
@@ -26,7 +26,8 @@ import type { WallFile, WallInfo, WallSignageItem } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallFileGrid } from "./wall-file-grid";
 import { isLocked } from "./wall-files";
-import { MeasureField } from "./wall-measure-field";
+import { WallPieceSheet } from "./wall-piece-sheet";
+import { SizeField } from "./wall-size-field";
 import { WallUpload } from "./wall-upload";
 
 // The render number left the form on 8 Dec (the team never used it; the column stays).
@@ -242,15 +243,11 @@ export function WallSignage({
                           onChange={(id) => void run(() => saveSignageItem(wall.id, item.id, { type_id: id || null }))}
                         />
                       </div>
-                      <MeasureField
-                        label="Width"
-                        value={item.width_in}
-                        onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { width_in: v }))}
-                      />
-                      <MeasureField
-                        label="Height"
-                        value={item.height_in}
-                        onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { height_in: v }))}
+                      {/* One field, as the team writes a size ("20 x 30"); kept as two measures. */}
+                      <SizeField
+                        width={item.width_in}
+                        height={item.height_in}
+                        onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, v))}
                       />
                       <QuantityField
                         value={item.quantity}
@@ -284,16 +281,10 @@ export function WallSignage({
                       <dt>Arrival</dt>
                       <dd>{arrivalLabel(item.arrival)}</dd>
                     </div>
-                    {item.width_in !== null && (
+                    {(item.width_in !== null || item.height_in !== null) && (
                       <div>
-                        <dt>Width</dt>
-                        <dd className="dw-measure-fact">{formatMeasure(item.width_in)}</dd>
-                      </div>
-                    )}
-                    {item.height_in !== null && (
-                      <div>
-                        <dt>Height</dt>
-                        <dd className="dw-measure-fact">{formatMeasure(item.height_in)}</dd>
+                        <dt>Size</dt>
+                        <dd className="dw-measure-fact">{sizeLabel(item.width_in, item.height_in)}</dd>
                       </div>
                     )}
                     <div>
@@ -327,6 +318,7 @@ export function WallSignage({
           </button>
         </div>
       )}
+      {items.length > 0 && <WallPieceSheet wall={wall} items={items} art={art} />}
       {items.length > 0 && canWrite && (
         <p className="t-hint">Each field saves when you leave it. “Arrived” is arrival at the Miami warehouse.</p>
       )}

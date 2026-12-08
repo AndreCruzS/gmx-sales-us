@@ -28,10 +28,11 @@ export function WallInstallationFields({
   const canWrite = canWriteStep(access, defs, "installation", wall);
   const on = installation?.installed_on ?? null;
   const by = installation?.installed_by ?? null;
+  const notes = installation?.notes ?? null;
 
-  async function save(field: "installed_on" | "installed_by", value: string) {
+  async function save(field: "installed_on" | "installed_by" | "notes", value: string) {
     const next = value.trim() || null;
-    if (next === (field === "installed_on" ? on : by)) return;
+    if (next === (field === "installed_on" ? on : field === "installed_by" ? by : notes)) return;
     setSaving(true);
     setError(null);
     try {
@@ -56,6 +57,12 @@ export function WallInstallationFields({
             <dt>Installed by</dt>
             <dd>{by ?? "—"}</dd>
           </div>
+          {notes && (
+            <div className="dw-fact-wide">
+              <dt>Notes</dt>
+              <dd className="dw-notes-read">{notes}</dd>
+            </div>
+          )}
         </dl>
       </section>
     );
@@ -83,6 +90,20 @@ export function WallInstallationFields({
             defaultValue={by ?? ""}
             placeholder="The crew or the company"
             onBlur={(e) => void save("installed_by", e.target.value)}
+          />
+        </label>
+        {/* What is known of it when the day and the crew are not (8 Dec): "the
+            store put it up", "Jorge installs it in January". */}
+        <label className="dw-field dw-field-wide">
+          <span className="dw-label">Notes</span>
+          <textarea
+            className="field dw-notes"
+            rows={3}
+            maxLength={4000}
+            key={`n-${notes ?? ""}`}
+            defaultValue={notes ?? ""}
+            placeholder="The store installed it itself, who goes and when, what is still missing…"
+            onBlur={(e) => void save("notes", e.target.value)}
           />
         </label>
       </div>

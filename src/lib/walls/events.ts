@@ -189,7 +189,18 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
         ? `${who} gave ${step} to ${personName(String(p.assignee_id), ctx.people)}`
         : `${who} cleared who has ${step}`;
     case "wall_completed":
-      return `${who} finished the wall`;
+      return `${who} finished the wall${p.installation_open === true ? ", with Installation still open" : ""}`;
+    case "print_order_set": {
+      const f = (p.fields ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+      const clauses: string[] = [];
+      if (f.print_order_no) clauses.push(`number ${f.print_order_no.to ? `“${String(f.print_order_no.to)}”` : "—"}`);
+      if (f.print_expected_on) {
+        clauses.push(`expected ${f.print_expected_on.to ? fullDate(String(f.print_expected_on.to)) : "—"}`);
+      }
+      return `${who} said the print order: ${clauses.join(", ") || "nothing"}`;
+    }
+    case "production_note_set":
+      return `${who} ${p.cleared === true ? "cleared" : "wrote"} Production’s note`;
     case "wall_reopened":
       return "The wall is open again";
     case "wall_archived":
@@ -248,6 +259,7 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       const name = (v: unknown) => (v ? `“${String(v)}”` : "—");
       if (f.installed_on) clauses.push(`date ${day(f.installed_on.from)} → ${day(f.installed_on.to)}`);
       if (f.installed_by) clauses.push(`installed by ${name(f.installed_by.from)} → ${name(f.installed_by.to)}`);
+      if (f.notes) clauses.push(`note ${name(f.notes.from)} → ${name(f.notes.to)}`);
       return `${who} changed the installation: ${clauses.join(", ") || "nothing"}`;
     }
     case "takeoff_status_set": {

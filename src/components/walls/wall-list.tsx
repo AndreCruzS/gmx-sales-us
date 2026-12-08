@@ -25,6 +25,7 @@ import {
   isNewWall,
   isOverdue,
   kpis,
+  installationOpen,
   isWallSort,
   sortWalls,
   WALL_SORTS,
@@ -137,7 +138,7 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
   function where(r: WallBoardRow): string {
     const state = wallState(r);
     if (state === "archived") return "Archived";
-    if (state === "done") return "Finished";
+    if (state === "done") return installationOpen(r.steps, defs) ? "Finished · installation open" : "Finished";
     if (state === "ready") return "Ready to finish";
     return `${r.current_step_no} · ${stepName(r.current_step_no)}`;
   }

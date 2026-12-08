@@ -133,3 +133,30 @@ describe("mailTemplate: the page", () => {
     expect(html.indexOf("A reply goes to Gabriela Sousa.")).toBeGreaterThan(html.indexOf("Open the project"));
   });
 });
+
+describe("mailTemplate: a second button and pictures (the shipment e-mail, 9 Dec)", () => {
+  const withMore = mailTemplate({
+    ...input,
+    cta2: { label: "Track the shipment", href: "https://www.estes-express.com/track?pro=1&x=2" },
+    images: [
+      { cid: "photo-1@walls", alt: 'pallet "front".jpg' },
+      { cid: "photo-2@walls", alt: "pallet back.jpg" },
+    ],
+  });
+  it("has the second button beside the first, each to its own address", () => {
+    expect(withMore.html).toContain('href="https://www.estes-express.com/track?pro=1&amp;x=2"');
+    expect(withMore.html.match(/Track the shipment/g)?.length).toBe(1);
+    expect(withMore.html.indexOf("Track the shipment")).toBeLessThan(withMore.html.indexOf("Open the project"));
+    expect(withMore.text).toContain("Track the shipment: https://www.estes-express.com/track?pro=1&x=2");
+  });
+  it("shows each picture from inside the message, with its name behind it", () => {
+    expect(withMore.html).toContain('src="cid:photo-1@walls"');
+    expect(withMore.html).toContain('alt="pallet &quot;front&quot;.jpg"');
+    expect(withMore.html).toContain('src="cid:photo-2@walls"');
+  });
+  it("has neither when neither is given", () => {
+    const plain = mailTemplate(input);
+    expect(plain.html).not.toContain("Track the shipment");
+    expect(plain.html).not.toContain("cid:photo-");
+  });
+});

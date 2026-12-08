@@ -9,14 +9,39 @@
 import type { WallAccess, WallFile, WallFileKind, WallInfo, WallStepDef } from "./types";
 import { mineStep } from "./with";
 
-/** The step's team, the module's admins and whoever is with the step, while the wall is open. The database decides again. */
+/**
+ * Are this step's things closed to everybody? An archived project takes no
+ * edit. A FINISHED one takes none either, except Installation's (9 Dec):
+ * it happens months later, or by the store's own hands, so a project is
+ * finished before it and stays open for it alone. `key` null is what belongs
+ * to no step (the additional documents).
+ */
+export function lockedFor(wall: Pick<WallInfo, "archived_at" | "completed_at">, key: string | null): boolean {
+  if (wall.archived_at) return true;
+  return !!wall.completed_at && key !== "installation";
+}
+
+/**
+ * What step 6 still needs before it can be completed, as the sentence the page
+ * shows — the one rule that blocks a completion (wall_step_action refuses the
+ * same). Null once the print order's number and its expected delivery are said.
+ */
+export function printOrderMissing(wall: Pick<WallInfo, "print_order_no" | "print_expected_on">): string | null {
+  const no = !wall.print_order_no?.trim();
+  const day = !wall.print_expected_on;
+  if (!no && !day) return null;
+  const what = no && day ? "its number and its expected delivery" : no ? "its number" : "its expected delivery";
+  return `Say the print order first: ${what}.`;
+}
+
+/** The step's team, the module's admins and whoever is with the step, while the step's things are open. The database decides again. */
 export function canWriteStep(
   access: WallAccess,
   defs: WallStepDef[],
   key: string,
   wall: Pick<WallInfo, "archived_at" | "completed_at">,
 ): boolean {
-  if (!access.member || wall.archived_at || wall.completed_at) return false;
+  if (!access.member || lockedFor(wall, key)) return false;
   if (access.admin) return true;
   const def = defs.find((d) => d.key === key);
   return def !== undefined && mineStep(access, def);

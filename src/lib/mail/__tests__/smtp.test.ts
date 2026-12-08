@@ -126,3 +126,30 @@ describe("composeMail", () => {
     expect(mail.to).toEqual(["rep@example.com", "installer@example.com"]);
   });
 });
+
+describe("composeMail: what a message carries (the shipment e-mail, 9 Dec)", () => {
+  const settings = mailSettings(base)!;
+  it("carries a photo to show inside the page and a document to open, beside the brand's mark", async () => {
+    const mail = composeMail(settings, {
+      to: ["owner@example.com"],
+      subject: "Shipped",
+      text: "t",
+      html: '<img src="cid:photo-1@walls">',
+      attachments: [
+        { filename: "pallet.jpg", content: Buffer.from("jpg"), contentType: "image/jpeg", cid: "photo-1@walls" },
+        { filename: "BOL 4471.pdf", content: Buffer.from("pdf"), contentType: "application/pdf" },
+      ],
+    });
+    const list = (mail as { attachments?: { filename: string; cid?: string; contentDisposition?: string }[] }).attachments ?? [];
+    expect(list.map((a) => [a.filename, a.cid ?? null, a.contentDisposition ?? null])).toEqual([
+      ["pallet.jpg", "photo-1@walls", "inline"],
+      ["BOL 4471.pdf", null, "attachment"],
+    ]);
+    const sent = await nodemailer.createTransport({ jsonTransport: true }).sendMail(mail);
+    expect(sent.envelope.to).toEqual(["owner@example.com"]);
+  });
+  it("carries nothing when nothing is given", () => {
+    const mail = composeMail(settings, { to: ["owner@example.com"], subject: "s", text: "t" });
+    expect("attachments" in mail).toBe(false);
+  });
+});

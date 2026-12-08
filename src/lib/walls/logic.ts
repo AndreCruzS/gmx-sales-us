@@ -219,9 +219,16 @@ export function stepActions(
 ): StepAction[] {
   if (!access.member || wall.archived_at) return [];
   const closed = step.status === "completed" || step.status === "skipped";
-  if (wall.completed_at) return access.admin && closed ? ["reopen"] : [];
   // Its team, an admin, or whoever is with it on this project (with.ts).
   const mine = mineStep(access, def);
+  if (wall.completed_at) {
+    // A finished project is open for Installation alone (9 Dec): it is
+    // completed, and passed on, when it happens.
+    if (def.key === "installation" && !closed && mine) {
+      return step.status === "in_progress" ? ["complete", "assign"] : ["assign"];
+    }
+    return access.admin && closed ? ["reopen"] : [];
+  }
   if (closed) return access.admin ? ["reopen"] : [];
   const out: StepAction[] = [];
   if (step.status === "in_progress" && mine) out.push("complete");
@@ -252,14 +259,34 @@ export function nextToStart(
   return openBefore ? null : next.step_no;
 }
 
-/** Only an admin finishes a wall, and only with every step closed. */
-export function canFinish(wall: Lifecycle, steps: WallStep[], access: WallAccess): boolean {
+/** Is Installation still to be done (waiting or under way)? False where there is no such step. */
+export function installationOpen(
+  steps: readonly { step_no?: number; no?: number; status: StepStatus }[],
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[],
+): boolean {
+  const no = defs.find((d) => d.key === "installation")?.step_no;
+  const s = steps.find((x) => (x.step_no ?? x.no) === no);
+  return !!s && s.status !== "completed" && s.status !== "skipped";
+}
+
+/**
+ * Only an admin finishes a wall, once every step BUT INSTALLATION is closed
+ * (9 Dec): Installation is optional — it may be waiting or under way, and is
+ * said when it is known (wall_finish agrees).
+ */
+export function canFinish(
+  wall: Lifecycle,
+  steps: WallStep[],
+  access: WallAccess,
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[] = [],
+): boolean {
+  const installNo = defs.find((d) => d.key === "installation")?.step_no;
   return (
     access.admin &&
     !wall.archived_at &&
     !wall.completed_at &&
     steps.length > 0 &&
-    steps.every((s) => s.status === "completed" || s.status === "skipped")
+    steps.every((s) => s.step_no === installNo || s.status === "completed" || s.status === "skipped")
   );
 }
 

@@ -3,11 +3,13 @@ import { NextResponse } from "next/server";
 import { mailSettings, sendMail } from "@/lib/mail/smtp";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  pickAttachments,
   shippingAlertMail,
   shippingAlertRecipients,
   shippingAlertState,
   stepDocumentNames,
 } from "@/lib/walls/alerts";
+import { type MailAttachment } from "@/lib/mail/smtp";
 import { quietReason } from "@/lib/walls/step-mail";
 import type { WallDetail, WallEvent, WallStepDef } from "@/lib/walls/types";
 
@@ -111,6 +113,43 @@ export async function POST(req: Request) {
     .map((id) => person(id)?.users?.full_name?.trim())
     .filter((n): n is string => !!n)
     .join(" and ");
+  // WHAT THE MESSAGE CARRIES (Gabriela, 8 Dec: the pallet's photos and the BOL
+  // go with it, as in the e-mail she writes by hand). The newest version of
+  // each document of the step: a photo in its light copy, shown inside the
+  // page; anything else as a file to open. Read with the server's own key —
+  // the caller's right to the project was settled above. What does not fit
+  // under the size a mailbox takes is left out, largest first, and named.
+  const newest = new Map<string, (typeof detail.files)[number]>();
+  for (const f of detail.files ?? []) {
+    if (f.kind !== "shipping") continue;
+    const have = newest.get(f.doc_id);
+    if (!have || f.version_no > have.version_no) newest.set(f.doc_id, f);
+  }
+  const carried: { name: string; bytes: number; file: MailAttachment; photo: boolean }[] = [];
+  for (const f of [...newest.values()].sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).slice(0, 12)) {
+    const photo = f.mime_type.startsWith("image/") && !!f.view_path;
+    const got = await admin.storage.from("walls").download(photo ? f.view_path! : f.storage_path);
+    if (got.error || !got.data) continue;
+    const content = Buffer.from(await got.data.arrayBuffer());
+    carried.push({
+      name: f.file_name,
+      bytes: content.byteLength,
+      photo,
+      file: {
+        filename: photo ? f.file_name.replace(/\.[^.]+$/, "") + ".jpg" : f.file_name,
+        content,
+        contentType: photo ? "image/jpeg" : f.mime_type,
+      },
+    });
+  }
+  const pick = pickAttachments(carried);
+  const kept = pick.keep.map((i) => carried[i]);
+  const photos = kept.filter((c) => c.photo).map((c, i) => ({ cid: `photo-${i + 1}@display-walls`, alt: c.name, c }));
+  const attachments: MailAttachment[] = [
+    ...photos.map((p) => ({ ...p.c.file, cid: p.cid })),
+    ...kept.filter((c) => !c.photo).map((c) => c.file),
+  ];
+
   const mail = shippingAlertMail({
     wall: detail.wall,
     stepName: shipping.name,
@@ -119,6 +158,8 @@ export async function POST(req: Request) {
     next: install ? `${install.name}${installerName ? `, with ${installerName}` : ""}` : null,
     link: `${new URL(req.url).origin}/walls/${wallId}`,
     delivery: detail.delivery ?? null,
+    photos: photos.map((p) => ({ cid: p.cid, alt: p.alt })),
+    left: pick.left,
   });
 
   try {
@@ -126,6 +167,7 @@ export async function POST(req: Request) {
       to: told.map((r) => r.users!.email!),
       ...mail,
       replyTo: sender?.users?.email ?? undefined,
+      attachments,
     });
   } catch (e) {
     return no(502, `The mail server refused it: ${quietReason(e)}`);

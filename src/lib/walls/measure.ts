@@ -52,3 +52,28 @@ export function formatMeasure(n: number | null | undefined): string {
   const rest = round2(total - feet * 12);
   return `${inches(total)} · ${feet}′${rest ? ` ${inches(rest)}` : ""}`;
 }
+
+/**
+ * A sign piece's size as the team writes it: "20 x 30", "20x30", "9ft x 2ft",
+ * "20 by 30" (meeting of 8 Dec — whoever orders the signs writes it that way,
+ * and the take-off prints it that way). Read into its two measures, each by
+ * the reader above, so the database keeps numbers it can compare. Nothing
+ * typed is "empty" (a piece may have no size); anything that is not exactly
+ * two measures is null — never guessed.
+ */
+export function parseSize(text: string): { width_in: number; height_in: number } | null | "empty" {
+  const t = text.trim();
+  if (!t) return "empty";
+  const sides = t.split(/\s*(?:x|×|\bby\b)\s*/i);
+  if (sides.length !== 2) return null;
+  const width_in = parseMeasure(sides[0]);
+  const height_in = parseMeasure(sides[1]);
+  if (width_in === null || height_in === null) return null;
+  return { width_in, height_in };
+}
+
+/** `20″ × 30″`: the size said back; nothing when there is none. */
+export function sizeLabel(w: number | null | undefined, h: number | null | undefined): string {
+  if ((w === null || w === undefined) && (h === null || h === undefined)) return "";
+  return `${inches(w)} × ${inches(h)}`;
+}

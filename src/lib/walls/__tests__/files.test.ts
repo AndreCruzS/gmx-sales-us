@@ -110,8 +110,9 @@ describe("sizeLabel", () => {
 });
 
 describe("the drawers", () => {
-  it("are thirteen, each with its step and its words", () => {
-    expect(Object.keys(FILE_KINDS)).toHaveLength(13);
+  it("are fourteen, each with its step and its words", () => {
+    expect(Object.keys(FILE_KINDS)).toHaveLength(14);
+    expect(FILE_KINDS.print_order).toEqual({ stepKey: "signage", label: "Print order", images: false });
     expect(FILE_KINDS.marketing).toEqual({ stepKey: "marketing", label: "Initial marketing material", images: false });
     expect(FILE_KINDS.final_marketing).toEqual({ stepKey: "marketing", label: "Final marketing material", images: false });
     expect(FILE_KINDS.rendering).toEqual({ stepKey: "renderings", label: "Initial renderings", images: false });

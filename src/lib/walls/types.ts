@@ -64,6 +64,11 @@ export interface WallInfo {
   display_type: string | null;
   /** Step 1: what the dealer asked for, in the rep's words. */
   request_notes: string | null;
+  /** Step 6: the print shop's own order number and the day it promised the pieces. */
+  print_order_no: string | null;
+  print_expected_on: string | null;
+  /** Step 7: what happened in Production, in the team's words. */
+  production_notes: string | null;
   /** Step 3: what the dealer said of the renderings, who recorded it and when. */
   rendering_status: "not_sent" | "sent" | "approved" | "changes_requested";
   rendering_status_at: string | null;
@@ -113,6 +118,7 @@ export type WallFileKind =
   | "final_marketing"
   | "takeoff"
   | "signage_art"
+  | "print_order"
   | "shipping"
   | "during_photo"
   | "completed_photo"
@@ -216,6 +222,10 @@ export interface WallDelivery {
   carrier: string | null;
   bol_number: string | null;
   tracking_number: string | null;
+  /** A web address to follow the shipment; a button in the shipment e-mail. */
+  tracking_url: string | null;
+  /** What the freight cost, in dollars. Shown on the page, never e-mailed. */
+  freight_cost: number | string | null;
   shipped_on: string | null;
   delivery_on: string | null;
   instructions: string | null;
@@ -230,6 +240,8 @@ export interface WallDelivery {
 export interface WallInstallation {
   installed_on: string | null;
   installed_by: string | null;
+  /** "The store installed it", "Jorge in January": what is known of it. */
+  notes: string | null;
   updated_by: string | null;
   updated_at: string;
 }
