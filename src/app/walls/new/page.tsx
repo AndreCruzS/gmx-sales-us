@@ -34,7 +34,7 @@ import { canAddYard, stateCode, stateName, yardDraft, yardNote, yardProblem } fr
 const CONTACT: readonly { key: keyof WallContact; label: string; placeholder?: string; wide?: boolean; type?: string }[] = [
   { key: "contact_name", label: "Name", placeholder: "The store's manager" },
   { key: "contact_phone", label: "Phone", type: "tel" },
-  { key: "contact_email", label: "E-mail", type: "email" },
+  { key: "contact_email", label: "E-mail", type: "email", wide: true },
   { key: "store_street", label: "Street", wide: true },
   { key: "store_city", label: "City" },
   { key: "store_state", label: "State", placeholder: "CA" },

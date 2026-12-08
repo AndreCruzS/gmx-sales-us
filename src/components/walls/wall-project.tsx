@@ -17,7 +17,7 @@
 // in words under the head, and done by typing the project's code.
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   deleteWall,
@@ -70,11 +70,8 @@ export function WallProject({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // New project could not tell the owner by e-mail: said here, where she can be
-  // told. Read once from the address bar, on arriving; shown only once the
-  // project is drawn, which the server never does.
-  const [untold] = useState(
-    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("untold") === "1",
-  );
+  // told, for as long as she is still owed it.
+  const cameUntold = useSearchParams().get("untold") === "1";
 
   const load = useCallback(async () => {
     setData(await fetchAll(id));
@@ -141,6 +138,9 @@ export function WallProject({ id }: { id: string }) {
   const step = steps.find((s) => s.step_no === selected);
   const def = defs.find((d) => d.step_no === selected);
   const allClosed = steps.every((s) => s.status === "completed" || s.status === "skipped");
+  const untold =
+    cameUntold &&
+    steps.some((s) => s.step_no === 1 && s.people.some((p) => p.id === wall.owner_id && !p.told));
 
   async function act(fn: () => Promise<void>) {
     if (busy) return;

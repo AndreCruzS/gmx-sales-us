@@ -69,7 +69,7 @@ export function WallWith({
       } catch (e) {
         // The step is with them either way; the e-mail stays owed.
         setError(
-          `Saved, but the e-mail was not sent: ${e instanceof Error ? e.message : "unknown reason"} Confirm again to send it.`,
+          `Saved, but the e-mail was not sent: ${e instanceof Error ? e.message : "unknown reason"}. Confirm again to send it.`,
         );
       }
       setPicked(null);

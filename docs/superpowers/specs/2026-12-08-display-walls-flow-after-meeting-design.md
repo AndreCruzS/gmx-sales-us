@@ -201,10 +201,13 @@ may see in Maximo Channel, which is nothing. So:
 - **The next step starts by itself.** Today a step starts only when no other
   is open, so with two open nothing follows a completion. New rule: when step
   N is completed or skipped, look at the first step after N that is **not
-  closed**. If it is waiting, it starts. If it is already in progress, nothing
-  starts. So with 4 and 5 open, completing 4 starts nothing and completing 5
-  starts 6; and a step 2 reopened on a project standing at step 6 starts
-  nothing when it is completed again.
+  closed**. It starts if it is waiting **and no step before it is still
+  open**; otherwise nothing starts. So with 4 and 5 open, 6 starts when both
+  are closed, in whichever order; a step 2 reopened on a project standing at
+  step 6 starts nothing when it is completed again; and an admin skipping a
+  step further on starts nothing while the work is still behind it. (The last
+  clause was added while building: without it, skipping step 4 with step 3
+  open started step 5.)
 - **Start now** stays, admin only, as a quiet action beside "Skip…" instead of
   a main button. It is the way to open a step out of turn.
 
@@ -405,7 +408,7 @@ old step rows are kept aside so it can be put back.
 1. People on step 1's team search every account and may add a yard (needed for
    an owner to put her own project in).
 2. After a completion, the next step that is not closed starts if it is
-   waiting; nothing starts if it is already open.
+   waiting and nothing before it is open; otherwise nothing starts.
 3. Owner changes are confirmed and e-mailed like a step.
 4. A started step with nobody on it tells the step's team.
 5. Freight cost is not in the shipment e-mail.
@@ -421,6 +424,15 @@ old step rows are kept aside so it can be put back.
 12. The print shop's expected delivery is a date of its own, not the step's
     "Deliver by".
 13. Installation's people get the shipment e-mail alone, not a second one.
+14. (Built.) A project keeps an owner once it has one: the owner can be
+    changed, not emptied.
+15. (Built.) Somebody taken out of the module is taken off every step.
+16. (Built.) The "step is with you" e-mail can be asked for by any member who
+    sees the project: who is owed is read from the database, so nobody who is
+    not owed can be told, and whoever passes a step on and leaves it can still
+    have the newcomer told.
+17. (Built.) The account search also returns the account's street, for the
+    store's address to start from; the project page already shows it.
 
 ## Rolling out
 

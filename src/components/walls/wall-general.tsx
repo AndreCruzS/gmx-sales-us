@@ -33,7 +33,7 @@ type Field = "owner_id" | "display_type" | "target_deadline" | "next_action" | "
 const CONTACT: readonly { key: ContactField; label: string; placeholder?: string; wide?: boolean; type?: string }[] = [
   { key: "contact_name", label: "Name", placeholder: "The store's manager" },
   { key: "contact_phone", label: "Phone", type: "tel" },
-  { key: "contact_email", label: "E-mail", type: "email" },
+  { key: "contact_email", label: "E-mail", type: "email", wide: true },
   { key: "store_street", label: "Street", wide: true },
   { key: "store_city", label: "City" },
   { key: "store_state", label: "State", placeholder: "CA" },
