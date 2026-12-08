@@ -100,7 +100,7 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
       .order("name"),
     ctx.db
       .from("next_actions")
-      .select("id, action, due_date, due_time, kind, owner_id, objective, updated_at")
+      .select("id, action, due_date, due_time, kind, owner_id, objective, opening_item_id, updated_at")
       .eq("account_id", args.id)
       .is("completed_at", null)
       .order("due_date"),
@@ -131,7 +131,9 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
   const opening = op.error ? null : (op.data as unknown as BoardDealer | null);
   const quotes = qs.data ?? [];
   const contacts = c.data ?? [];
-  const items = na.data ?? [];
+  // An opening's own tasks are printed under the opening, beside their item;
+  // listed once, so not again under the follow-ups (unless no opening is shown).
+  const items = (na.data ?? []).filter((x) => !opening || x.opening_item_id === null);
   const notes = nt.data ?? [];
   const threads = th.data ?? [];
 

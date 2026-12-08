@@ -9,7 +9,8 @@
 // of words, "Everyone" first — and under each word the cards of that rep:
 //   · Everyone   — one summary row per rep; a row opens that rep.
 //   · a rep      — their totals line, their board, then their quotes.
-//   · No rep yet — the dealers nobody owns, each with "Give to…".
+//   · No rep yet — the dealers nobody owns, each with "Give to…"; on a rep's
+//     board an admin or a manager has "Move to…" under each dealer.
 // A rep lands on "My dealers": their own board (one dealer at a time on the
 // phone), then their own quotes.
 //
@@ -471,9 +472,20 @@ export default function RepsPage() {
             dealers={dealers}
             {...boardProps}
             footer={
+              // Under "No rep yet", Give to; on a rep's board, an admin or a
+              // manager moves a dealer to another rep.
               noRep
                 ? (d) => <GiveTo openingId={d.opening_id} reps={repOptions} onDone={refresh} />
-                : undefined
+                : manages(role)
+                  ? (d) => (
+                      <GiveTo
+                        openingId={d.opening_id}
+                        reps={repOptions}
+                        ownerId={d.owner_id}
+                        onDone={refresh}
+                      />
+                    )
+                  : undefined
             }
           />
         )}

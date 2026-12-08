@@ -75,6 +75,28 @@ describe("dueLabel", () => {
     expect(dueLabel(at(-0.2), NOW).text).toBe("1 hour past the 24 hours");
     expect(dueLabel(at(-48), NOW)).toEqual({ text: "2 days past the 24 hours", late: true });
   });
+  it("past two days, counts calendar days, as the task line does", () => {
+    // Due Oct 22, 11:00 in New York; NOW is Dec 8, 07:00 there: 46 whole
+    // 24-hour periods, 47 calendar days.
+    const task = { id: "t", due_date: "2026-10-22", due_time: "11:00:00", time_zone: "America/New_York" };
+    const head = dueLabel("2026-10-22T15:00:00Z", NOW, task);
+    expect(head).toEqual({ text: "47 days past the 24 hours", late: true });
+    expect(taskLabel(task, NOW).text).toBe("Task · 47 days late");
+    // With no task, the deadline's own day in New York.
+    expect(dueLabel("2026-10-22T15:00:00Z", NOW).text).toBe("47 days past the 24 hours");
+  });
+  it("on a card, the head and the item's task line give the same count", () => {
+    const task = { id: "t", due_date: "2026-10-22", due_time: null, time_zone: null };
+    const d = dealer([
+      item("DEALER", { due_at: "2026-10-23T03:59:00Z", task }),
+      item("DISTRIBUTOR"),
+      item("MARKETING"),
+    ]);
+    const head = cardsOf(d, NOW)[0].status;
+    const days = taskLabel(task, NOW).text.match(/(\d+) days late/)?.[1];
+    expect(days).toBeDefined();
+    expect(head).toBe(`${days} days past the 24 hours`);
+  });
 });
 
 describe("cardsOf", () => {

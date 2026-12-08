@@ -83,3 +83,46 @@ describe("get_account without an opening", () => {
     expect(text(r as never)).toContain("Acme");
   });
 });
+
+describe("get_account with an opening", () => {
+  const acc = { id: ID, name: "Acme", account_type: "DEALER", city: null, state: null, updated_at: "t" };
+  const tasks = [
+    { id: "t-open", action: "Email the legend", due_date: "2026-12-02", due_time: "10:00:00", opening_item_id: "i-legend" },
+    { id: "t-plain", action: "Call about the sample", due_date: "2026-12-20", due_time: null, opening_item_id: null },
+  ];
+  const opening = {
+    opening_id: "o1", account_id: ID, account_name: "Acme", city: null, state: null, owner_id: null,
+    pk_activity_id: null, started_at: "2026-12-01T15:00:00Z", opened_at: null, next_step: null,
+    items: [
+      {
+        id: "i-legend", step_key: "mail_legend", card: "DEALER", position: 4, label: "Email the legend",
+        rule: "EMAIL", done_at: null, origin: null, done_by_name: null, evidence_kind: null,
+        evidence_label: null, due_at: "2026-12-02T15:00:00Z",
+        task: { id: "t-open", due_date: "2026-12-02", due_time: "10:00:00", time_zone: "America/New_York" },
+      },
+    ],
+  };
+  function ctxFor(rpc: { data: unknown; error: { code: string } | null }) {
+    const db = {
+      from: (t: string) =>
+        t === "accounts"
+          ? chain({ data: acc, error: null })
+          : chain({ data: t === "next_actions" ? tasks : [], error: null }),
+      rpc: vi.fn(async () => rpc),
+    };
+    return { db, me: {}, via: "agent", sessionId: "s" } as unknown as AgentContext;
+  }
+  const text = (r: { content: { type: string; text?: string }[] }) => r.content.map((c) => c.text ?? "").join("\n");
+
+  it("lists an opening's task once, under the opening, not again under Open follow-ups", async () => {
+    const out = text((await getAccount(ctxFor({ data: opening, error: null }), { id: ID })) as never);
+    expect(out.match(/Email the legend/g)).toHaveLength(1);
+    expect(out).toContain("Open follow-ups (1):");
+    expect(out).toContain("Call about the sample");
+  });
+  it("keeps the task under Open follow-ups when the opening cannot be read", async () => {
+    const out = text((await getAccount(ctxFor({ data: null, error: { code: "42501" } }), { id: ID })) as never);
+    expect(out).toContain("Open follow-ups (2):");
+    expect(out).toContain("Email the legend");
+  });
+});

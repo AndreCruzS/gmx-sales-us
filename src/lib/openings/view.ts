@@ -37,14 +37,28 @@ const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 const pct = (done: number, total: number) =>
   total === 0 ? 0 : Math.round((done / total) * 100);
 
-export function dueLabel(dueAt: string, now: Date): Label {
+/** The zone the server books an opening's deadlines and tasks in. */
+const OPENING_ZONE = "America/New_York";
+
+/**
+ * The time to or past a deadline. Up to 48 hours it counts hours. Past that it
+ * counts calendar days, the way the item's task line does (taskLabel): by the
+ * task's own date and zone when the item has a task, else by the deadline's
+ * day in the office zone. So the card's head and its task line agree.
+ */
+export function dueLabel(dueAt: string, now: Date, task: BoardTask | null = null): Label {
   const diff = new Date(dueAt).getTime() - now.getTime();
   const late = diff < 0;
   const span = Math.abs(diff);
-  const amount =
-    span < 2 * DAY
-      ? plural(Math.max(1, (late ? Math.floor : Math.ceil)(span / HOUR)), "hour")
-      : plural(Math.floor(span / DAY), "day");
+  let amount: string;
+  if (span < 2 * DAY) {
+    amount = plural(Math.max(1, (late ? Math.floor : Math.ceil)(span / HOUR)), "hour");
+  } else {
+    const days = task
+      ? dayNumber(task.due_date) - dayNumber(dateIn(now, task.time_zone))
+      : dayNumber(dateIn(new Date(dueAt), OPENING_ZONE)) - dayNumber(dateIn(now, OPENING_ZONE));
+    amount = plural(Math.max(1, Math.abs(days)), "day");
+  }
   return { text: late ? `${amount} past the 24 hours` : `Due in ${amount}`, late };
 }
 
@@ -75,7 +89,7 @@ export function cardsOf(dealer: BoardDealer, now: Date): CardView[] {
         .filter((i) => i.done_at === null && i.due_at !== null)
         .sort((a, b) => new Date(a.due_at!).getTime() - new Date(b.due_at!).getTime())[0];
       if (due) {
-        const label = dueLabel(due.due_at!, now);
+        const label = dueLabel(due.due_at!, now, due.task);
         status = label.text;
         late = label.late;
       } else {
@@ -109,16 +123,15 @@ export function originLabel(item: BoardItem, now: Date): string {
 
 // ── Tasks ────────────────────────────────────────────────────────────────────
 
-
-/** Today's calendar date in a zone, as YYYY-MM-DD (the viewer's own zone if none or unknown). */
-function todayIn(now: Date, timeZone: string | null): string {
+/** A moment's calendar date in a zone, as YYYY-MM-DD (the viewer's own zone if none or unknown). */
+function dateIn(at: Date, timeZone: string | null): string {
   const pick = (tz?: string) =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: tz,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).format(now);
+    }).format(at);
   try {
     return pick(timeZone ?? undefined);
   } catch {
@@ -126,10 +139,10 @@ function todayIn(now: Date, timeZone: string | null): string {
   }
 }
 
-const dayNumber = (ymd: string) => {
+function dayNumber(ymd: string): number {
   const [y, m, d] = ymd.split("-").map(Number);
   return Date.UTC(y, m - 1, d) / DAY;
-};
+}
 
 function clock(hhmmss: string): string {
   const [h, m] = hhmmss.split(":").map(Number);
@@ -138,7 +151,7 @@ function clock(hhmmss: string): string {
 }
 
 export function taskLabel(task: BoardTask, now: Date): Label {
-  const today = todayIn(now, task.time_zone);
+  const today = dateIn(now, task.time_zone);
   const gap = dayNumber(task.due_date) - dayNumber(today);
   if (gap < 0) {
     return { text: `Task · ${plural(-gap, "day")} late`, late: true };

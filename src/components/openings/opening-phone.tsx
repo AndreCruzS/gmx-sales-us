@@ -40,7 +40,10 @@ export function OpeningPhone({
       </div>
       <BoardNotices offline={offline} error={error} />
       {current && (
+        // Keyed by the dealer: the Next step block's state (its form open, the
+        // step just added) belongs to one dealer and must not follow a switch.
         <OpeningColumn
+          key={current.opening_id}
           dealer={current}
           now={now}
           disabled={disabled || offline}
