@@ -57,7 +57,7 @@ export function WallPieceSheet({
 
   return (
     <>
-      <button type="button" className="dw-upload-btn" disabled={busy} onClick={() => void print()}>
+      <button type="button" className="dw-upload-btn dw-sheet-btn" disabled={busy} onClick={() => void print()}>
         {busy ? "Preparing…" : "Print the pieces"}
       </button>
       {error && (
@@ -70,7 +70,8 @@ export function WallPieceSheet({
           <header className="dw-sheet-head">
             <h1>{wall.account_name}</h1>
             <p>
-              <span className="dw-sheet-fig">{wall.code}</span> · Plaques &amp; Signage
+              <span className="dw-sheet-fig">{wall.code}</span>
+              {" · "}Plaques &amp; Signage
               {wall.print_order_no && (
                 <>
                   {" "}

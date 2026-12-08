@@ -9753,6 +9753,10 @@ textarea.pkd-select {
 .dw-production-notes {
   margin-bottom: 18px;
 }
+/* A button of its own width, wherever its section would stretch it. */
+.dw-sheet-btn {
+  align-self: flex-start;
+}
 /* THE PIECES, TO PRINT. Drawn for the printer alone: on the screen the sheet
    is not there; on paper it is the only thing there. */
 .dw-sheet {
