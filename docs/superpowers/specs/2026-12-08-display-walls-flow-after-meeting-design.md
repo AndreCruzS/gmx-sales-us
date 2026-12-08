@@ -77,8 +77,9 @@ said on 8 December how it really goes:
 
 - Somebody who is not an admin, not on the step's team and not with the step
   changes that step.
-- An e-mail goes without somebody having confirmed it, or the same person is
-  told twice that the same step of the same project is theirs.
+- An e-mail goes that the page did not announce before the click that sends
+  it, or the same person is told twice that the same step of the same project
+  is theirs.
 - An e-mail address reaches a browser.
 - A sales rep who is not the project owner receives a project's e-mails.
 - A project loses a file, a surface, a measure, a comment or a history line in
@@ -187,6 +188,11 @@ may see in Maximo Channel, which is nothing. So:
   one, one button to the project. The owner's e-mail says she is the owner.
 - Every e-mail sent leaves a line in the project's history (to whom, by whom).
 - Addresses are read on the server only, as the shipping alert does.
+- **What counts as confirming.** Giving a step (and changing the owner) has
+  its own confirmation, described above. A "your turn" e-mail is sent by the
+  click that completes, skips or starts a step: before that click the step
+  says in a line who will be told, as the shipping step does today, and the
+  click is the confirmation. No second dialog.
 
 ## Steps starting, and Start now
 
@@ -194,7 +200,11 @@ may see in Maximo Channel, which is nothing. So:
   and stay possible.
 - **The next step starts by itself.** Today a step starts only when no other
   is open, so with two open nothing follows a completion. New rule: when step
-  N is completed or skipped, the first step **after N** still waiting starts.
+  N is completed or skipped, look at the first step after N that is **not
+  closed**. If it is waiting, it starts. If it is already in progress, nothing
+  starts. So with 4 and 5 open, completing 4 starts nothing and completing 5
+  starts 6; and a step 2 reopened on a project standing at step 6 starts
+  nothing when it is completed again.
 - **Start now** stays, admin only, as a quiet action beside "Skip…" instead of
   a main button. It is the way to open a step out of turn.
 
@@ -237,6 +247,10 @@ may see in Maximo Channel, which is nothing. So:
 - **Print order**, at the top of the step: **Order number** (the print shop's
   own, the one Juan answers to) and **Expected delivery** (a date). An
   optional drawer "Print order" takes the order's document.
+- Expected delivery is **not** the step's own "Deliver by". Step 6 is done
+  when the order is placed; the expected delivery is the later day the print
+  shop says the pieces reach Miami, and it matters to Production. It is a date
+  of its own and does not feed the overdue flag.
 - **Required to complete the step:** both fields. The button says what is
   missing and the database refuses too. This is the module's only required
   field (with the rendering in Delivery 3).
@@ -275,6 +289,9 @@ may see in Maximo Channel, which is nothing. So:
     light copies; when it would pass 15 MB the largest are left out and named).
   Gabriela will forward one of her own e-mails; the wording follows it when it
   arrives and does not wait for it.
+- Completing step 8 starts Installation. Its people get **one** e-mail, the
+  shipment e-mail, which already says Installation comes next and with whom;
+  they are not also sent "your turn".
 
 ## Step 9, Installation, and finishing
 
@@ -387,7 +404,8 @@ old step rows are kept aside so it can be put back.
 
 1. People on step 1's team search every account and may add a yard (needed for
    an owner to put her own project in).
-2. The next step after the one completed starts, even with another step open.
+2. After a completion, the next step that is not closed starts if it is
+   waiting; nothing starts if it is already open.
 3. Owner changes are confirmed and e-mailed like a step.
 4. A started step with nobody on it tells the step's team.
 5. Freight cost is not in the shipment e-mail.
@@ -398,6 +416,11 @@ old step rows are kept aside so it can be put back.
 8. Sending for approval needs a rendering.
 9. The conversion rules above, and that old history keeps the old step names.
 10. Only the two print-order fields block step 6; everything else warns.
+11. A "your turn" e-mail needs no dialog: the step says beforehand who will be
+    told and the completing click sends it. Only giving a step has a dialog.
+12. The print shop's expected delivery is a date of its own, not the step's
+    "Deliver by".
+13. Installation's people get the shipment e-mail alone, not a second one.
 
 ## Rolling out
 
@@ -406,7 +429,10 @@ old step rows are kept aside so it can be put back.
   module's releases have been.
 - **The first real e-mail of each new kind** (step given, step started, owner,
   renderings sent, changes requested, the new shipment e-mail) goes to an
-  address Andre names before anybody else receives one.
+  address Andre names before anybody else receives one. This is a procedure,
+  not a switch in the product: before the release, each kind is sent once from
+  the local build through the real mailbox, on local data whose only recipient
+  is that address, each send on Andre's yes. Nothing is built to redirect mail.
 - Left in production by the meeting, to clear before Delivery 1: the account
   "Hardwoods TESTE" (Miami, FL) and DW-024 on it. Gabriela deletes the
   project; the account is removed by hand on Andre's word.
