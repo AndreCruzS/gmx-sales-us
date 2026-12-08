@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(39);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -65,8 +65,8 @@ select is(
   (select current_step_no from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
   3, 'the current step is the one in progress');
 select is(
-  (select current_assignee_id from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
-  'c0000000-0000-0000-0000-000000000022'::uuid, 'with who has it');
+  (select current_people from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
+  '["c0000000-0000-0000-0000-000000000022"]'::jsonb, 'with who has it');
 select isnt(
   (select current_step_started_at from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
   null, 'and since when');
@@ -152,8 +152,11 @@ select tests.authenticate_as('deon@gmxgroup.com', 'gmx-us');
 select cmp_ok(
   (select count(*) from wall_account_search('ganahl')), '>', 0::bigint,
   'a rep on the Sales team finds his own accounts');
+select cmp_ok(
+  (select count(*) from wall_account_search('buffalo')), '>', 0::bigint,
+  'and somebody else''s: step 1''s team starts a wall on any account of the org (8 Dec)');
 select is(
-  (select count(*) from wall_account_search('buffalo')), 0::bigint, 'and not somebody else''s');
+  (select count(*) from wall_account_search('acme')), 0::bigint, 'still none of another org');
 
 reset role;
 select tests.clear_auth();

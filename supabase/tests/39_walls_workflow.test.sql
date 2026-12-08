@@ -41,9 +41,9 @@ select is(
 select is(
   (select created_by from walls where id = (select id from _w where k = 'a')),
   'c0000000-0000-0000-0000-000000000004'::uuid, 'the wall remembers who started it');
-select throws_ok(
+select lives_ok(
   $$ select wall_create('d0000000-0000-0000-0000-000000000003') $$,
-  '42501', null, 'a rep cannot start a wall on an account outside his patch');
+  'on step 1''s team, a rep starts a wall on any account of the organisation (8 Dec)');
 select throws_ok(
   $$ select wall_create('d0000000-0000-0000-0000-000000000001', p_priority => true) $$,
   '42501', null, 'a rep cannot start a wall as a priority');
@@ -173,12 +173,12 @@ select wall_step_action((select id from _w where k = 'a'), 5, 'complete');
 select is(
   (select status::text from wall_steps
     where wall_id = (select id from _w where k = 'a') and step_no = 6),
-  'pending', 'nothing new opens while step 7 is still in progress');
+  'in_progress', 'the next step opens though step 7, started by hand further on, is open too (8 Dec)');
 select wall_step_action((select id from _w where k = 'a'), 7, 'complete');
 select is(
   (select status::text from wall_steps
     where wall_id = (select id from _w where k = 'a') and step_no = 6),
-  'in_progress', 'with nothing in progress, the lowest pending step opens');
+  'in_progress', 'and completing step 7 leaves it open');
 select wall_step_action((select id from _w where k = 'a'), 6, 'complete');
 select wall_step_action((select id from _w where k = 'a'), 8, 'complete');
 select is(
@@ -243,7 +243,7 @@ select throws_ok(
 select throws_ok(
   $$ select wall_update((select id from _w where k = 'a'),
                         '{"sales_rep_id": "c0000000-0000-0000-0000-000000000007"}') $$,
-  '23514', null, 'the rep must be a member of this org');
+  '23514', null, 'a project has no sales rep to change any more');
 
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
@@ -286,9 +286,9 @@ select throws_ok(
   $$ select wall_update('fb000000-0000-0000-0000-0000000000a3', '{"next_action": "too late"}') $$,
   '23514', null, 'a finished wall takes no field edit');
 select throws_ok(
-  $$ select wall_step_assign('fb000000-0000-0000-0000-0000000000a3', 8,
-                             'c0000000-0000-0000-0000-000000000023') $$,
-  '23514', null, 'nor a new assignee');
+  $$ select wall_step_people_set('fb000000-0000-0000-0000-0000000000a3', 8,
+                                 array['c0000000-0000-0000-0000-000000000023']::uuid[]) $$,
+  '23514', null, 'nor anybody new on a step');
 select lives_ok(
   $$ select wall_update('fb000000-0000-0000-0000-0000000000a3', '{"archived": true}') $$,
   'but it can be archived');
@@ -307,20 +307,21 @@ select cmp_ok(
 -- ── Assigning ────────────────────────────────────────────────────────────────
 
 select throws_ok(
-  $$ select wall_step_assign((select id from _w where k = 'b'), 1,
-                             'c0000000-0000-0000-0000-000000000003') $$,
-  '23514', null, 'the assignee must be in the module');
+  $$ select wall_step_people_set((select id from _w where k = 'b'), 1,
+                                 array['c0000000-0000-0000-0000-000000000003']::uuid[]) $$,
+  '23514', null, 'whoever is given a step must be in the module');
 
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
-select wall_step_assign((select id from _w where k = 'b'), 3, 'c0000000-0000-0000-0000-000000000022');
+select wall_step_people_set((select id from _w where k = 'b'), 3,
+                            array['c0000000-0000-0000-0000-000000000022']::uuid[]);
 select is(
-  (select assignee_id from wall_steps
-    where wall_id = (select id from _w where k = 'b') and step_no = 3),
+  (select membership_id from wall_step_people
+    where wall_id = (select id from _w where k = 'b') and step_no = 3 and removed_at is null),
   'c0000000-0000-0000-0000-000000000022'::uuid, 'a team member takes her team''s step');
 select throws_ok(
-  $$ select wall_step_assign((select id from _w where k = 'b'), 2,
-                             'c0000000-0000-0000-0000-000000000022') $$,
+  $$ select wall_step_people_set((select id from _w where k = 'b'), 2,
+                                 array['c0000000-0000-0000-0000-000000000022']::uuid[]) $$,
   '42501', null, 'but not another team''s');
 
 -- ── Everything is signed; nobody outside gets in ─────────────────────────────

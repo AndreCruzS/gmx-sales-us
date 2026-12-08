@@ -1137,10 +1137,15 @@ begin
       v_ch := substr(w.plan, n, 1);
       v_actor := case when v_org = '11111111-1111-1111-1111-111111111111' then v_actors[n] end;
       if v_ch = 'C' then
-        insert into public.wall_steps (org_id, wall_id, step_no, status, assignee_id,
+        insert into public.wall_steps (org_id, wall_id, step_no, status,
                                        started_at, finished_at, finished_by)
-        values (v_org, w.id, n, 'completed', v_actor, v_t,
+        values (v_org, w.id, n, 'completed', v_t,
                 v_t + make_interval(days => w.gap), v_actor);
+        -- Who the step is with (wall_step_people since 8 Dec), told long ago.
+        if v_actor is not null then
+          insert into public.wall_step_people (org_id, wall_id, step_no, membership_id, added_at, told_at)
+          values (v_org, w.id, n, v_actor, v_t, v_t);
+        end if;
         insert into public.wall_events (org_id, wall_id, step_no, kind, params, actor_id, created_at)
         values (v_org, w.id, n, 'step_started', '{"auto": true}', null, v_t),
                (v_org, w.id, n, 'step_completed', jsonb_build_object('days', w.gap), v_actor,
@@ -1156,8 +1161,12 @@ begin
                 '{"reason": "No marketing material for this wall"}',
                 'c0000000-0000-0000-0000-000000000020', v_t);
       elsif v_ch = 'I' then
-        insert into public.wall_steps (org_id, wall_id, step_no, status, assignee_id, started_at)
-        values (v_org, w.id, n, 'in_progress', v_actor, v_t);
+        insert into public.wall_steps (org_id, wall_id, step_no, status, started_at)
+        values (v_org, w.id, n, 'in_progress', v_t);
+        if v_actor is not null then
+          insert into public.wall_step_people (org_id, wall_id, step_no, membership_id, added_at, told_at)
+          values (v_org, w.id, n, v_actor, v_t, v_t);
+        end if;
         insert into public.wall_events (org_id, wall_id, step_no, kind, params, actor_id, created_at)
         values (v_org, w.id, n, 'step_started', '{"auto": true}', null, v_t);
       else
