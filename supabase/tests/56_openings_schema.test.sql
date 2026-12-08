@@ -6,7 +6,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(21);
 
 create temp table _k (k text primary key, v text);
 grant select, insert on _k to authenticated;
@@ -76,6 +76,18 @@ select is(
   (select label from opening_step_definitions
     where org_id = '11111111-1111-1111-1111-111111111111' and key = 'mail_decision_maker'),
   'Email the decision maker: the 4 steps of the program', 'the labels are the checklist''s');
+
+-- A new organisation gets the checklist the moment it is made.
+insert into organizations (id, name, slug)
+values ('e5600000-0000-0000-0000-0000000000ff', 'T56 New Client', 't56-new-client');
+select is(
+  (select row(count(*) filter (where active), array_agg(key order by position))::text
+     from opening_step_definitions
+    where org_id = 'e5600000-0000-0000-0000-0000000000ff'),
+  row(8::bigint, array['decision_maker', 'legend', 'mail_decision_maker', 'mail_legend',
+                       'mail_distributor', 'mail_distributor_next', 'portal_registered',
+                       'marketing_presented'])::text,
+  'a new organisation gets exactly the 8 active definitions, keys in order');
 
 select throws_ok(
   $$ insert into opening_step_definitions (org_id, key, card, position, label, rule)
