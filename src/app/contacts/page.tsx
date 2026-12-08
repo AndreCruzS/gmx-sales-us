@@ -52,7 +52,7 @@ import {
   type ContactStep,
   type Stage,
 } from "@/lib/domain/contact-list";
-import { applyDecisionMaker, isDecisionMaker } from "@/lib/domain/decision-maker";
+import { applyDecisionMaker, decisionMakerPatch, isDecisionMaker } from "@/lib/domain/decision-maker";
 import { displayAccountName } from "@/lib/format";
 import { getOfflineLayer, type CachedContact } from "@/lib/offline";
 import { fetchAllPages } from "@/lib/supabase/page";
@@ -354,10 +354,8 @@ export default function ContactsPage() {
       if (draft.editing) {
         // The level travels only when the control moved: a cache written
         // before influence_level existed must not make a save erase it.
-        const moved = draft.decisionMaker !== isDecisionMaker(draft.editing.influence_level);
-        const nextLevel = moved
-          ? applyDecisionMaker(draft.editing.influence_level, draft.decisionMaker)
-          : undefined;
+        const levelPatch = decisionMakerPatch(draft.editing.influence_level, draft.decisionMaker);
+        const nextLevel = levelPatch.influence_level;
         // D61: the edit lands only if the row hasn't moved since we read it.
         await layer.sync.enqueue({
           clientId: draft.editing.id,
@@ -370,7 +368,7 @@ export default function ContactsPage() {
             email: draft.email.trim() || null,
             phone: draft.phone.trim() || null,
             is_champion: draft.champion,
-            ...(nextLevel !== undefined ? { influence_level: nextLevel } : {}),
+            ...levelPatch,
           },
           baseVersion: draft.editing.updated_at,
           blobRef: null,
@@ -559,7 +557,7 @@ export default function ContactsPage() {
               }
               className="field"
             />
-            <label className="flex items-center gap-2 py-1">
+            <label className="flex min-h-[44px] items-center gap-2">
               <input
                 type="checkbox"
                 checked={draft.champion}
@@ -571,7 +569,7 @@ export default function ContactsPage() {
                 Champion — your fan at this account
               </span>
             </label>
-            <label className="flex items-center gap-2 py-1">
+            <label className="flex min-h-[44px] items-center gap-2">
               <input
                 type="checkbox"
                 checked={draft.decisionMaker}

@@ -319,6 +319,8 @@ export async function updateContact(ctx: AgentContext, args: UpdateContactArgs):
     if (next !== before.influence_level) patch.influence_level = next;
     else if (Object.keys(patch).length === 0) return fail("Nothing to change — that is already how it is.");
   }
+  // The undo record holds only what this call changes.
+  if (!("influence_level" in patch)) delete before.influence_level;
 
   const { data, error } = await ctx.db.from("contacts").update(dbRow(patch)).eq("id", args.id).eq("updated_at", args.updated_at).select("id");
   if (error) {

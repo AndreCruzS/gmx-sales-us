@@ -21,3 +21,16 @@ export function applyDecisionMaker(
   if (current === "DECISION_MAKER") return null;
   return current ?? null;
 }
+
+/**
+ * What an edit sends for the control: nothing unless the control moved from
+ * what the row already says, so a save that never touched it cannot rewrite
+ * the column (nor erase a value a stale cache did not know about).
+ */
+export function decisionMakerPatch(
+  current: InfluenceLevel | null | undefined,
+  on: boolean,
+): { influence_level?: InfluenceLevel | null } {
+  if (on === isDecisionMaker(current)) return {};
+  return { influence_level: applyDecisionMaker(current, on) };
+}

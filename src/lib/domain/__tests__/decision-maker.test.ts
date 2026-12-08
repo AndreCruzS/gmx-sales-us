@@ -49,3 +49,17 @@ describe("the contact schemas carry influence_level", () => {
     expect(() => contactUpdateSchema.parse({ id, influence_level: "BOSS" })).toThrow();
   });
 });
+
+import { decisionMakerPatch } from "@/lib/domain/decision-maker";
+
+describe("decisionMakerPatch (what an edit sends)", () => {
+  it("sends nothing when the control did not move", () => {
+    expect(decisionMakerPatch(undefined, false)).toEqual({});
+    expect(decisionMakerPatch("HIGH", false)).toEqual({});
+    expect(decisionMakerPatch("DECISION_MAKER", true)).toEqual({});
+  });
+  it("sends the mapped value when it moved", () => {
+    expect(decisionMakerPatch("HIGH", true)).toEqual({ influence_level: "DECISION_MAKER" });
+    expect(decisionMakerPatch("DECISION_MAKER", false)).toEqual({ influence_level: null });
+  });
+});
