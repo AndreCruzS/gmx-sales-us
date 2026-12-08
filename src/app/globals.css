@@ -5858,16 +5858,6 @@ input[type="datetime-local"] {
   border-color: var(--accent-strong);
   color: var(--accent-ink);
 }
-/* The card's own padding carries the empty state and the pager; the list
-   brings its own. */
-.reps-board .quiet-col > .t-sub {
-  padding: 2px var(--block-inset) 14px;
-  max-width: 58ch;
-}
-.reps-board .quiet-col > .list {
-  padding: 0 var(--block-inset) 12px;
-}
-
 @media (min-width: 1280px) {
   /* GETTING DEALERS SELLING, same three columns it had on Sales. The rules
      there were written against `.mgr-home > [data-desk="gates"]`, and the
@@ -5876,42 +5866,6 @@ input[type="datetime-local"] {
   .reps-board > [data-desk="hero"] {
     grid-column: 1 / -1;
   }
-  /* Inside the card the rows flatten to ruled lines: a list of cards inside
-     a card is the thing this app spent September removing. */
-  .reps-board [data-desk="followups"] > .list,
-  .reps-board [data-desk="agenda"] > .list,
-  .reps-board [data-desk="quotes"] > .list {
-    gap: 0;
-    padding: 0 var(--block-inset) 4px;
-  }
-  .reps-board [data-desk="followups"] .fu-row,
-  .reps-board [data-desk="agenda"] .fu-row,
-  .reps-board [data-desk="quotes"] .fu-row {
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: transparent;
-    padding: 11px 0;
-    border-top: 1px solid var(--rule);
-  }
-  .reps-board [data-desk="followups"] > .list > li:first-child .fu-row,
-  .reps-board [data-desk="agenda"] > .list > li:first-child .fu-row,
-  .reps-board [data-desk="quotes"] > .list > li:first-child .fu-row {
-    border-top: 0;
-  }
-  /* The arrows sit on the floor of the widget — the pager rule, which is why
-     the card is a flex column (Andre, 2026-10-02). */
-  .reps-board [data-desk="followups"],
-  .reps-board [data-desk="agenda"],
-  .reps-board [data-desk="quotes"] {
-    display: flex;
-    flex-direction: column;
-  }
-}
-/* The pager brings no side padding of its own — it is a widget's floor, and
-   the widget decides where its edges are. */
-.reps-board .fu-pager {
-  padding: 8px var(--block-inset) 12px;
 }
 
 /* THE REPS MENU — Reps · Agenda · Quotes as one board's three readings
@@ -8701,62 +8655,6 @@ textarea.pkd-select {
   .qs-tiles {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  .reps-board > [data-desk="work"] {
-    grid-column: 1 / -1;
-  }
-}
-/* THE WORK AT THE DEALERS — the effort layer above the quote scoreboard
-   (Bianca's spec, 2026-11-24). Same card grammar as the scoreboard. */
-.rw-head {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-.rw-head .chip-row {
-  /* At the right of the head: the last WORD ends at the content edge, as the
-     first one starts at it when the row wraps under the title on a phone. */
-  margin: 0 -14px 0 -18px;
-  padding-inline-end: 0;
-}
-@media (min-width: 900px) {
-  .rw-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.rw-quiet {
-  margin: 0 var(--block-inset);
-  padding-top: 14px;
-  border-top: 1px solid var(--rule);
-}
-.rw-list {
-  margin-top: 8px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-.rw-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--rule);
-}
-.rw-row:first-child {
-  border-top: 0;
-}
-@media (min-width: 900px) {
-  .rw-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 32px;
-  }
-  .rw-row:nth-child(2) {
-    border-top: 0;
-  }
 }
 .qs-quote-line {
   display: block;
@@ -10744,4 +10642,433 @@ textarea.pkd-select {
 .invite-error {
   font-size: var(--text-md);
   color: var(--terra);
+}
+
+/* ── THE ACCOUNT-OPENING CARDS (/reps, 2026-12-08) ───────────────────────────
+   After a PK, three checklists per dealer and the next step under them. The
+   column is a well (wash) holding white cards; the card in force has a
+   graphite edge and its title carries the stroke. Words in the text face,
+   counts and the eyebrow in the figure face. Late is terra, never the yellow. */
+.op-eyebrow {
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.op-fig {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+.op-bar {
+  flex: 1;
+  height: 4px;
+  background: var(--sand);
+}
+.op-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--graphite);
+}
+.op-bar[data-late] > span {
+  background: var(--terra);
+}
+.op-bar-lg {
+  height: 6px;
+}
+.op-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.op-alert {
+  padding: 10px 12px;
+  border-radius: var(--r-tag);
+  background: var(--clay);
+  color: var(--terra-deep);
+  font-size: var(--text-sm);
+}
+.op-offline {
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+
+/* One dealer: its head, three cards, the next step. */
+.op-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px 12px;
+  border-radius: var(--r-tag);
+  background: var(--wash);
+}
+.op-col-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 2px 2px;
+}
+.op-col-name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.op-col-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Give to… sits at the foot of a column that lives inside a sideways scroll:
+   a panel opening downwards would be clipped by it, so it opens upwards, over
+   the column's own cards. */
+.op-col-foot {
+  display: flex;
+  margin-inline-start: -14px;
+}
+.op-col-foot .chipsel-panel {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+
+.op-card,
+.op-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--sand);
+  border-radius: var(--r-tag);
+  background: var(--paper);
+}
+.op-card[data-current] {
+  border-color: var(--graphite);
+}
+.op-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.op-card-title,
+.op-next-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink);
+}
+.op-status {
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.op-card[data-current] .op-status,
+.op-status[data-done] {
+  color: var(--ink);
+}
+.op-card .op-status[data-late] {
+  color: var(--terra-deep);
+}
+.op-items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 0;
+  border-top: 1px solid var(--sand);
+  font-size: var(--text-md);
+  line-height: 1.35;
+  color: var(--ink);
+  cursor: pointer;
+}
+.op-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--graphite);
+}
+.op-check:has(input:disabled) {
+  cursor: default;
+}
+.op-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.op-check-label[data-done] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.op-note {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--muted);
+}
+.op-note[data-task] {
+  color: var(--graphite);
+}
+.op-note[data-late] {
+  color: var(--terra-deep);
+}
+
+.op-next {
+  gap: 6px;
+  padding-bottom: 12px;
+}
+.op-next-quiet {
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.op-next-step {
+  font-size: var(--text-md);
+  color: var(--ink);
+}
+.op-next-missing {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--terra-deep);
+}
+.op-next .btn-secondary {
+  align-self: flex-start;
+}
+
+/* The desk: the dealers side by side, sideways when they do not fit. */
+.op-board-wrap,
+.op-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.op-board {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+/* A column grows to share the desk but stops at a readable measure: one
+   dealer alone must not stretch its check rows across the whole width. */
+.op-board > .op-col {
+  flex: 1 0 300px;
+  min-width: 300px;
+  max-width: 380px;
+}
+
+/* The phone: the dealers as a row of words, then the one chosen. */
+.op-dealers {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -14px;
+}
+.op-dealers .chip {
+  min-height: 44px;
+  white-space: normal;
+  text-align: left;
+}
+
+/* Everyone: one row per rep. */
+.op-summary {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--rule-strong);
+}
+.op-summary-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(120px, 2fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--sand);
+  text-align: left;
+  color: var(--ink);
+}
+.op-summary-row:hover {
+  box-shadow: var(--hover-bleed);
+  background: var(--wash);
+}
+.op-summary-name {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.op-summary-line {
+  grid-column: 1 / -1;
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+@media (min-width: 768px) {
+  .op-summary-line {
+    grid-column: auto;
+  }
+  .op-summary-row {
+    grid-template-columns: minmax(160px, 1fr) minmax(160px, 2fr) 3.5em minmax(200px, auto);
+  }
+}
+
+/* Start the cards: a dealer search, and for the desk the rep. */
+.op-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.op-start-rep {
+  display: flex;
+  margin-inline-start: -14px;
+}
+
+/* The page around the cards (/reps): the area stacks the summary or the
+   board, the totals line above it, the quiet way in to "Start the cards". */
+.op-area {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* A rep's totals, one line as the mockup has it: the figure with the yellow
+   stroke, a bar that stops at a readable length, then the counts. */
+.op-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.op-totals-pct {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--ink);
+  box-shadow: inset 0 -0.32em 0 var(--signal);
+}
+.op-totals-bar {
+  flex: 1 1 240px;
+  max-width: 420px;
+  height: 8px;
+}
+.op-totals-line {
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+/* The board's head: a strong rule, the section's name, the legend beside. */
+.op-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-top: 12px;
+  border-top: var(--rule-strong);
+}
+.op-head > .t-title {
+  margin: 0;
+}
+.op-start-link {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+/* ── THE DATE FIELD (DateField, 2026-12-08) ──────────────────────────────────
+   A day, and an optional time beside it: the native inputs inside the app's
+   own field, so a phone opens its system picker. The words in the text face,
+   the value in the figure face; 44px at the least, also while empty (an empty
+   iOS date input collapses otherwise). */
+.date-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+/* Day and time side by side where both fit whole (the 16px figure face needs
+   about 10rem each); stacked on a phone card, where the time was clipped. */
+.date-field[data-time] {
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+.date-field-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.date-field-label {
+  font-family: var(--font-text);
+  font-size: var(--text-xs);
+  line-height: 15px;
+  color: var(--ink-muted);
+}
+.date-field-input {
+  min-height: 44px;
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+}
+.date-field-input:disabled {
+  opacity: 0.6;
+}
+
+/* "Set a date" / "Change date" under an open item, and its editor. The quiet
+   button lines up with the item's words (box 20px + gap 10px); the editor
+   takes the card's whole width so the day and the time fit a phone. */
+.op-item {
+  display: flex;
+  flex-direction: column;
+}
+.op-date-link {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: -10px;
+  margin-inline-start: 30px;
+  padding: 0 2px;
+  background: none;
+  color: var(--graphite);
+  font-family: var(--font-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--sand);
+  text-underline-offset: 3px;
+}
+.op-date-link:hover {
+  text-decoration-color: var(--graphite);
+}
+.op-date-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.op-date-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0 12px;
+}
+.op-date-edit .field {
+  background: var(--surface-page);
+}
+.op-date-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.op-date-actions .btn-secondary:disabled {
+  opacity: 0.5;
+}
+.op-date-cancel {
+  min-height: 44px;
 }

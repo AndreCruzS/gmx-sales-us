@@ -13,6 +13,7 @@ import {
   RELATIONSHIP_TYPES,
   VISIT_OBJECTIVES,
 } from "./enums";
+import { INFLUENCE_LEVELS } from "./decision-maker";
 import { ITEM_TYPES } from "./dealer-items";
 
 // Postgres accepts any 8-4-4-4-12 hex uuid (our seed fixtures use stylized
@@ -202,6 +203,9 @@ export const contactCreateSchema = z.object({
   // D50: the elected "capitão" — undefined/null leaves the DB's own
   // default (false) in place, so every existing caller is unaffected.
   is_champion: z.boolean().nullish(),
+  // "Decision maker" is the DECISION_MAKER value of this column; see
+  // domain/decision-maker.ts for how the control maps onto it.
+  influence_level: z.enum(INFLUENCE_LEVELS).nullish(),
 });
 export type ContactCreate = z.infer<typeof contactCreateSchema>;
 
@@ -217,6 +221,7 @@ export const contactUpdateSchema = z.object({
   email: z.string().nullish(),
   phone: z.string().nullish(),
   is_champion: z.boolean().optional(),
+  influence_level: z.enum(INFLUENCE_LEVELS).nullish(),
 });
 export type ContactUpdate = z.infer<typeof contactUpdateSchema>;
 

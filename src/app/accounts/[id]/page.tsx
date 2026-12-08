@@ -227,7 +227,7 @@ export default function AccountPage() {
       } as Account);
       // Champion first already (D50) — who you ask for at the counter.
       setContacts(
-        cachedContacts.map((c) => ({ ...c, influence_level: null })),
+        cachedContacts.map((c) => ({ ...c, influence_level: c.influence_level ?? null })),
       );
       setActivities(
         acts
@@ -744,6 +744,9 @@ export default function AccountPage() {
                     <span className="t-title truncate">{c.name}</span>
                     {c.is_champion && (
                       <span className="tag tag-accent">Champion</span>
+                    )}
+                    {c.influence_level === "DECISION_MAKER" && (
+                      <span className="tag tag-accent">Decision maker</span>
                     )}
                   </span>
                   <span className="t-sub block truncate">

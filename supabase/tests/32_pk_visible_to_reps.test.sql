@@ -141,15 +141,17 @@ reset role;
 select tests.set_claims('joao@gmxgroup.com', 'gmx-us');
 set local role authenticated;
 select is(
+  -- Only this file's items: a PK at a dealer also starts its opening's tasks.
   (select count(*) from public.pk_board_items() where activity_id in
-     ('ac320000-0000-0000-0000-000000000001', 'ac320000-0000-0000-0000-000000000002')),
+     ('ac320000-0000-0000-0000-000000000001', 'ac320000-0000-0000-0000-000000000002')
+     and id::text like 'e3200000-%'),
   5::bigint, 'João sees every item of his team''s PKs');
 reset role;
 
 select tests.set_claims('bianca@gmxgroup.com', 'gmx-us');
 set local role authenticated;
 select is(
-  (select count(*) from public.pk_board_items() where activity_id::text like 'ac32%'),
+  (select count(*) from public.pk_board_items() where activity_id::text like 'ac32%' and id::text like 'e3200000-%'),
   6::bigint, 'Bianca sees every item');
 reset role;
 
