@@ -7,7 +7,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(66);
 
 create temp table _k (k text primary key, v text);
 grant select, insert on _k to authenticated;
@@ -314,6 +314,122 @@ select lives_ok($$ update next_actions set priority = 'ELIMINATE'
 reset role;
 select is((pg_temp.item('e5900000-0000-0000-0000-000000000001', 'mail_legend')).done_at,
           null, 'and no item of the dealer moves');
+
+-- ── Final review 1: an opening's task carries its priority ──────────────────
+
+-- "Today" as the nightly recompute reads it.
+create function pg_temp.today_la()
+returns date
+language sql
+as $$ select (now() at time zone 'America/Los_Angeles')::date $$;
+
+select is((select row(n.priority, n.priority <> 'ELIMINATE' and n.completed_at is null
+                                  and n.due_date < pg_temp.today_la())::text
+             from pg_temp.task('e5900000-0000-0000-0000-000000000001', 'mail_decision_maker') n),
+          row('DO_NOW'::next_action_priority, true)::text,
+          'a task whose 24 hours are gone is Do now, and late by the rule /tasks uses');
+
+insert into _k select 'mkt1', (pg_temp.item('e5900000-0000-0000-0000-000000000001', 'marketing_presented')).id::text;
+select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select lives_ok($$ select opening_item_due((select v::uuid from _k where k = 'mkt1'), current_date + 60) $$,
+                'TJ dates the marketing item two months out');
+reset role;
+select is((pg_temp.task('e5900000-0000-0000-0000-000000000001', 'marketing_presented')).priority,
+          'PLAN', 'its new task is Plan');
+select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select lives_ok($$ select opening_item_due((select v::uuid from _k where k = 'mkt1'), '2026-12-01') $$,
+                'TJ moves it to a day already gone');
+reset role;
+select is((pg_temp.task('e5900000-0000-0000-0000-000000000001', 'marketing_presented')).priority,
+          'DO_NOW', 'the priority follows the date: Do now');
+
+select is((select count(*)::int from next_actions n
+            where n.opening_item_id is not null
+              and n.completed_at is null
+              and n.important is not null
+              and n.priority is null),
+          0, 'no open opening task in the database is left without a priority');
+
+-- ── Final review 6: done, eliminated, then reopened ─────────────────────────
+
+insert into _k select 'legend1_task', (pg_temp.task('e5900000-0000-0000-0000-000000000001', 'mail_legend')).id::text;
+select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select lives_ok($$ update next_actions set progress = 'DONE'
+                    where id = (select v::uuid from _k where k = 'legend1_task') $$,
+                'TJ closes the legend e-mail task');
+select lives_ok($$ update next_actions set priority = 'ELIMINATE'
+                    where id = (select v::uuid from _k where k = 'legend1_task') $$,
+                'and eliminates it');
+reset role;
+select is((select row(i.done_at is not null, n.opening_item_id = i.id)::text
+             from next_actions n, account_opening_items i
+            where n.id = (select v::uuid from _k where k = 'legend1_task')
+              and i.id = (select v::uuid from _k where k = 'legend1')),
+          row(true, true)::text, 'done and eliminated: the item stays ticked, the link kept');
+select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select lives_ok($$ update next_actions set progress = 'NOT_STARTED'
+                    where id = (select v::uuid from _k where k = 'legend1_task') $$,
+                'TJ moves it off Done, still eliminated');
+reset role;
+select is((select row(opening_item_id, priority)::text from next_actions
+            where id = (select v::uuid from _k where k = 'legend1_task')),
+          row(null::uuid, 'ELIMINATE'::next_action_priority)::text,
+          'eliminated and not done: the task lets go of the item');
+select is((pg_temp.item('e5900000-0000-0000-0000-000000000001', 'mail_legend')).done_at,
+          null, 'the item is open, held by no closed task');
+
+-- ── Final review 7: a link made by hand to another dealer's item ────────────
+
+insert into _k select 'portal1', (pg_temp.item('e5900000-0000-0000-0000-000000000001', 'portal_registered')).id::text;
+insert into next_actions (id, org_id, action, owner_id, due_date, account_id, opening_item_id)
+values ('e5930000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111',
+        'T59 hand-linked task', 'c0000000-0000-0000-0000-000000000003', '2026-12-10',
+        'e5900000-0000-0000-0000-000000000003', (select v::uuid from _k where k = 'portal1'));
+select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select lives_ok($$ update next_actions set progress = 'DONE'
+                    where id = 'e5930000-0000-0000-0000-000000000002' $$,
+                'TJ closes a dealer 3 task linked by hand to dealer 1''s portal item');
+reset role;
+select is((pg_temp.item('e5900000-0000-0000-0000-000000000001', 'portal_registered')).done_at,
+          null, 'the other dealer''s item is not ticked');
+select is((select opening_item_id from next_actions where id = 'e5930000-0000-0000-0000-000000000002'),
+          null, 'and the stray link is cleared');
+
+-- ── Final review 5: a manager moves only what he sees ───────────────────────
+
+-- For this test TJ leaves João's team, so João no longer sees him.
+update memberships set manager_id = null where id = 'c0000000-0000-0000-0000-000000000003';
+insert into _k select 'op4', opening_id::text from account_opening_items
+ where id = (select v::uuid from _k where k = 'portal4');
+
+select tests.authenticate_as('joao@gmxgroup.com', 'gmx-us');
+select throws_ok($$ select opening_assign((select v::uuid from _k where k = 'op2'),
+                                          'c0000000-0000-0000-0000-000000000004') $$,
+                 '42501', null, 'João cannot move an opening of a rep he does not see');
+select throws_ok($$ select opening_assign((select v::uuid from _k where k = 'op4'),
+                                          'c0000000-0000-0000-0000-000000000003') $$,
+                 '42501', null, 'nor give one to a rep he does not see');
+select lives_ok($$ select opening_assign((select v::uuid from _k where k = 'op4'),
+                                         'c0000000-0000-0000-0000-000000000004') $$,
+                'an opening with no rep is still his to give, to a rep he sees');
+reset role;
+select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
+select lives_ok($$ select opening_assign((select v::uuid from _k where k = 'op4'),
+                                         'c0000000-0000-0000-0000-000000000003') $$,
+                'an admin moves any opening to any rep');
+reset role;
+
+-- Every open task this file left linked carries the priority the nightly job
+-- would give it.
+select is((select count(*)::int
+             from next_actions n
+             join account_opening_items i on i.id = n.opening_item_id
+             join account_openings o on o.id = i.opening_id
+            where o.account_id::text like 'e5900000-%'
+              and n.completed_at is null
+              and n.priority is distinct from private.stored_priority(
+                    n.important, n.due_date, pg_temp.today_la(), false)),
+          0, 'every open opening task carries the priority its deadline gives');
 
 -- ── The invariant ───────────────────────────────────────────────────────────
 
