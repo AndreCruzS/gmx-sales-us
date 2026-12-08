@@ -10986,3 +10986,37 @@ textarea.pkd-select {
   align-self: flex-start;
   min-height: 44px;
 }
+
+/* ── THE DATE FIELD (DateField, 2026-12-08) ──────────────────────────────────
+   A day, and an optional time beside it: the native inputs inside the app's
+   own field, so a phone opens its system picker. The words in the text face,
+   the value in the figure face; 44px at the least, also while empty (an empty
+   iOS date input collapses otherwise). */
+.date-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.date-field[data-time] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8.5rem);
+}
+.date-field-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.date-field-label {
+  font-family: var(--font-text);
+  font-size: var(--text-xs);
+  line-height: 15px;
+  color: var(--ink-muted);
+}
+.date-field-input {
+  min-height: 44px;
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+}
+.date-field-input:disabled {
+  opacity: 0.6;
+}
