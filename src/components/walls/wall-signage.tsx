@@ -8,8 +8,8 @@
 // it are made, what it says, and where it stands on its way. "Arrived" is
 // arrival at the Miami warehouse, before the pallet ships. A field saves when
 // it is left; each change is a line in the history. The artwork of a piece
-// sits on the piece; artwork that belongs to no piece stays in the step's
-// Artwork drawer, under the list.
+// sits on the piece, beside its fields; artwork that belongs to no piece
+// stays in the step's Artwork drawer, under the list.
 //
 // The step's team (Marketing / Production) and admins write; everyone else in
 // the module reads.
@@ -199,116 +199,123 @@ export function WallSignage({
                 ))}
             </header>
 
-            {canWrite ? (
-              <>
-                <div className="dw-fields">
-                  <div className="dw-field dw-field-pick" role="group" aria-label="Type">
-                    <span className="dw-label">Type</span>
-                    <ChipSelect
-                      label="What kind of piece it is"
-                      allLabel="Not said"
-                      value={item.type_id ?? ""}
-                      options={
-                        types.length > 0
-                          ? types
-                          : item.type_id && item.type
-                            ? [{ id: item.type_id, label: item.type }]
-                            : []
-                      }
-                      disabled={busy}
-                      onChange={(id) => void run(() => saveSignageItem(wall.id, item.id, { type_id: id || null }))}
-                    />
-                  </div>
-                  {text(item, "render_no", "Render number", "R-3")}
-                  <MeasureField
-                    label="Width"
-                    value={item.width_in}
-                    onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { width_in: v }))}
-                  />
-                  <MeasureField
-                    label="Height"
-                    value={item.height_in}
-                    onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { height_in: v }))}
-                  />
-                  <QuantityField
-                    value={item.quantity}
-                    onSave={(n) => void run(() => saveSignageItem(wall.id, item.id, { quantity: n }))}
-                  />
-                  {text(item, "content", "Content & specs", "What it says, material, finish…", true)}
-                </div>
-                <div className="dw-service-who">
-                  <span className="dw-label">Arrival</span>
-                  <div className="chip-row dw-service-row" role="radiogroup" aria-label={`${signName(item)}: where it stands`}>
-                    {SIGN_ARRIVALS.map((a) => (
-                      <button
-                        key={a.key}
-                        type="button"
-                        role="radio"
-                        className="chip"
-                        aria-checked={item.arrival === a.key}
-                        onClick={() =>
-                          item.arrival !== a.key && void run(() => saveSignageItem(wall.id, item.id, { arrival: a.key }))
-                        }
-                      >
-                        {a.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <dl className="dw-facts">
-                <div>
-                  <dt>Arrival</dt>
-                  <dd>{arrivalLabel(item.arrival)}</dd>
-                </div>
-                {item.render_no && (
-                  <div>
-                    <dt>Render number</dt>
-                    <dd>{item.render_no}</dd>
-                  </div>
+            {/* The artwork BESIDE the piece's fields, where the prototype had its photo
+                (Gabriela, 7 Dec: at the foot of the piece it was below the screen and
+                read as missing). On a phone it comes first, above the fields. */}
+            <div className="dw-sign-body">
+              <div className="dw-surface-photos dw-sign-art">
+                <header className="dw-drawer-head">
+                  <h4 className="dw-label">Artwork{mine.length ? ` · ${mine.length}` : ""}</h4>
+                </header>
+                {mine.length === 0 && <p className="t-hint">No artwork on this piece yet.</p>}
+                <WallFileGrid
+                  wallId={wall.id}
+                  docs={mine}
+                  canWrite={canWrite}
+                  canManage={canWrite}
+                  locked={locked}
+                  onChanged={onChanged}
+                />
+                {canWrite && (
+                  <WallUpload wallId={wall.id} kind="signage_art" signageItemId={item.id} onDone={onChanged} />
                 )}
-                {item.width_in !== null && (
-                  <div>
-                    <dt>Width</dt>
-                    <dd className="dw-measure-fact">{formatMeasure(item.width_in)}</dd>
-                  </div>
+              </div>
+              <div className="dw-sign-fields">
+                {canWrite ? (
+                  <>
+                    <div className="dw-fields">
+                      <div className="dw-field dw-field-pick" role="group" aria-label="Type">
+                        <span className="dw-label">Type</span>
+                        <ChipSelect
+                          label="What kind of piece it is"
+                          allLabel="Not said"
+                          value={item.type_id ?? ""}
+                          options={
+                            types.length > 0
+                              ? types
+                              : item.type_id && item.type
+                                ? [{ id: item.type_id, label: item.type }]
+                                : []
+                          }
+                          disabled={busy}
+                          onChange={(id) => void run(() => saveSignageItem(wall.id, item.id, { type_id: id || null }))}
+                        />
+                      </div>
+                      {text(item, "render_no", "Render number", "R-3")}
+                      <MeasureField
+                        label="Width"
+                        value={item.width_in}
+                        onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { width_in: v }))}
+                      />
+                      <MeasureField
+                        label="Height"
+                        value={item.height_in}
+                        onSave={(v) => void run(() => saveSignageItem(wall.id, item.id, { height_in: v }))}
+                      />
+                      <QuantityField
+                        value={item.quantity}
+                        onSave={(n) => void run(() => saveSignageItem(wall.id, item.id, { quantity: n }))}
+                      />
+                      {text(item, "content", "Content & specs", "What it says, material, finish…", true)}
+                    </div>
+                    <div className="dw-service-who">
+                      <span className="dw-label">Arrival</span>
+                      <div className="chip-row dw-service-row" role="radiogroup" aria-label={`${signName(item)}: where it stands`}>
+                        {SIGN_ARRIVALS.map((a) => (
+                          <button
+                            key={a.key}
+                            type="button"
+                            role="radio"
+                            className="chip"
+                            aria-checked={item.arrival === a.key}
+                            onClick={() =>
+                              item.arrival !== a.key && void run(() => saveSignageItem(wall.id, item.id, { arrival: a.key }))
+                            }
+                          >
+                            {a.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <dl className="dw-facts">
+                    <div>
+                      <dt>Arrival</dt>
+                      <dd>{arrivalLabel(item.arrival)}</dd>
+                    </div>
+                    {item.render_no && (
+                      <div>
+                        <dt>Render number</dt>
+                        <dd>{item.render_no}</dd>
+                      </div>
+                    )}
+                    {item.width_in !== null && (
+                      <div>
+                        <dt>Width</dt>
+                        <dd className="dw-measure-fact">{formatMeasure(item.width_in)}</dd>
+                      </div>
+                    )}
+                    {item.height_in !== null && (
+                      <div>
+                        <dt>Height</dt>
+                        <dd className="dw-measure-fact">{formatMeasure(item.height_in)}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>Quantity</dt>
+                      <dd className="dw-measure-fact">{item.quantity}</dd>
+                    </div>
+                    {item.content && (
+                      <div className="dw-fact-wide">
+                        <dt>Content &amp; specs</dt>
+                        <dd className="dw-notes-read">{item.content}</dd>
+                      </div>
+                    )}
+                  </dl>
                 )}
-                {item.height_in !== null && (
-                  <div>
-                    <dt>Height</dt>
-                    <dd className="dw-measure-fact">{formatMeasure(item.height_in)}</dd>
-                  </div>
-                )}
-                <div>
-                  <dt>Quantity</dt>
-                  <dd className="dw-measure-fact">{item.quantity}</dd>
-                </div>
-                {item.content && (
-                  <div className="dw-fact-wide">
-                    <dt>Content &amp; specs</dt>
-                    <dd className="dw-notes-read">{item.content}</dd>
-                  </div>
-                )}
-              </dl>
-            )}
 
-            <div className="dw-surface-photos">
-              <header className="dw-drawer-head">
-                <h4 className="dw-label">Artwork{mine.length ? ` · ${mine.length}` : ""}</h4>
-              </header>
-              {mine.length === 0 && <p className="t-hint">No artwork on this piece yet.</p>}
-              <WallFileGrid
-                wallId={wall.id}
-                docs={mine}
-                canWrite={canWrite}
-                canManage={canWrite}
-                locked={locked}
-                onChanged={onChanged}
-              />
-              {canWrite && (
-                <WallUpload wallId={wall.id} kind="signage_art" signageItemId={item.id} onDone={onChanged} />
-              )}
+              </div>
             </div>
           </article>
         );

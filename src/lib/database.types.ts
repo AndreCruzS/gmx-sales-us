@@ -11189,6 +11189,10 @@ export type Database = {
         Args: { p_org: string; p_state: string }
         Returns: string
       }
+      wall_account_add: {
+        Args: { p_city: string; p_name: string; p_state: string }
+        Returns: Json
+      }
       wall_account_search: {
         Args: { p_q: string }
         Returns: {
@@ -11239,6 +11243,10 @@ export type Database = {
       wall_delivery_set: {
         Args: { p_patch: Json; p_wall_id: string }
         Returns: undefined
+      }
+      wall_delete: {
+        Args: { p_code: string; p_wall_id: string }
+        Returns: string[]
       }
       wall_detail: { Args: { p_wall_id: string }; Returns: Json }
       wall_distributor_branches: {

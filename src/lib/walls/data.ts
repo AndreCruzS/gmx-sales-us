@@ -27,6 +27,7 @@ import type { RenderingStatus } from "./steps";
 import type { InviteOutcome } from "./invite-link";
 import type { Roster } from "./people";
 import type { TakeoffStatus } from "./takeoff";
+import type { YardAdded } from "./yard";
 import type {
   WallAccess,
   WallAccountHit,
@@ -354,6 +355,16 @@ export async function searchAccounts(q: string): Promise<WallAccountHit[]> {
   return must(await db().rpc("wall_account_search", { p_q: q })) as WallAccountHit[];
 }
 
+/**
+ * The yard the search did not find, added to Accounts there and then. A name
+ * already in Accounts comes back as that account (`status: "existing"`).
+ */
+export async function addYard(y: { name: string; city: string; state: string }): Promise<YardAdded> {
+  return must(
+    await db().rpc("wall_account_add", { p_name: y.name, p_city: y.city, p_state: y.state }),
+  ) as unknown as YardAdded;
+}
+
 // ── A step's own deadline, and the Warehouse's services ──────────────────────
 
 /** The day the step's team promises to deliver by; null takes it back. */
@@ -495,6 +506,16 @@ export async function uploadWallFile(input: {
 /** The whole document, every version with it, goes from its initial drawer to the final one, or back. */
 export async function moveWallFile(fileId: string, kind: WallFileKind): Promise<void> {
   must(await db().rpc("wall_file_move", { p_file_id: fileId, p_kind: kind }));
+}
+
+/**
+ * Deletes the project for good, by its code as the admin typed it. Its
+ * objects leave the bucket after its rows; one that stays behind is an orphan
+ * nothing points at, and the database kept its path.
+ */
+export async function deleteWall(wallId: string, code: string): Promise<void> {
+  const paths = must(await db().rpc("wall_delete", { p_wall_id: wallId, p_code: code })) as string[];
+  await dropObjects(paths).catch(() => undefined);
 }
 
 /** Takes ONE version away; the document's other versions stay. */
