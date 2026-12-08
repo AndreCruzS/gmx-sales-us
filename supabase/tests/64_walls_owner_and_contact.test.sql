@@ -20,7 +20,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(42);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -63,6 +63,9 @@ select is(
   (select string_agg(name, ', ' order by name) from wall_account_search('Atoll Yard')),
   'Atoll Yard One, Atoll Yard Two',
   'on step 1''s team, somebody who is only in Display Walls finds accounts she keeps none of');
+select is(
+  (select string_agg(coalesce(address, 'none'), ', ' order by name) from wall_account_search('Atoll Yard')),
+  '9 Harbor Rd, none', 'with the account''s own street, for the store''s address to start from');
 insert into _k select 'kona', wall_account_add('Atoll Lumber Kona', 'Kona', 'hi')::text;
 select is(
   (select array[j ->> 'status', j ->> 'name', j ->> 'region', j ->> 'owner_id']

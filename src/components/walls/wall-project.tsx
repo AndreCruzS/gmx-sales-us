@@ -32,7 +32,7 @@ import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
 import { canFinish, deadlineStanding, isNewWall } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
-import { useWallShell } from "./wall-context";
+import { useWallShell, WallOnProject } from "./wall-context";
 import { WallDealerResponse } from "./wall-dealer-response";
 import { WallDeliveryFields } from "./wall-delivery";
 import { WallGeneral } from "./wall-general";
@@ -69,6 +69,12 @@ export function WallProject({ id }: { id: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // New project could not tell the owner by e-mail: said here, where she can be
+  // told. Read once from the address bar, on arriving; shown only once the
+  // project is drawn, which the server never does.
+  const [untold] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("untold") === "1",
+  );
 
   const load = useCallback(async () => {
     setData(await fetchAll(id));
@@ -169,13 +175,15 @@ export function WallProject({ id }: { id: string }) {
     wall.legacy_label ? `${wall.code} (${wall.legacy_label})` : wall.code,
     wall.parent_name,
     wall.region,
-    wall.sales_rep_id && `Rep ${personName(wall.sales_rep_id, people)}`,
+    wall.owner_id && `Owner ${personName(wall.owner_id, people)}`,
   ].filter(Boolean);
   // The deadline set at the start stays in sight on every step, with how far
   // it is: it used to be four quiet letters at the end of the line above.
   const due = deadlineStanding(wall.target_deadline, now, !!wall.completed_at || !!wall.archived_at);
 
   return (
+    // Inside the project, "who I am" also says which of its steps I am with.
+    <WallOnProject steps={steps}>
     <div className="dw-page dw-project">
       <Link href="/walls" className="dw-link dw-back">
         ‹ Projects
@@ -305,6 +313,12 @@ export function WallProject({ id }: { id: string }) {
           {error}
         </p>
       )}
+      {untold && !error && (
+        <p className="dw-error" role="alert">
+          The project is started, but its owner was not told by e-mail. On step 1, under With, use “Change or send
+          the e-mail”.
+        </p>
+      )}
 
       <WallRail
         defs={defs}
@@ -328,6 +342,7 @@ export function WallProject({ id }: { id: string }) {
                 key={`${wall.id}-${step.step_no}`}
                 wall={wall}
                 step={step}
+                steps={steps}
                 def={def}
                 now={now}
                 onChanged={refresh}
@@ -393,5 +408,6 @@ export function WallProject({ id }: { id: string }) {
 
       <WallHistory events={data.events} />
     </div>
+    </WallOnProject>
   );
 }

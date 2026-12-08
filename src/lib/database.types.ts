@@ -11221,6 +11221,7 @@ export type Database = {
       wall_account_search: {
         Args: { p_q: string }
         Returns: {
+          address: string
           city: string
           id: string
           name: string

@@ -1,18 +1,24 @@
 "use client";
 
-// One step of a wall: who it belongs to, who has it, how long it has taken,
-// and the buttons this person may press. Only the buttons the database would
-// accept are drawn (stepActions mirrors wall_step_action); a refusal can still
-// come back — somebody else was faster — and is shown as the sentence it is.
+// One step of a wall: who it belongs to, who it is with, how long it has
+// taken, and the buttons this person may press. Only the buttons the database
+// would accept are drawn (stepActions mirrors wall_step_action); a refusal can
+// still come back — somebody else was faster — and is shown as the sentence it
+// is.
+//
+// CLOSING A STEP STARTS THE NEXT, AND ITS PEOPLE ARE TOLD (meeting of 8 Dec).
+// Before the click the step says who will be told; the click is the
+// confirmation, and no second dialog asks again.
 
 import { useState } from "react";
-import { ChipSelect } from "@/components/chip-select";
-import { assignStep, sendShippingAlert, setStepDue, stepAction } from "@/lib/walls/data";
-import { personName } from "@/lib/walls/events";
+import { sendShippingAlert, sendStepMail, setStepDue, stepAction } from "@/lib/walls/data";
+import { nameList, personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
-import { deadlineStanding, stepActions } from "@/lib/walls/logic";
+import { deadlineStanding, nextToStart, stepActions } from "@/lib/walls/logic";
 import type { WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
+import { turnAudience, withIds } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
+import { WallWith } from "./wall-with";
 
 const daysBetween = (from: string, to: number) =>
   Math.max(0, Math.floor((to - Date.parse(from)) / 86_400_000));
@@ -20,6 +26,7 @@ const daysBetween = (from: string, to: number) =>
 export function WallStepPanel({
   wall,
   step,
+  steps,
   def,
   now,
   onChanged,
@@ -27,6 +34,8 @@ export function WallStepPanel({
 }: {
   wall: WallInfo;
   step: WallStep;
+  /** Every step of the project: closing this one may start another. */
+  steps: WallStep[];
   def: WallStepDef;
   now: Date;
   onChanged: () => Promise<void>;
@@ -34,21 +43,44 @@ export function WallStepPanel({
    *  step the wall is really on, and this panel is replaced with it. */
   onError: (message: string | null) => void;
 }) {
-  const { access, teams, people } = useWallShell();
+  const { access, defs, teams, people } = useWallShell();
   const [busy, setBusy] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState("");
 
   const actions = stepActions(step, def, access, wall);
   const team = teams.find((t) => t.id === def.team_id);
-  // Who may be given this step: its team, and the admins who can do any step.
-  const candidates = people
-    .filter(
-      (p) =>
-        (p.active && p.is_member && (p.team_ids.includes(def.team_id) || p.is_admin)) ||
-        p.membership_id === step.assignee_id,
-    )
-    .sort((a, b) => personName(a.membership_id, people).localeCompare(personName(b.membership_id, people)));
+  const me = access.membershipId;
+
+  // What closing this step starts, and who hears of it: said BEFORE the click.
+  const nextNo = nextToStart(steps, step.step_no);
+  const nextStep = steps.find((s) => s.step_no === nextNo);
+  const nextDef = defs.find((d) => d.step_no === nextNo);
+  // Shipping's own alert tells Installation's people: they get one e-mail, not two.
+  const viaShipping = def.key === "shipping" && nextDef?.key === "installation";
+  const audience = nextStep && nextDef ? turnAudience(nextStep, nextDef, people, me) : null;
+  let nextSays: string | null = null;
+  if (nextStep && nextDef && audience) {
+    const what = `${nextDef.step_no} · ${nextDef.name}`;
+    if (viaShipping) nextSays = `${what} starts.`;
+    else if (audience.ids.length === 0) {
+      nextSays = audience.team
+        ? `${what} starts. Nobody is on it yet, so nobody is told.`
+        : `${what} starts. It is with you.`;
+    } else {
+      nextSays = `${what} starts, and ${nameList(audience.ids, people)} ${
+        audience.ids.length === 1 ? "is" : "are"
+      } told by e-mail${audience.team ? " (its team: nobody is on the step yet)" : ""}.`;
+    }
+  }
+
+  /** After an act that starts a step: its people are told, or the page says why not. */
+  async function tell(stepNo: number | null, done: string) {
+    if (stepNo === null) return;
+    await sendStepMail(wall.id, stepNo, "turn").catch((e: unknown) => {
+      throw new Error(`${done}, but the e-mail was not sent: ${e instanceof Error ? e.message : "unknown reason"}`);
+    });
+  }
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
@@ -101,7 +133,7 @@ export function WallStepPanel({
           </h2>
           <p className="dw-sub">
             {team?.name ?? "No team"} ·{" "}
-            {step.assignee_id ? personName(step.assignee_id, people) : "nobody assigned"}
+            {step.people.length ? `with ${nameList(withIds(step), people)}` : "with nobody"}
           </p>
         </div>
         <p className="dw-standing" data-status={step.status}>
@@ -165,20 +197,11 @@ export function WallStepPanel({
                       );
                     });
                   }
+                  await tell(nextNo, "The step is complete");
                 })
               }
             >
               Mark complete
-            </button>
-          )}
-          {actions.includes("start") && (
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={busy}
-              onClick={() => run(() => stepAction(wall.id, step.step_no, "start"))}
-            >
-              Start now
             </button>
           )}
           {actions.includes("reopen") && (
@@ -196,31 +219,48 @@ export function WallStepPanel({
               Skip…
             </button>
           )}
-          {actions.includes("assign") && (
-            <div className="dw-assign" role="group" aria-label="With">
-              <span className="dw-label">With</span>
-              <ChipSelect
-                label="Who has this step"
-                allLabel="Nobody"
-                value={step.assignee_id ?? ""}
-                options={candidates.map((p) => ({
-                  id: p.membership_id,
-                  label: personName(p.membership_id, people),
-                }))}
-                disabled={busy}
-                onChange={(id) => run(() => assignStep(wall.id, step.step_no, id || null))}
-              />
-            </div>
+          {/* Out of turn, and the admins' alone: a quiet word, not a button of
+              the row (Andre, 8 Dec — steps do run at the same time). */}
+          {actions.includes("start") && (
+            <button
+              type="button"
+              className="dw-link dw-start-now"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await stepAction(wall.id, step.step_no, "start");
+                  await tell(step.step_no, "The step started");
+                })
+              }
+            >
+              Start this step now
+            </button>
           )}
         </div>
       )}
+
+      {actions.includes("complete") && nextSays && (
+        <p className="t-hint dw-next-says">When this step is completed, {nextSays}</p>
+      )}
+
+      <WallWith
+        wall={wall}
+        step={step}
+        def={def}
+        canChange={actions.includes("assign")}
+        disabled={busy}
+        onChanged={onChanged}
+      />
 
       {skipping && (
         <form
           className="dw-skip"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => stepAction(wall.id, step.step_no, "skip", reason));
+            void run(async () => {
+              await stepAction(wall.id, step.step_no, "skip", reason);
+              await tell(nextNo, "The step is skipped");
+            });
           }}
         >
           <label className="dw-field">

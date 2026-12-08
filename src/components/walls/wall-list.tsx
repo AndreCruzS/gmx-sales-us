@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChipSelect } from "@/components/chip-select";
 import { PlusIcon, SearchIcon } from "@/components/icons";
 import { useOffline } from "@/components/offline-provider";
@@ -25,14 +25,17 @@ import {
   isNewWall,
   isOverdue,
   kpis,
+  isWallSort,
   sortWalls,
+  WALL_SORTS,
   wallState,
   wallsByStat,
   wallsInView,
 } from "@/lib/walls/logic";
-import type { WallStat } from "@/lib/walls/logic";
+import type { WallSort, WallStat } from "@/lib/walls/logic";
 import { canKeepPeople } from "@/lib/walls/people";
 import type { WallBoardRow } from "@/lib/walls/types";
+import { peopleLabel } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
 import { WallRailMini } from "./wall-rail";
 import { wallSections } from "./wall-sidebar";
@@ -49,6 +52,37 @@ const STATS: { stat: WallStat; label: string }[] = [
 const uniq = (values: (string | null)[]) =>
   [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
 
+// THE ORDER THE PERSON CHOSE, kept in this browser. The server draws the order
+// the list always had; the browser then reads what was kept. A browser that
+// keeps nothing (a private window, storage blocked) still applies the choice
+// for as long as the page is open.
+let sortNow: WallSort | null = null;
+const sortWatchers = new Set<() => void>();
+function watchSort(onChange: () => void) {
+  sortWatchers.add(onChange);
+  return () => {
+    sortWatchers.delete(onChange);
+  };
+}
+function readSort(): WallSort {
+  if (sortNow) return sortNow;
+  try {
+    const kept = window.localStorage.getItem("dw-sort");
+    return isWallSort(kept) ? kept : "priority";
+  } catch {
+    return "priority";
+  }
+}
+function pickSort(next: WallSort) {
+  sortNow = next;
+  try {
+    window.localStorage.setItem("dw-sort", next);
+  } catch {
+    /* not kept; it still applies now */
+  }
+  sortWatchers.forEach((f) => f());
+}
+
 export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
   const { access, defs, teams, people, board } = useWallShell();
   const { profile } = useOffline();
@@ -56,7 +90,10 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
   const [now] = useState(() => new Date());
   const [region, setRegion] = useState("");
   const [dealer, setDealer] = useState("");
-  const [repId, setRepId] = useState("");
+  const [ownerId, setOwnerId] = useState("");
+  const [withMe, setWithMe] = useState(false);
+  // The order of the list (Andre, 8 Dec), kept for this person in this browser.
+  const sort = useSyncExternalStore(watchSort, readSort, () => "priority" as WallSort);
   const [stepNo, setStepNo] = useState("");
   const [q, setQ] = useState("");
   const [archived, setArchived] = useState(false);
@@ -74,14 +111,16 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
         filterWalls(live, {
           region: region || undefined,
           dealer: dealer || undefined,
-          repId: repId || undefined,
+          ownerId: ownerId || undefined,
+          withMe,
           stepNo: stepNo ? Number(stepNo) : undefined,
           q,
           priorityOnly,
         }),
         now,
+        sort,
       ),
-    [live, region, dealer, repId, stepNo, q, priorityOnly, now],
+    [live, region, dealer, ownerId, withMe, stepNo, q, priorityOnly, now, sort],
   );
   const k = useMemo(() => kpis(rows, defs, now), [rows, defs, now]);
   // A page at a time, as every list in the app (Andre, 3 Dec): the count under
@@ -188,15 +227,15 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
             onChange={setDealer}
           />
           <ChipSelect
-            label="Narrow to one sales rep"
-            allLabel="Every rep"
-            value={repId}
-            options={uniq(live.map((r) => r.sales_rep_id)).map((id) => ({
+            label="Narrow to one project owner"
+            allLabel="Every owner"
+            value={ownerId}
+            options={uniq(live.map((r) => r.owner_id)).map((id) => ({
               id,
               label: personName(id, people),
-              hint: String(live.filter((r) => r.sales_rep_id === id).length),
+              hint: String(live.filter((r) => r.owner_id === id).length),
             }))}
-            onChange={setRepId}
+            onChange={setOwnerId}
           />
           <ChipSelect
             label="Narrow to one step"
@@ -209,6 +248,10 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
             }))}
             onChange={setStepNo}
           />
+          {/* The projects where I am with a step that is still open. */}
+          <button type="button" className="chip" aria-pressed={withMe} onClick={() => setWithMe((v) => !v)}>
+            With me
+          </button>
           <button
             type="button"
             className="chip"
@@ -220,6 +263,14 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
           >
             Archived
           </button>
+          {/* The order: "Priority first" is the list as it always was. */}
+          <ChipSelect
+            label="Order the list"
+            allLabel={WALL_SORTS[0].label}
+            value={sort === "priority" ? "" : sort}
+            options={WALL_SORTS.slice(1).map((s) => ({ id: s.key, label: s.label }))}
+            onChange={(id) => pickSort(isWallSort(id) ? id : "priority")}
+          />
         </div>
         <label className="search-field dw-search">
           <SearchIcon size={16} />
@@ -269,7 +320,7 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
                         r.code,
                         r.legacy_label,
                         r.region,
-                        r.sales_rep_id && personName(r.sales_rep_id, people),
+                        r.owner_id && personName(r.owner_id, people),
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -283,8 +334,8 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
                     {state === "open" ? (
                       <>
                         {teamOf(r.current_step_no)}
-                        {r.current_assignee_id && (
-                          <span className="dw-row-meta">{personName(r.current_assignee_id, people)}</span>
+                        {r.current_people.length > 0 && (
+                          <span className="dw-row-meta">{peopleLabel(r.current_people, people)}</span>
                         )}
                       </>
                     ) : state === "ready" ? (

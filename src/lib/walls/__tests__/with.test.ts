@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WallAccess, WallPerson, WallStep, WallStepDef } from "../types";
-import { accessOnWall, confirmLines, mineStep, owedGiven, peopleLabel, withChange, withIds } from "../with";
+import { accessOnWall, confirmLines, mineStep, owedGiven, peopleLabel, turnAudience, withChange, withIds } from "../with";
 
 const access = (over: Partial<WallAccess> = {}): WallAccess => ({
   member: true,
@@ -125,5 +125,30 @@ describe("confirmLines — what the confirmation says before anything is saved",
   });
   it("names who is taken off, who is told nothing", () => {
     expect(confirmLines(s, [], "m-me", PEOPLE)).toEqual({ told: [], already: [], off: ["Alex Mattos", "Gabriela Traya"] });
+  });
+});
+
+describe("turnAudience — who is told when a step starts", () => {
+  const onTeam = (id: string, name: string, teams: string[], over: Partial<WallPerson> = {}): WallPerson => ({
+    ...person(id, name),
+    team_ids: teams,
+    ...over,
+  });
+  const crowd = [
+    onTeam("m-alex", "Alex Mattos", ["team-7"]),
+    onTeam("m-gabi", "Gabriela Traya", ["team-6"]),
+    onTeam("m-me", "Kelcy Design", ["team-7"]),
+    onTeam("m-gone", "Left Long Ago", ["team-7"], { active: false }),
+    onTeam("m-out", "Not In The Module", ["team-7"], { is_member: false }),
+  ];
+  it("is whoever is with the step, never the person whose act started it", () => {
+    const s = step(7, [{ id: "m-gabi", told: true }, { id: "m-me", told: true }]);
+    expect(turnAudience(s, def(7), crowd, "m-me")).toEqual({ ids: ["m-gabi"], team: false });
+  });
+  it("is the step's team when nobody is on it: active people of the module, not the asker", () => {
+    expect(turnAudience(step(7), def(7), crowd, "m-me")).toEqual({ ids: ["m-alex"], team: true });
+  });
+  it("is nobody when the step is with the asker alone", () => {
+    expect(turnAudience(step(7, [{ id: "m-me", told: true }]), def(7), crowd, "m-me")).toEqual({ ids: [], team: false });
   });
 });

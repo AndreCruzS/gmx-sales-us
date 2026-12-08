@@ -231,6 +231,27 @@ export function stepActions(
   return out;
 }
 
+/**
+ * The step that starts by itself when this one is closed, or null: the first
+ * step after it that is not closed, when it is waiting and no step before it is
+ * still open. The database's own rule (private.wall_advance), read here to say
+ * beforehand who will be told.
+ */
+export function nextToStart(
+  steps: readonly Pick<WallStep, "step_no" | "status">[],
+  closing: number,
+): number | null {
+  const isClosed = (s: Pick<WallStep, "status">) => s.status === "completed" || s.status === "skipped";
+  const next = steps
+    .filter((s) => s.step_no > closing && !isClosed(s))
+    .sort((a, b) => a.step_no - b.step_no)[0];
+  if (!next || next.status !== "pending") return null;
+  const openBefore = steps.some(
+    (s) => s.step_no < next.step_no && s.step_no !== closing && s.status === "in_progress",
+  );
+  return openBefore ? null : next.step_no;
+}
+
 /** Only an admin finishes a wall, and only with every step closed. */
 export function canFinish(wall: Lifecycle, steps: WallStep[], access: WallAccess): boolean {
   return (

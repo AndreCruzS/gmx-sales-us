@@ -29,7 +29,8 @@ import { isLocked } from "./wall-files";
 import { MeasureField } from "./wall-measure-field";
 import { WallUpload } from "./wall-upload";
 
-type TextKey = "store_label" | "render_no" | "content";
+// The render number left the form on 8 Dec (the team never used it; the column stays).
+type TextKey = "store_label" | "content";
 
 // How many of the piece: a whole number from 1. Saved when the field is left;
 // what is not a quantity is said so and not saved.
@@ -241,7 +242,6 @@ export function WallSignage({
                           onChange={(id) => void run(() => saveSignageItem(wall.id, item.id, { type_id: id || null }))}
                         />
                       </div>
-                      {text(item, "render_no", "Render number", "R-3")}
                       <MeasureField
                         label="Width"
                         value={item.width_in}
@@ -284,12 +284,6 @@ export function WallSignage({
                       <dt>Arrival</dt>
                       <dd>{arrivalLabel(item.arrival)}</dd>
                     </div>
-                    {item.render_no && (
-                      <div>
-                        <dt>Render number</dt>
-                        <dd>{item.render_no}</dd>
-                      </div>
-                    )}
                     {item.width_in !== null && (
                       <div>
                         <dt>Width</dt>

@@ -317,6 +317,8 @@ export interface WallAccountHit {
   parent_name: string | null;
   region: string | null;
   owner_id: string | null;
+  /** The account's own street, for the store's address to start from. */
+  address?: string | null;
 }
 
 export type StepAction = "complete" | "skip" | "reopen" | "start" | "assign";

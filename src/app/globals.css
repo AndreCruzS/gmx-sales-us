@@ -9661,6 +9661,89 @@ textarea.pkd-select {
   font-family: var(--font-fig);
 }
 
+/* WITH — who a step is with (8 Dec). The names are words; changing them opens
+   the list under them, on the wash a question sits on, and one confirmation
+   says who is told before anything is saved. */
+.dw-with {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sand);
+}
+.dw-with-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.dw-with-names {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+.dw-with-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--wash);
+}
+.dw-with-pick .dw-actions,
+.dw-owner-ask .dw-actions {
+  margin-top: 0;
+}
+.dw-with-says {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 70ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+.dw-next-says {
+  max-width: 70ch;
+  margin-top: 10px;
+}
+/* Starting a step out of turn is the admins' and rare: a word, not a button. */
+.dw-start-now {
+  align-self: center;
+}
+.dw-owner-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 62ch;
+  padding: 12px 14px;
+  background: var(--wash);
+}
+.dw-owner-ask p {
+  margin: 0;
+  font-size: var(--text-md);
+}
+/* The store's point of contact: a group of its own, under a rule, in the same
+   columns as the fields above it. */
+.dw-contact {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px 20px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--sand);
+}
+.dw-contact-head {
+  grid-column: 1 / -1;
+}
+/* A button under a step's own lines keeps its own width (it stretched across
+   the whole column on the take-off: "Add a line" was a bar). */
+.dw-own > .dw-upload-btn {
+  align-self: flex-start;
+}
+
 /* Comments and history */
 .dw-comments,
 .dw-history {

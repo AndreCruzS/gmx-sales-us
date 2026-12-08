@@ -72,3 +72,25 @@ export function confirmLines(
     off: removed.map(name),
   };
 }
+
+/**
+ * Who is told when a step starts: whoever is with it; with nobody on it, its
+ * team (the active people of the module on that team). Never the person whose
+ * own act started it.
+ */
+export function turnAudience(
+  step: Pick<WallStep, "people">,
+  def: Pick<WallStepDef, "team_id">,
+  people: readonly WallPerson[],
+  me: string | null,
+): { ids: string[]; team: boolean } {
+  if (step.people.length > 0) {
+    return { ids: step.people.map((p) => p.id).filter((id) => id !== me), team: false };
+  }
+  return {
+    ids: people
+      .filter((p) => p.active && p.is_member && p.team_ids.includes(def.team_id) && p.membership_id !== me)
+      .map((p) => p.membership_id),
+    team: true,
+  };
+}

@@ -14,6 +14,7 @@ import { setService } from "@/lib/walls/data";
 import { PROVIDERS, SERVICES, SERVICE_STATUSES, serviceOf, servicesLine } from "@/lib/walls/production";
 import { serialQueue } from "@/lib/walls/queue";
 import type { WallInfo, WallService } from "@/lib/walls/types";
+import { mineStep } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
 import { isLocked } from "./wall-files";
 
@@ -31,10 +32,9 @@ export function WallProduction({
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  // The step's team (the Warehouse) and admins, while the wall is open.
-  const team = defs.find((d) => d.key === "production")?.team_id;
-  const canWrite =
-    !isLocked(wall) && access.member && (access.admin || (team !== undefined && access.teamIds.includes(team)));
+  // The step's team (the Warehouse), admins and whoever is with the step, while the wall is open.
+  const stepDef = defs.find((d) => d.key === "production");
+  const canWrite = !isLocked(wall) && stepDef !== undefined && mineStep(access, stepDef);
 
   function run(fn: () => Promise<unknown>) {
     setPending((n) => n + 1);

@@ -4,7 +4,7 @@ import { mailSettings, sendMail } from "@/lib/mail/smtp";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { givenMail, ownerOwed, turnMail, turnOwed, whatStarted } from "@/lib/walls/step-mail";
 import type { WallDetail, WallEvent, WallPerson, WallStepDef } from "@/lib/walls/types";
-import { owedGiven } from "@/lib/walls/with";
+import { owedGiven, turnAudience } from "@/lib/walls/with";
 
 // THE E-MAILS THAT TELL A PERSON SOMETHING IS THEIRS (meeting of 8 Dec 2026).
 //
@@ -91,21 +91,17 @@ export async function POST(req: Request) {
     if (def!.key === "installation" && started.params.auto === true && closed?.step_no === shipNo && closed?.kind === "step_completed") {
       return nobody();
     }
-    ids = step!.people.map((p) => p.id).filter((id) => id !== me);
-    toTeam = step!.people.length === 0;
+    // Whoever is with it; with nobody on it, its team. Who is on a team is the
+    // module's own knowledge (the people's page shows it): read as the caller.
+    const audience = turnAudience(step!, def!, people, me);
+    ids = audience.ids;
+    toTeam = audience.team;
   }
 
   const settings = mailSettings();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const ready = settings && key && url;
-  // A step with nobody on it: its team is told. Who is on a team is the
-  // module's own knowledge (the people's page shows it); the caller reads it.
-  if (toTeam) {
-    ids = people
-      .filter((p) => p.active && p.is_member && p.team_ids.includes(def!.team_id) && p.membership_id !== me)
-      .map((p) => p.membership_id);
-  }
   if (ids.length === 0) return nobody();
   if (!ready) return no(503, "Mail is not set up yet");
   const admin = createClient(url, key, { auth: { persistSession: false } });

@@ -10,6 +10,7 @@ import {
   isOverdue,
   emptyListNote,
   kpis,
+  nextToStart,
   railFigure,
   sortWalls,
   stepActions,
@@ -462,4 +463,23 @@ describe("the deadline set at the start", () => {
   it("none was set", () => {
     expect(deadlineStanding(null, now, false)).toEqual({ state: "none", note: "" });
   });
+});
+
+describe("nextToStart — the step that starts by itself when one is closed", () => {
+  const st = (plan: string) =>
+    plan.split("").map((c, i) => ({
+      step_no: i + 1,
+      status: ({ C: "completed", S: "skipped", I: "in_progress", P: "pending" } as const)[c as "C" | "S" | "I" | "P"],
+    }));
+  it("is the next one when it waits", () => expect(nextToStart(st("CIPPP"), 2)).toBe(3));
+  it("jumps the steps already closed", () => expect(nextToStart(st("CISSP"), 2)).toBe(5));
+  it("is nothing when the next unclosed step is already open", () => expect(nextToStart(st("CIIPP"), 2)).toBeNull());
+  it("is nothing while a step before it is still open", () => {
+    // 3 open, an admin skips 4 further on: 5 waits for 3.
+    expect(nextToStart(st("CCIPP"), 4)).toBeNull();
+    // 4 and 5 open: closing 5 first starts nothing, then closing 4 starts 6.
+    expect(nextToStart(st("CCCIIP"), 5)).toBeNull();
+    expect(nextToStart(st("CCCICP"), 4)).toBe(6);
+  });
+  it("is nothing after the last step", () => expect(nextToStart(st("CCI"), 3)).toBeNull());
 });

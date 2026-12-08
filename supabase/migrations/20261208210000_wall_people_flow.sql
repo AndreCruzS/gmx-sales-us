@@ -659,7 +659,8 @@ $$;
 
 -- ── Which account ────────────────────────────────────────────────────────────
 
-create or replace function public.wall_account_search(p_q text)
+drop function public.wall_account_search(text);
+create function public.wall_account_search(p_q text)
 returns table (
   id          uuid,
   name        text,
@@ -667,7 +668,10 @@ returns table (
   state       text,
   parent_name text,
   region      text,
-  owner_id    uuid
+  owner_id    uuid,
+  -- The account's own street, for the store's address to start from. The
+  -- project page already shows it to every member of the module.
+  address     text
 )
 language plpgsql
 stable
@@ -683,9 +687,9 @@ begin
       using errcode = '42501';
   end if;
   -- Every account of the organisation, by its name and its town, and no more
-  -- of it than the name, the town, the banner and the region.
+  -- of it than the name, the address, the banner and the region.
   return query
-    select a.id, a.name, a.city, a.state, p.name, t.name, a.owner_id
+    select a.id, a.name, a.city, a.state, p.name, t.name, a.owner_id, a.address
     from public.accounts a
     left join public.accounts p on p.id = a.parent_account_id
     left join public.territories t on t.id = a.territory_id
