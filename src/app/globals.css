@@ -11033,3 +11033,25 @@ textarea.pkd-select {
   display: flex;
   margin-inline-start: -14px;
 }
+
+/* The page around the cards (/reps): the area stacks the summary or the
+   board, the totals line above it, the quiet way in to "Start the cards". */
+.op-area {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.op-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.op-totals-line {
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+.op-start-link {
+  align-self: flex-start;
+  min-height: 44px;
+}
