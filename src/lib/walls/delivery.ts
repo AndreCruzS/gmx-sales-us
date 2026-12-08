@@ -35,7 +35,7 @@ export const DELIVERY_FIELDS: readonly DeliveryField[] = [
   { key: "receiving_hours", label: "Receiving hours", kind: "text", group: "contact", placeholder: "Mon–Fri 7:00–15:00" },
   { key: "carrier", label: "Carrier", kind: "text", group: "freight" },
   { key: "bol_number", label: "BOL number", kind: "text", group: "freight" },
-  { key: "tracking_number", label: "Tracking number", kind: "text", group: "freight" },
+  { key: "tracking_number", label: "PRO Tracking Number", kind: "text", group: "freight" },
   { key: "shipped_on", label: "Date shipped", kind: "date", group: "freight" },
   { key: "delivery_on", label: "Delivery date", kind: "date", group: "freight" },
   { key: "instructions", label: "Special instructions", kind: "long", group: "freight" },

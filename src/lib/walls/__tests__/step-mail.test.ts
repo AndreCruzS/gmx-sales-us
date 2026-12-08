@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import { givenMail, ownerOwed, turnMail, turnOwed, whatStarted } from "../step-mail";
+import type { WallEvent, WallInfo, WallStepDef } from "../types";
+
+const NOW = Date.parse("2026-12-10T12:00:00Z");
+const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+
+const wall = (over: Partial<WallInfo> = {}): WallInfo =>
+  ({
+    id: "w1",
+    code: "DW-024",
+    account_name: "Meeks Building Solutions Vacaville",
+    account_city: "Vacaville",
+    account_state: "CA",
+    parent_name: null,
+    region: "Northern California",
+    target_deadline: "2026-12-20",
+    priority: false,
+    owner_id: "m-fleitas",
+    ...over,
+  }) as WallInfo;
+
+const defs: WallStepDef[] = [
+  { step_no: 1, key: "general", name: "General & Intake", team_id: "t1", sla_days: 14 },
+  { step_no: 6, key: "signage", name: "Plaques & Signage", team_id: "t6", sla_days: 14 },
+  { step_no: 7, key: "production", name: "Production", team_id: "t7", sla_days: 14 },
+];
+
+let seq = 0;
+const ev = (kind: string, over: Partial<WallEvent> = {}): WallEvent => ({
+  id: `e${++seq}`,
+  wall_id: "w1",
+  step_no: null,
+  kind,
+  params: {},
+  actor_id: "m-me",
+  created_at: ago(1),
+  seq,
+  ...over,
+});
+
+const LINK = "https://sales.example.test/walls/w1";
+
+describe("givenMail — this step is with you", () => {
+  const m = givenMail({ wall: wall(), stepNo: 6, stepName: "Plaques & Signage", giver: "Gabriela Sousa", owner: false, link: LINK });
+  it("says which step of which project, in the subject", () => {
+    expect(m.subject).toBe("With you: 6 · Plaques & Signage, Meeks Building Solutions Vacaville (DW-024)");
+  });
+  it("says who gave it, where the yard is and the deadline, and carries the one button", () => {
+    expect(m.text).toContain("Gabriela Sousa gave you 6 · Plaques & Signage");
+    expect(m.text).toContain("Vacaville, CA");
+    expect(m.text).toContain("Target deadline: 20 Dec 2026");
+    expect(m.text).toContain(LINK);
+    expect(m.html).toContain(LINK);
+  });
+  it("tells the owner she is the owner", () => {
+    const o = givenMail({ wall: wall(), stepNo: 1, stepName: "General & Intake", giver: "Gabriela Sousa", owner: true, link: LINK });
+    expect(o.subject).toBe("Your project: Meeks Building Solutions Vacaville (DW-024)");
+    expect(o.text).toContain("Gabriela Sousa made you the owner of this project");
+    expect(o.text).toContain("1 · General & Intake is with you");
+  });
+  it("tells an owner named after step 1 was closed, with no step to speak of", () => {
+    const o = givenMail({ wall: wall(), stepNo: null, stepName: null, giver: "Gabriela Sousa", owner: true, link: LINK });
+    expect(o.text).toContain("Gabriela Sousa made you the owner of this project");
+    expect(o.text).not.toContain("is with you");
+  });
+  it("marks a priority", () => {
+    const p = givenMail({ wall: wall({ priority: true }), stepNo: 6, stepName: "Plaques & Signage", giver: "G", owner: false, link: LINK });
+    expect(p.text).toContain("Priority");
+  });
+  it("carries no address of anybody", () => {
+    expect(m.html + m.text).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+  });
+});
+
+describe("turnMail — your step started", () => {
+  it("says what was just closed, by whom, and that the step is with the reader", () => {
+    const m = turnMail({ wall: wall(), stepNo: 7, stepName: "Production", because: "Gabriela Traya completed 6 · Plaques & Signage", toTeam: false, link: LINK });
+    expect(m.subject).toBe("Your turn: 7 · Production, Meeks Building Solutions Vacaville (DW-024)");
+    expect(m.text).toContain("Gabriela Traya completed 6 · Plaques & Signage");
+    expect(m.text).toContain("7 · Production has started and is with you");
+    expect(m.text).toContain(LINK);
+  });
+  it("says it is the team's when nobody is on the step", () => {
+    const m = turnMail({ wall: wall(), stepNo: 7, stepName: "Production", because: "Gabriela Traya completed 6 · Plaques & Signage", toTeam: true, link: LINK });
+    expect(m.text).toContain("Nobody is on it yet: it is your team's");
+  });
+});
+
+describe("turnOwed — is a “your turn” e-mail owed for this step?", () => {
+  it("yes for the step the caller's own act just started", () => {
+    const events = [ev("step_completed", { step_no: 6 }), ev("step_started", { step_no: 7, params: { auto: true } })];
+    expect(turnOwed(events, 7, "m-me", NOW)?.step_no).toBe(7);
+  });
+  it("not twice", () => {
+    const events = [ev("step_started", { step_no: 7 }), ev("step_turn_mail", { step_no: 7 })];
+    expect(turnOwed(events, 7, "m-me", NOW)).toBeNull();
+  });
+  it("again after the step was reopened and started anew", () => {
+    const events = [ev("step_started", { step_no: 7 }), ev("step_turn_mail", { step_no: 7 }), ev("step_started", { step_no: 7 })];
+    expect(turnOwed(events, 7, "m-me", NOW)).not.toBeNull();
+  });
+  it("not for a start that is somebody else's, or old: an imported project owes nothing", () => {
+    expect(turnOwed([ev("step_started", { step_no: 7, actor_id: "m-other" })], 7, "m-me", NOW)).toBeNull();
+    expect(turnOwed([ev("step_started", { step_no: 7, created_at: ago(11) })], 7, "m-me", NOW)).toBeNull();
+    expect(turnOwed([ev("step_started", { step_no: 7, actor_id: null })], 7, "m-me", NOW)).toBeNull();
+  });
+  it("not for a step that never started", () => {
+    expect(turnOwed([ev("step_completed", { step_no: 6 })], 7, "m-me", NOW)).toBeNull();
+  });
+});
+
+describe("whatStarted — the sentence that says why the step started", () => {
+  const people = [{ membership_id: "m-me", full_name: "Gabriela Traya", role: "wall", active: true, is_member: true, is_admin: false, team_ids: [] }];
+  it("names the step the same person had just completed", () => {
+    const done = ev("step_completed", { step_no: 6 });
+    const started = ev("step_started", { step_no: 7, params: { auto: true } });
+    expect(whatStarted([done, started], started, defs, people)).toBe("Gabriela Traya completed 6 · Plaques & Signage");
+  });
+  it("or skipped", () => {
+    const skipped = ev("step_skipped", { step_no: 6, params: { reason: "none" } });
+    const started = ev("step_started", { step_no: 7, params: { auto: true } });
+    expect(whatStarted([skipped, started], started, defs, people)).toBe("Gabriela Traya skipped 6 · Plaques & Signage");
+  });
+  it("or says it was started by hand", () => {
+    const started = ev("step_started", { step_no: 7, params: { auto: false } });
+    expect(whatStarted([started], started, defs, people)).toBe("Gabriela Traya started it");
+  });
+});
+
+describe("ownerOwed — is the “this project is yours” e-mail owed?", () => {
+  it("yes when the caller just started the project for somebody else", () => {
+    expect(ownerOwed([ev("wall_created")], wall(), "m-me", NOW)).toBe(true);
+  });
+  it("yes when the caller just changed the owner", () => {
+    const events = [ev("wall_created", { created_at: ago(900), actor_id: "m-x" }), ev("field_changed", { params: { field: "owner_id", to: "m-fleitas" } })];
+    expect(ownerOwed(events, wall(), "m-me", NOW)).toBe(true);
+  });
+  it("not when the owner is the caller, or there is none", () => {
+    expect(ownerOwed([ev("wall_created")], wall({ owner_id: "m-me" }), "m-me", NOW)).toBe(false);
+    expect(ownerOwed([ev("wall_created")], wall({ owner_id: null }), "m-me", NOW)).toBe(false);
+  });
+  it("not twice, not for another field, not for somebody else's change, not after ten minutes", () => {
+    expect(ownerOwed([ev("wall_created"), ev("owner_mail")], wall(), "m-me", NOW)).toBe(false);
+    expect(ownerOwed([ev("field_changed", { params: { field: "next_action" } })], wall(), "m-me", NOW)).toBe(false);
+    expect(ownerOwed([ev("wall_created", { actor_id: "m-x" })], wall(), "m-me", NOW)).toBe(false);
+    expect(ownerOwed([ev("wall_created", { created_at: ago(11) })], wall(), "m-me", NOW)).toBe(false);
+  });
+});

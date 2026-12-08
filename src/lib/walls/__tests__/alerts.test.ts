@@ -137,7 +137,7 @@ describe("shippingAlertMail", () => {
   const mail = shippingAlertMail({ ...base, delivery });
   const signature = [
     "Maximo Channel · Display Walls",
-    "You get this as the project's sales rep, its owner or its installer. A reply goes to Gabriela Sousa.",
+    "You get this as the project's owner or its installer. A reply goes to Gabriela Sousa.",
   ];
 
   it("says in the subject what shipped", () => {
@@ -152,7 +152,7 @@ describe("shippingAlertMail", () => {
         "Shipment",
         "Carrier: TQL",
         "BOL number: 4471",
-        "Tracking number: 221955967",
+        "PRO Tracking Number: 221955967",
         "Date shipped: 10 Dec 2026",
         "Delivery date: 14 Dec 2026",
         "Deliver to: Ganahl Lumber · 1220 E Ball Rd, Anaheim, CA 92805",
@@ -183,7 +183,7 @@ describe("shippingAlertMail", () => {
     expect(mail.html).toContain("Shipped · DW-070");
     expect(mail.html).toContain("Ganahl Anaheim");
     expect(mail.html).toContain("Gabriela Sousa marked Shipping &amp; Delivery complete.");
-    expect(mail.html).toContain("Tracking number");
+    expect(mail.html).toContain("PRO Tracking Number");
     expect(mail.html).toContain("221955967");
     expect(mail.html).toContain("14 Dec 2026");
     expect(mail.html.match(/Open the project/g)?.length).toBe(1);

@@ -89,7 +89,7 @@ export function shippingAlertMail(a: {
     ? rows(
         row("Carrier", said(d.carrier)),
         row("BOL number", said(d.bol_number), true),
-        row("Tracking number", said(d.tracking_number), true),
+        row("PRO Tracking Number", said(d.tracking_number), true),
         row("Date shipped", fullDate(d.shipped_on), true),
         row("Delivery date", fullDate(d.delivery_on), true),
         row("Deliver to", said(d.recipient, deliveryPlace(d))),
@@ -126,7 +126,7 @@ export function shippingAlertMail(a: {
     cta: { label: "Open the project", href: a.link },
     footer: [
       "Maximo Channel · Display Walls",
-      `You get this as the project's sales rep, its owner or its installer. A reply goes to ${a.senderName}.`,
+      `You get this as the project's owner or its installer. A reply goes to ${a.senderName}.`,
     ],
   });
 

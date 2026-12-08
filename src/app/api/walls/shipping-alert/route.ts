@@ -11,8 +11,9 @@ import {
 import type { WallDetail, WallEvent, WallStepDef } from "@/lib/walls/types";
 
 // THE SHIPPING ALERT (Gabi, 3 Dec). When the shipping step of a wall is
-// completed, the sales rep, the project owner and whoever has Installation are
-// told by e-mail, from the shared mailbox.
+// completed, the project owner and whoever is with Installation are told by
+// e-mail, from the shared mailbox. (The sales rep was told too until 8 Dec: a
+// display wall is not the rep's, said the team that runs the module.)
 //
 // Everything the caller is allowed to know is read AS THE CALLER (the wall, its
 // steps, its history: a module member of the organisation, or nothing). Two
@@ -57,9 +58,11 @@ export async function POST(req: Request) {
 
   const shipping = defs.find((d) => d.key === "shipping");
   if (!shipping || !me?.membership_id) return no(403, "This is not yours to send");
-  // Who completes the step sends its alert: the step's team, or an admin.
-  if (!(me.admin || (me.team_ids ?? []).includes(shipping.team_id))) {
-    return no(403, "Only the step's team or a Display Walls admin sends this alert");
+  // Who completes the step sends its alert: an admin, the step's team, or
+  // whoever is with the step on this project.
+  const withIt = detail.steps.find((s) => s.step_no === shipping.step_no)?.people.some((p) => p.id === me.membership_id);
+  if (!(me.admin || (me.team_ids ?? []).includes(shipping.team_id) || withIt)) {
+    return no(403, "Only the people the step is with or a Display Walls admin send this alert");
   }
 
   const state = shippingAlertState(events, defs);
@@ -72,7 +75,7 @@ export async function POST(req: Request) {
 
   const ids = shippingAlertRecipients(detail.wall, detail.steps, defs);
   if (ids.length === 0) {
-    return no(422, "Nobody to tell yet: set the sales rep, the project owner or who has Installation");
+    return no(422, "Nobody to tell yet: say who the project owner is, or who Installation is with");
   }
 
   const settings = mailSettings();
@@ -102,8 +105,11 @@ export async function POST(req: Request) {
 
   const sender = person(me.membership_id);
   const install = defs.find((d) => d.key === "installation");
-  const installer = detail.steps.find((s) => s.step_no === install?.step_no)?.assignee_id ?? null;
-  const installerName = person(installer)?.users?.full_name?.trim();
+  const installers = detail.steps.find((s) => s.step_no === install?.step_no)?.people.map((p) => p.id) ?? [];
+  const installerName = installers
+    .map((id) => person(id)?.users?.full_name?.trim())
+    .filter((n): n is string => !!n)
+    .join(" and ");
   const mail = shippingAlertMail({
     wall: detail.wall,
     stepName: shipping.name,
