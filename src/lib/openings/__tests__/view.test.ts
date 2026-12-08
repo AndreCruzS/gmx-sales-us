@@ -3,8 +3,11 @@ import {
   cardsOf,
   dealerProgress,
   dueLabel,
+  nextStepLabel,
   originLabel,
+  repLine,
   sortDealers,
+  startLabel,
   taskLabel,
   totals,
 } from "../view";
@@ -244,5 +247,43 @@ describe("totals", () => {
   });
   it("is zero for an empty board", () => {
     expect(totals([], NOW)).toEqual({ done: 0, total: 0, pct: 0, opening: 0, opened: 0, late: 0 });
+  });
+});
+
+describe("startLabel", () => {
+  it("says PK and the day when a PK started it", () => {
+    const d = dealer([], { pk_activity_id: "pk1", started_at: "2026-12-04T15:00:00Z" });
+    expect(startLabel(d, NOW)).toBe("PK Dec 4");
+  });
+  it("says Started when it was started by hand", () => {
+    expect(startLabel(dealer([], { started_at: "2026-12-04T15:00:00Z" }), NOW)).toBe("Started Dec 4");
+  });
+  it("adds the year when it is another year", () => {
+    const d = dealer([], { pk_activity_id: "pk1", started_at: "2025-11-20T15:00:00Z" });
+    expect(startLabel(d, NOW)).toBe("PK Nov 20, 2025");
+  });
+});
+
+describe("nextStepLabel", () => {
+  const step = { id: "t1", action: "PK with their builders", due_date: "2026-12-16", due_time: null };
+  it("reads the action and the day", () => {
+    expect(nextStepLabel(step, NOW)).toBe("PK with their builders · Dec 16");
+  });
+  it("shows the day alone when the action cannot be read", () => {
+    expect(nextStepLabel({ ...step, action: null }, NOW)).toBe("Dec 16");
+  });
+  it("adds the year when it is another year", () => {
+    expect(nextStepLabel({ ...step, due_date: "2027-01-05" }, NOW)).toBe("PK with their builders · Jan 5, 2027");
+  });
+});
+
+describe("repLine", () => {
+  it("gives the percentage and the three counts", () => {
+    const rep = { membership_id: "m1", name: "Anthony Peca", checks_done: 11, checks_total: 32, opening: 3, opened: 1, late: 1 };
+    expect(repLine(rep)).toEqual({ pct: 34, line: "3 opening · 1 opened · 1 late" });
+  });
+  it("is zero percent with no checks", () => {
+    const rep = { membership_id: "m1", name: null, checks_done: 0, checks_total: 0, opening: 0, opened: 0, late: 0 };
+    expect(repLine(rep)).toEqual({ pct: 0, line: "0 opening · 0 opened · 0 late" });
   });
 });

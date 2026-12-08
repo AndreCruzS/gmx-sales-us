@@ -1,7 +1,7 @@
 // The words and numbers the account-opening cards show, from the board JSON.
 // Pure: the caller passes `now`; nothing here reads the clock.
 
-import type { BoardDealer, BoardItem, BoardTask, CardKey } from "./types";
+import type { BoardDealer, BoardItem, BoardTask, CardKey, NextStep, SummaryRep } from "./types";
 
 export type Label = { text: string; late: boolean };
 
@@ -189,4 +189,26 @@ export function totals(
     if (isLate(d, now)) late += 1;
   }
   return { done, total, pct: pct(done, total), opening: dealers.length - opened, opened, late };
+}
+
+// ── The column's head, the next step, the summary row ───────────────────────
+
+/** "PK Dec 4", or "Started Dec 4" when the cards were started by hand. */
+export function startLabel(dealer: BoardDealer, now: Date): string {
+  return `${dealer.pk_activity_id ? "PK" : "Started"} ${tickDay(dealer.started_at, now)}`;
+}
+
+/** "PK with their builders · Dec 16"; the day alone when the action cannot be read. */
+export function nextStepLabel(step: NextStep, now: Date): string {
+  const [y, m, d] = step.due_date.split("-").map(Number);
+  const day = `${MONTHS[m - 1]} ${d}${y === now.getFullYear() ? "" : `, ${y}`}`;
+  return step.action ? `${step.action} · ${day}` : day;
+}
+
+/** One rep's row on the summary: the share of checks done and the three counts. */
+export function repLine(rep: SummaryRep): { pct: number; line: string } {
+  return {
+    pct: pct(rep.checks_done, rep.checks_total),
+    line: `${rep.opening} opening · ${rep.opened} opened · ${rep.late} late`,
+  };
 }

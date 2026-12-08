@@ -10745,3 +10745,291 @@ textarea.pkd-select {
   font-size: var(--text-md);
   color: var(--terra);
 }
+
+/* ── THE ACCOUNT-OPENING CARDS (/reps, 2026-12-08) ───────────────────────────
+   After a PK, three checklists per dealer and the next step under them. The
+   column is a well (wash) holding white cards; the card in force has a
+   graphite edge and its title carries the stroke. Words in the text face,
+   counts and the eyebrow in the figure face. Late is terra, never the yellow. */
+.op-eyebrow {
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.op-fig {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+.op-bar {
+  flex: 1;
+  height: 4px;
+  background: var(--sand);
+}
+.op-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--graphite);
+}
+.op-bar[data-late] > span {
+  background: var(--terra);
+}
+.op-bar-lg {
+  height: 6px;
+}
+.op-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.op-alert {
+  padding: 10px 12px;
+  border-radius: var(--r-tag);
+  background: var(--clay);
+  color: var(--terra-deep);
+  font-size: var(--text-sm);
+}
+.op-offline {
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+
+/* One dealer: its head, three cards, the next step. */
+.op-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px 12px;
+  border-radius: var(--r-tag);
+  background: var(--wash);
+}
+.op-col-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 2px 2px;
+}
+.op-col-name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.op-col-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Give to… sits at the foot of a column that lives inside a sideways scroll:
+   a panel opening downwards would be clipped by it, so it opens upwards, over
+   the column's own cards. */
+.op-col-foot {
+  display: flex;
+  margin-inline-start: -14px;
+}
+.op-col-foot .chipsel-panel {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+
+.op-card,
+.op-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--sand);
+  border-radius: var(--r-tag);
+  background: var(--paper);
+}
+.op-card[data-current] {
+  border-color: var(--graphite);
+}
+.op-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.op-card-title,
+.op-next-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink);
+}
+.op-status {
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.op-card[data-current] .op-status,
+.op-status[data-done] {
+  color: var(--ink);
+}
+.op-card .op-status[data-late] {
+  color: var(--terra-deep);
+}
+.op-items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.op-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 0;
+  border-top: 1px solid var(--sand);
+  font-size: var(--text-md);
+  line-height: 1.35;
+  color: var(--ink);
+  cursor: pointer;
+}
+.op-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--graphite);
+}
+.op-check:has(input:disabled) {
+  cursor: default;
+}
+.op-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.op-check-label[data-done] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.op-note {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--muted);
+}
+.op-note[data-task] {
+  color: var(--graphite);
+}
+.op-note[data-late] {
+  color: var(--terra-deep);
+}
+
+.op-next {
+  gap: 6px;
+  padding-bottom: 12px;
+}
+.op-next-quiet {
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.op-next-step {
+  font-size: var(--text-md);
+  color: var(--ink);
+}
+.op-next-missing {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--terra-deep);
+}
+.op-next .btn-secondary {
+  align-self: flex-start;
+}
+
+/* The desk: the dealers side by side, sideways when they do not fit. */
+.op-board-wrap,
+.op-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.op-board {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.op-board > .op-col {
+  flex: 1 0 300px;
+  min-width: 300px;
+}
+
+/* The phone: the dealers as a row of words, then the one chosen. */
+.op-dealers {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -14px;
+}
+.op-dealers .chip {
+  min-height: 44px;
+  white-space: normal;
+  text-align: left;
+}
+
+/* Everyone: one row per rep. */
+.op-summary {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--rule-strong);
+}
+.op-summary-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(120px, 2fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--sand);
+  text-align: left;
+  color: var(--ink);
+}
+.op-summary-row:hover {
+  box-shadow: var(--hover-bleed);
+  background: var(--wash);
+}
+.op-summary-name {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.op-summary-line {
+  grid-column: 1 / -1;
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+@media (min-width: 768px) {
+  .op-summary-line {
+    grid-column: auto;
+  }
+  .op-summary-row {
+    grid-template-columns: minmax(160px, 1fr) minmax(160px, 2fr) 3.5em minmax(200px, auto);
+  }
+}
+
+/* Start the cards: a dealer search, and for the desk the rep. */
+.op-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.op-start-rep {
+  display: flex;
+  margin-inline-start: -14px;
+}
