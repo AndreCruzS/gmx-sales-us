@@ -30,6 +30,8 @@ update activities set planned_action_id = null
    select id from next_actions where id::text like 'f1000000-%'
  );
 delete from next_actions where id::text like 'f1000000-%';
+-- So would the tasks of an opening the seed's PK started.
+delete from next_actions where opening_item_id is not null;
 
 insert into next_actions (id, org_id, action, owner_id, due_date) values
   ('f9000000-0000-0000-0000-000000000001', :'org_a',
