@@ -7,7 +7,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(47);
 
 create temp table _k (k text primary key, v text);
 grant select, insert on _k to authenticated;
@@ -38,7 +38,7 @@ insert into accounts (id, org_id, name, account_type, state, territory_id, owner
 select ('e5800000-0000-0000-0000-00000000000' || n)::uuid, '11111111-1111-1111-1111-111111111111',
        'T58 Dealer ' || n, 'DEALER', 'NY', 'b0000000-0000-0000-0000-000000000001',
        'c0000000-0000-0000-0000-000000000003', 'EXISTING_RELATIONSHIP'
-  from generate_series(1, 4) n;
+  from generate_series(1, 5) n;
 
 -- Dealer 1 already has its people when the PK lands. Two decision makers:
 -- the older one (Amby) is the evidence.
@@ -259,6 +259,22 @@ select is((select opened_at from account_openings where id = (select v::uuid fro
           null, 'opened_at is cleared');
 
 -- ── Who may tick ────────────────────────────────────────────────────────────
+
+-- An opening with no rep yet (dealer 5): only an admin or a manager ticks it.
+insert into _k select 'op5', private.opening_create(
+  '11111111-1111-1111-1111-111111111111', 'e5800000-0000-0000-0000-000000000005',
+  null, now(), null, null)::text;
+insert into _k select 'portal5', (pg_temp.item('e5800000-0000-0000-0000-000000000005', 'portal_registered')).id::text;
+select is((select owner_id from account_openings where id = (select v::uuid from _k where k = 'op5')),
+          null, 'dealer 5''s opening has no rep');
+select tests.authenticate_as('deon@gmxgroup.com', 'gmx-us');
+select throws_ok($$ select opening_item_set((select v::uuid from _k where k = 'portal5'), true) $$,
+                 '42501', null, 'a rep cannot tick an item of an opening with no rep');
+reset role;
+select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
+select is(opening_item_set((select v::uuid from _k where k = 'portal5'), true) ->> 'origin',
+          'PERSON', 'Bianca (admin) can');
+reset role;
 
 select tests.authenticate_as('deon@gmxgroup.com', 'gmx-us');
 select throws_ok($$ select opening_item_set((select v::uuid from _k where k = 'portal2'), true) $$,
