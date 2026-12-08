@@ -9687,6 +9687,81 @@ textarea.pkd-select {
   background: var(--wash);
   box-shadow: var(--hover-bleed);
 }
+/* The yard the search did not find: its name across, its town and state side by side. */
+.dw-yard-open {
+  align-self: flex-start;
+  margin-top: 10px;
+}
+.dw-yard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 14px 20px;
+  padding: 12px 0 14px;
+  border-top: var(--rule-strong);
+  border-bottom: 1px solid var(--sand);
+}
+.dw-yard-read {
+  min-height: 1.3em;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.dw-yard-error {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+.dw-yard-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+/* A sign piece: its artwork beside its fields, as the prototype had the photo.
+   One picture across the column; on a phone the artwork comes first, in a row. */
+.dw-sign-body {
+  display: grid;
+  gap: 16px 24px;
+  min-width: 0;
+}
+.dw-sign-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+@media (min-width: 720px) {
+  .dw-sign-body {
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: start;
+  }
+  .dw-sign-art .dw-files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Deleting a project: asked under the head, in words, with the code to type. */
+.dw-delete {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 70ch;
+  margin-top: 14px;
+  padding: 14px 0;
+  border-top: var(--rule-strong);
+  border-bottom: 1px solid var(--sand);
+}
+.dw-delete-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.dw-delete-row .dw-link {
+  align-self: center;
+}
+.dw-delete .field {
+  width: 150px;
+  font-family: var(--font-fig);
+}
 
 /* Comments and history */
 .dw-comments,

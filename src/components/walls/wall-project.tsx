@@ -11,16 +11,23 @@
 // step 6 the sign pieces, Production its two services, Shipping the delivery,
 // Installation its day and crew — and every step the documents of its
 // drawers. "Files" in the head lays every document of the wall out at once.
+//
+// An admin archives a project, or DELETES it for good (Gabriela, 7 Dec: a test
+// or a mistake should be able to go, not only be put away). Deleting is asked
+// in words under the head, and done by typing the project's code.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
+  deleteWall,
   fetchComments,
   fetchDetail,
   fetchEvents,
   finishWall,
   updateWall,
 } from "@/lib/walls/data";
+import { deleteTyped, deleteWarning } from "@/lib/walls/delete";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
 import { canFinish, deadlineStanding, isNewWall } from "@/lib/walls/logic";
@@ -57,6 +64,9 @@ export function WallProject({ id }: { id: string }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [showFiles, setShowFiles] = useState(false);
+  // The code as the admin types it, while deleting is being asked; null when it is not.
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -140,6 +150,21 @@ export function WallProject({ id }: { id: string }) {
     }
   }
 
+  // Deleting does not come back to this page: the project is gone, the board is next.
+  async function remove() {
+    if (busy || deleting === null || !deleteTyped(deleting, wall.code)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteWall(wall.id, deleting);
+      await reloadBoard().catch(() => undefined);
+      router.replace("/walls");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The project could not be deleted");
+      setBusy(false);
+    }
+  }
+
   const sub = [
     wall.legacy_label ? `${wall.code} (${wall.legacy_label})` : wall.code,
     wall.parent_name,
@@ -215,6 +240,11 @@ export function WallProject({ id }: { id: string }) {
               {wall.archived_at ? "Restore" : "Archive"}
             </button>
           )}
+          {access.admin && deleting === null && (
+            <button type="button" className="btn-secondary dw-danger" disabled={busy} onClick={() => setDeleting("")}>
+              Delete
+            </button>
+          )}
           {canFinish(wall, steps, access) && (
             <button
               type="button"
@@ -227,6 +257,48 @@ export function WallProject({ id }: { id: string }) {
           )}
         </div>
       </header>
+
+      {access.admin && deleting !== null && (
+        <section className="dw-delete" role="group" aria-label="Delete this project">
+          <p>
+            <strong>
+              Delete {wall.code}, {wall.account_name}, for good?
+            </strong>{" "}
+            {deleteWarning({ documents: fileCount, comments: data.comments.length })} To put it away and keep it,
+            archive it instead.
+          </p>
+          <div className="dw-delete-row">
+            <label className="dw-label" htmlFor="dw-delete-code">
+              Type {wall.code} to delete it
+            </label>
+            <input
+              id="dw-delete-code"
+              type="text"
+              className="field"
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              value={deleting}
+              onChange={(e) => setDeleting(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void remove();
+                if (e.key === "Escape") setDeleting(null);
+              }}
+            />
+            <button
+              type="button"
+              className="btn-secondary dw-danger"
+              disabled={busy || !deleteTyped(deleting, wall.code)}
+              onClick={() => void remove()}
+            >
+              {busy ? "Deleting…" : "Delete for good"}
+            </button>
+            <button type="button" className="dw-link" disabled={busy} onClick={() => setDeleting(null)}>
+              Keep it
+            </button>
+          </div>
+        </section>
+      )}
 
       {error && (
         <p className="dw-error" role="alert">
