@@ -179,6 +179,9 @@ select is(
   (select status::text from wall_steps
     where wall_id = (select id from _w where k = 'a') and step_no = 6),
   'in_progress', 'and completing step 7 leaves it open');
+-- Step 6 is not completed without its print order (9 Dec): said here, tested in file 65.
+select wall_print_order_set((select id from _w where k = 'a'),
+  '{"print_order_no": "1523", "print_expected_on": "2026-12-20"}');
 select wall_step_action((select id from _w where k = 'a'), 6, 'complete');
 select wall_step_action((select id from _w where k = 'a'), 8, 'complete');
 select is(

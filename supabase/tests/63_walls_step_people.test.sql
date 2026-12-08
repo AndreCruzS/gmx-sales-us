@@ -222,6 +222,7 @@ select is(pg_temp.status(pg_temp.w('c'), 7), 'pending', 'and 5 completed with 6 
 select wall_step_action(pg_temp.w('c'), 8, 'skip', 'Picked up at the warehouse');
 select is(pg_temp.status(pg_temp.w('c'), 9), 'pending',
   'skipping a step further on starts nothing while an earlier one is open');
+select wall_print_order_set(pg_temp.w('c'), '{"print_order_no": "1523", "print_expected_on": "2026-12-20"}');
 select wall_step_action(pg_temp.w('c'), 6, 'complete');
 select wall_step_action(pg_temp.w('c'), 7, 'complete');
 select is(pg_temp.status(pg_temp.w('c'), 9), 'in_progress',

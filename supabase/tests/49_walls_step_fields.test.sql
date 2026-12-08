@@ -167,9 +167,9 @@ select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select throws_ok(
   $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a3', 'sent') $$,
   '23514', null, 'a finished wall takes no response');
-select throws_ok(
+select lives_ok(
   $$ select wall_installation_set('fb000000-0000-0000-0000-0000000000a3', '{"installed_by": "Late"}') $$,
-  '23514', null, 'and no installation');
+  'but Installation is still said on it: it happens when it happens (9 Dec)');
 
 reset role;
 select tests.clear_auth();
