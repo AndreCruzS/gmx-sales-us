@@ -7,7 +7,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(44);
 
 create temp table _k (k text primary key, v text);
 grant select, insert on _k to authenticated;
@@ -87,6 +87,21 @@ select is((select row(origin, done_by, evidence_kind, evidence_ref)::text
 select is((pg_temp.item('e5800000-0000-0000-0000-000000000001', 'legend')).evidence_label,
           'contact Leo Legend', 'no title: the name alone');
 select is(pg_temp.events('e5800000-0000-0000-0000-000000000001', 'MARK'), 2, 'two MARK events');
+
+-- ── Two decision makers: an untick re-reads the rules at once ───────────────
+
+insert into _k select 'dm1', (pg_temp.item('e5800000-0000-0000-0000-000000000001', 'decision_maker')).id::text;
+select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select is((select row(r ->> 'origin', r ->> 'evidence_label')::text
+             from opening_item_set((select v::uuid from _k where k = 'dm1'), false) r),
+          row('AUTO', 'contact Zed Later, Owner')::text,
+          'TJ rejects Amby: the item is done again at once, from the second decision maker');
+reset role;
+select is((pg_temp.item('e5800000-0000-0000-0000-000000000001', 'decision_maker')).evidence_ref,
+          'e5820000-0000-0000-0000-000000000003'::uuid, 'its evidence is Zed');
+select is(private.opening_evidence_rejected((select v::uuid from _k where k = 'dm1'),
+                                            'e5820000-0000-0000-0000-000000000001'),
+          true, 'the Amby pair stays rejected');
 
 -- ── Flagging a contact after the opening ────────────────────────────────────
 
