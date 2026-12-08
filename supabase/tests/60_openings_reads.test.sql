@@ -8,7 +8,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(52);
 
 create temp table _k (k text primary key, v text);
 grant select, insert on _k to authenticated;
@@ -206,6 +206,25 @@ select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
 select is(pg_temp.card(opening_board(), 'e6000000-0000-0000-0000-000000000001') -> 'next_step',
           'null'::jsonb, 'a visit due yesterday is no next step');
 
+-- A visit João booked at TJ's dealer: the dealer has a next step, and TJ is
+-- told when, but not what (the task is not his to read).
+reset role;
+insert into next_actions (id, org_id, owner_id, account_id, action, due_date)
+values ('e6020000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111',
+        'c0000000-0000-0000-0000-000000000002', 'e6000000-0000-0000-0000-000000000001',
+        'T60 manager visit', current_date + 3);
+select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select is(pg_temp.card(opening_board(), 'e6000000-0000-0000-0000-000000000001') -> 'next_step',
+          jsonb_build_object('id', 'e6020000-0000-0000-0000-000000000003', 'action', null,
+                             'due_date', current_date + 3, 'due_time', null),
+          'a manager''s visit is TJ''s dealer''s next step: its date, not its text');
+reset role;
+select tests.authenticate_as('joao@gmxgroup.com', 'gmx-us');
+select is(opening_for_account('e6000000-0000-0000-0000-000000000001') -> 'next_step' ->> 'action',
+          'T60 manager visit', 'João reads the text of his own visit');
+reset role;
+select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+
 -- ── Who gets which board ────────────────────────────────────────────────────
 
 select is(pg_temp.mine(opening_board()),
@@ -250,6 +269,20 @@ select is(pg_temp.mine(opening_board()),
           array['e6000000-0000-0000-0000-000000000001', 'e6000000-0000-0000-0000-000000000002',
                 'e6000000-0000-0000-0000-000000000004']::uuid[],
           'Bianca with nobody named gets every opening that has a rep');
+
+-- Eric supports TJ: he reads TJ's board, and nobody else's.
+reset role;
+select tests.authenticate_as('eric@gmxgroup.com', 'gmx-us');
+select is(pg_temp.mine(opening_board('c0000000-0000-0000-0000-000000000003')),
+          array['e6000000-0000-0000-0000-000000000001', 'e6000000-0000-0000-0000-000000000002']::uuid[],
+          'Eric (support for TJ) reads TJ''s board');
+select is(pg_temp.mine(opening_board()),
+          array['e6000000-0000-0000-0000-000000000001', 'e6000000-0000-0000-0000-000000000002']::uuid[],
+          'Eric with nobody named gets the openings of the reps he supports');
+select throws_ok($$ select opening_board('c0000000-0000-0000-0000-000000000004') $$, '42501', null,
+                 'Eric cannot read Deon''s board');
+select throws_ok($$ select opening_board(null, true) $$, '42501', null,
+                 'Eric cannot ask for the openings with no rep');
 
 -- ── The summary ─────────────────────────────────────────────────────────────
 
