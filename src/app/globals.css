@@ -5858,16 +5858,6 @@ input[type="datetime-local"] {
   border-color: var(--accent-strong);
   color: var(--accent-ink);
 }
-/* The card's own padding carries the empty state and the pager; the list
-   brings its own. */
-.reps-board .quiet-col > .t-sub {
-  padding: 2px var(--block-inset) 14px;
-  max-width: 58ch;
-}
-.reps-board .quiet-col > .list {
-  padding: 0 var(--block-inset) 12px;
-}
-
 @media (min-width: 1280px) {
   /* GETTING DEALERS SELLING, same three columns it had on Sales. The rules
      there were written against `.mgr-home > [data-desk="gates"]`, and the
@@ -5876,42 +5866,6 @@ input[type="datetime-local"] {
   .reps-board > [data-desk="hero"] {
     grid-column: 1 / -1;
   }
-  /* Inside the card the rows flatten to ruled lines: a list of cards inside
-     a card is the thing this app spent September removing. */
-  .reps-board [data-desk="followups"] > .list,
-  .reps-board [data-desk="agenda"] > .list,
-  .reps-board [data-desk="quotes"] > .list {
-    gap: 0;
-    padding: 0 var(--block-inset) 4px;
-  }
-  .reps-board [data-desk="followups"] .fu-row,
-  .reps-board [data-desk="agenda"] .fu-row,
-  .reps-board [data-desk="quotes"] .fu-row {
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: transparent;
-    padding: 11px 0;
-    border-top: 1px solid var(--rule);
-  }
-  .reps-board [data-desk="followups"] > .list > li:first-child .fu-row,
-  .reps-board [data-desk="agenda"] > .list > li:first-child .fu-row,
-  .reps-board [data-desk="quotes"] > .list > li:first-child .fu-row {
-    border-top: 0;
-  }
-  /* The arrows sit on the floor of the widget — the pager rule, which is why
-     the card is a flex column (Andre, 2026-10-02). */
-  .reps-board [data-desk="followups"],
-  .reps-board [data-desk="agenda"],
-  .reps-board [data-desk="quotes"] {
-    display: flex;
-    flex-direction: column;
-  }
-}
-/* The pager brings no side padding of its own — it is a widget's floor, and
-   the widget decides where its edges are. */
-.reps-board .fu-pager {
-  padding: 8px var(--block-inset) 12px;
 }
 
 /* THE REPS MENU — Reps · Agenda · Quotes as one board's three readings
@@ -8701,62 +8655,6 @@ textarea.pkd-select {
   .qs-tiles {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  .reps-board > [data-desk="work"] {
-    grid-column: 1 / -1;
-  }
-}
-/* THE WORK AT THE DEALERS — the effort layer above the quote scoreboard
-   (Bianca's spec, 2026-11-24). Same card grammar as the scoreboard. */
-.rw-head {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-.rw-head .chip-row {
-  /* At the right of the head: the last WORD ends at the content edge, as the
-     first one starts at it when the row wraps under the title on a phone. */
-  margin: 0 -14px 0 -18px;
-  padding-inline-end: 0;
-}
-@media (min-width: 900px) {
-  .rw-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.rw-quiet {
-  margin: 0 var(--block-inset);
-  padding-top: 14px;
-  border-top: 1px solid var(--rule);
-}
-.rw-list {
-  margin-top: 8px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-.rw-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--rule);
-}
-.rw-row:first-child {
-  border-top: 0;
-}
-@media (min-width: 900px) {
-  .rw-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 32px;
-  }
-  .rw-row:nth-child(2) {
-    border-top: 0;
-  }
 }
 .qs-quote-line {
   display: block;
@@ -10963,9 +10861,12 @@ textarea.pkd-select {
   overflow-x: auto;
   padding-bottom: 4px;
 }
+/* A column grows to share the desk but stops at a readable measure: one
+   dealer alone must not stretch its check rows across the whole width. */
 .op-board > .op-col {
   flex: 1 0 300px;
   min-width: 300px;
+  max-width: 380px;
 }
 
 /* The phone: the dealers as a row of words, then the one chosen. */
@@ -11042,14 +10943,44 @@ textarea.pkd-select {
   gap: 12px;
   min-width: 0;
 }
+/* A rep's totals, one line as the mockup has it: the figure with the yellow
+   stroke, a bar that stops at a readable length, then the counts. */
 .op-totals {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.op-totals-pct {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--ink);
+  box-shadow: inset 0 -0.32em 0 var(--signal);
+}
+.op-totals-bar {
+  flex: 1 1 240px;
+  max-width: 420px;
+  height: 8px;
 }
 .op-totals-line {
   font-size: var(--text-sm);
   color: var(--graphite);
+}
+/* The board's head: a strong rule, the section's name, the legend beside. */
+.op-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-top: 12px;
+  border-top: var(--rule-strong);
+}
+.op-head > .t-title {
+  margin: 0;
 }
 .op-start-link {
   align-self: flex-start;
