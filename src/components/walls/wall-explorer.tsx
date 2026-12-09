@@ -7,11 +7,14 @@
 //   the folders     of the place, first; a tap goes in
 //   the documents   of the place, as the grid always was, or as a list
 //   the buttons     add files, add a folder (it keeps its folders), new folder
-//   Select          tick documents and folders, then move or download them
+//   Select          tick documents and folders, then move, download or
+//                   REMOVE them (9 Dec, after Alex removed five one by one)
 //
 // A drawer with NO folder looks as it always did, plus "New folder" beside its
-// buttons: the path line, Select and the grid/list choice appear with the
-// first folder.
+// buttons: the path line and the grid/list choice appear with the first
+// folder. Select shows where there is a folder, and also in a drawer without
+// one once it holds two documents, for whoever may add to it: that is where
+// several were left to be removed.
 //
 // Removing a folder removes what is in it, after a question that says how
 // much (Alex, 9 Dec: a folder taken away that left its pictures behind read as
@@ -32,7 +35,13 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { createWallFolder, deleteWallFolder, moveToWallFolder, renameWallFolder } from "@/lib/walls/data";
+import {
+  createWallFolder,
+  deleteWallFolder,
+  deleteWallSelection,
+  moveToWallFolder,
+  renameWallFolder,
+} from "@/lib/walls/data";
 import type { WallDocument } from "@/lib/walls/files";
 import {
   canFile,
@@ -42,6 +51,8 @@ import {
   folderChoices,
   folderNameError,
   folderTrail,
+  livePicks,
+  pickedContents,
   subtreeIds,
   zipItems,
 } from "@/lib/walls/folders";
@@ -142,6 +153,8 @@ export function WallExplorer({
   const [name, setName] = useState("");
   const [moving, setMoving] = useState<null | { docs: string[]; folders: string[] }>(null);
   const [asking, setAsking] = useState(false);
+  /** The question before what is ticked is removed. */
+  const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -169,6 +182,7 @@ export function WallExplorer({
       return next;
     });
   const stopSelecting = () => {
+    setRemoving(false);
     setSelecting(false);
     setPicked(new Set());
   };
@@ -212,8 +226,11 @@ export function WallExplorer({
       setMoving(null);
       stopSelecting();
     });
-  const pickedDocs = [...picked].filter((k) => k.startsWith("d:")).map((k) => k.slice(2));
-  const pickedFolders = [...picked].filter((k) => k.startsWith("f:")).map((k) => k.slice(2));
+  // Only the ticks that still point at something: one may have been removed on another screen.
+  const live = livePicks(picked, docs, folders);
+  const pickedDocs = live.docs;
+  const pickedFolders = live.folders;
+  const pickedCount = pickedDocs.length + pickedFolders.length;
   /** What a drag carries: the ticked things when the one dragged is among them, else that one alone. */
   const carried = (key: string) =>
     selecting && picked.has(key)
@@ -251,11 +268,17 @@ export function WallExplorer({
 
   // ── What a download holds ──
   const underOpen = at ? docs.filter((d) => d.current.folder_id && subtreeIds(folders, at).has(d.current.folder_id)) : docs;
-  const pickedUnder = new Set<string>();
-  for (const id of pickedFolders) for (const x of subtreeIds(folders, id)) pickedUnder.add(x);
-  const pickedAll = docs.filter(
-    (d) => pickedDocs.includes(d.docId) || (d.current.folder_id && pickedUnder.has(d.current.folder_id)),
-  );
+  // What goes with what is ticked: the documents ticked, and everything in the folders ticked.
+  const pickedGo = pickedContents(folders, docs, pickedDocs, pickedFolders);
+  const pickedAll = pickedGo.docs;
+  const pickedWords = [
+    pickedAll.length ? counted(pickedAll.length, "document") : "",
+    pickedGo.folderCount ? counted(pickedGo.folderCount, "folder") : "",
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  // Select: where there is a folder; in a drawer without one, once there are several documents to act on.
+  const canSelect = has || (organise && docs.length >= 2);
 
   const folderTile = (f: WallFolder) => {
     const key = `f:${f.id}`;
@@ -323,7 +346,7 @@ export function WallExplorer({
               </button>
             </span>
           )}
-          {has && (
+          {canSelect && (
             <button
               type="button"
               className="dw-link"
@@ -461,12 +484,12 @@ export function WallExplorer({
 
       {selecting && (
         <div className="dw-select-bar" role="group" aria-label="What is ticked">
-          <span className="dw-select-n">{picked.size} ticked</span>
-          {organise && (
+          <span className="dw-select-n">{pickedCount} ticked</span>
+          {organise && has && (
             <button
               type="button"
               className="dw-link"
-              disabled={busy || picked.size === 0}
+              disabled={busy || pickedCount === 0}
               onClick={() => setMoving({ docs: pickedDocs, folders: pickedFolders })}
             >
               Move to…
@@ -478,12 +501,65 @@ export function WallExplorer({
             items={zipItems(pickedAll, folders, at)}
             label="Download"
           />
-          {picked.size > 0 && (
-            <button type="button" className="dw-link" onClick={() => setPicked(new Set())}>
+          {organise && (
+            <button
+              type="button"
+              className="dw-link"
+              disabled={busy || pickedCount === 0}
+              onClick={() => {
+                setError(null);
+                setRemoving(true);
+              }}
+            >
+              Remove
+            </button>
+          )}
+          {pickedCount > 0 && (
+            <button
+              type="button"
+              className="dw-link"
+              onClick={() => {
+                setPicked(new Set());
+                setRemoving(false);
+              }}
+            >
               Clear
             </button>
           )}
         </div>
+      )}
+
+      {selecting && removing && pickedCount > 0 && (
+        <p className="dw-folder-ask" role="group" aria-label="Remove what is ticked">
+          <span>
+            Remove what is ticked? The {pickedWords} {pickedAll.length + pickedGo.folderCount === 1 ? "is" : "are"}{" "}
+            removed for good, every version, and cannot be brought back.
+            {pickedFolders.length > 0 && " A folder goes with everything in it."}
+          </span>
+          <button
+            type="button"
+            className="dw-link dw-danger"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await deleteWallSelection(
+                  wall.id,
+                  kind,
+                  pickedDocs,
+                  pickedFolders,
+                  pickedAll.length,
+                  pickedGo.folderCount,
+                );
+                stopSelecting();
+              })
+            }
+          >
+            Yes, remove {pickedWords}
+          </button>
+          <button type="button" className="dw-link" disabled={busy} onClick={() => setRemoving(false)}>
+            Keep them
+          </button>
+        </p>
       )}
 
       {docs.length === 0 && !compact && !has && <p className="t-hint">Nothing here yet.</p>}

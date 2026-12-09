@@ -686,6 +686,33 @@ export async function unapproveChecklist(fileId: string): Promise<void> {
   must(await db().rpc("wall_checklist_unapprove", { p_file_id: fileId }));
 }
 
+/**
+ * Removes what is ticked in a drawer: the documents (every version) and the
+ * folders, each with what is in it. `docs` and `folders` are how many of each
+ * go in all, as the screen counted them: if what is ticked is something else
+ * by now, the database removes nothing.
+ */
+export async function deleteWallSelection(
+  wallId: string,
+  kind: WallFileKind,
+  docIds: string[],
+  folderIds: string[],
+  docs: number,
+  folders: number,
+): Promise<void> {
+  const paths = must(
+    await db().rpc("wall_selection_delete", {
+      p_wall_id: wallId,
+      p_kind: kind,
+      p_doc_ids: docIds,
+      p_folder_ids: folderIds,
+      p_docs: docs,
+      p_folders: folders,
+    }),
+  ) as string[];
+  await dropObjects(paths ?? []).catch(() => undefined);
+}
+
 /** Takes ONE version away; the document's other versions stay. */
 export async function removeWallFile(fileId: string): Promise<void> {
   const paths = must(await db().rpc("wall_file_remove", { p_file_id: fileId })) as string[];

@@ -11,6 +11,8 @@ import {
   folderTrail,
   groupByFolder,
   keyedOnce,
+  livePicks,
+  pickedContents,
   subtreeIds,
   zipItems,
 } from "../folders";
@@ -221,6 +223,39 @@ describe("keyedOnce", () => {
     expect(await get("a")).toBe("a");
     expect(await get("a")).toBe("a");
     expect(calls).toBe(2);
+  });
+});
+
+describe("pickedContents — what goes with what is ticked", () => {
+  it("is the ticked documents and everything under the ticked folders, each once", () => {
+    // f1 at the top, f2 and f5 in Option A, f3 in Night (under Option 2), f4 in Lobby
+    const got = pickedContents(folders, docs, ["f1", "f2"], ["o2"]);
+    expect(got.docs.map((d) => d.docId)).toEqual(["f1", "f2", "f3"]);
+    expect(got.folderCount).toBe(2);
+  });
+
+  it("does not count twice a document ticked AND inside a ticked folder", () => {
+    const got = pickedContents(folders, docs, ["f4"], ["lobby"]);
+    expect(got.docs.map((d) => d.docId).sort()).toEqual(["f2", "f3", "f4", "f5"]);
+    expect(got.folderCount).toBe(5);
+  });
+
+  it("is nothing for nothing ticked", () => {
+    expect(pickedContents(folders, docs, [], [])).toEqual({ docs: [], folderCount: 0 });
+  });
+});
+
+describe("livePicks — the ticks that still point at something", () => {
+  it("keeps the ticks of documents and folders that are still there", () => {
+    expect(livePicks(new Set(["d:f1", "d:gone", "f:lobby", "f:removed"]), docs, folders)).toEqual({
+      docs: ["f1"],
+      folders: ["lobby"],
+    });
+  });
+
+  it("drops the tick of a document that cannot be filed (it is on a sign piece)", () => {
+    const onPiece = documents([file("p1", "Logo.png", null, { kind: "signage_art", signage_item_id: "piece-1" })]);
+    expect(livePicks(new Set(["d:p1"]), onPiece, [])).toEqual({ docs: [], folders: [] });
   });
 });
 
