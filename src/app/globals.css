@@ -10499,6 +10499,65 @@ textarea.pkd-select {
   font-size: var(--text-sm);
   color: var(--muted);
 }
+/* A PDF, whole: its pages one under the other, as wide as the column, in a
+   place that scrolls by itself so the name and the versions stay in reach. */
+.dw-doc-stage[data-pdf] {
+  justify-content: flex-start;
+}
+.dw-pdf {
+  align-self: stretch;
+  display: grid;
+  gap: 12px;
+  max-height: 62dvh;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dw-pdf:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.dw-pdf-page {
+  position: relative;
+  width: 100%;
+  background-color: #fff;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  box-shadow: 0 0 0 1px var(--sand);
+}
+.dw-pdf-page canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.dw-pdf-at {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  padding: 2px 8px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  font-size: var(--text-xs);
+  color: var(--ink);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.dw-pdf-at b {
+  font-family: var(--font-fig);
+  font-weight: inherit;
+}
+.dw-pdf-short {
+  padding: 10px 56px 0;
+  text-align: center;
+}
+/* Over a page of type, not over a photograph: the two counts sit on paper. */
+.dw-pdf-at,
+.dw-doc-stage[data-pdf] .dw-doc-count {
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--sand);
+}
 /* Walking the drawer: an arrow at each side of the picture, the place below
    it. An arrow at the end of the drawer stays where it is, faded. */
 .dw-doc-step {
@@ -10671,6 +10730,13 @@ textarea.pkd-select {
   }
   .dw-doc-stage img {
     max-height: calc(100dvh - 28px);
+  }
+  .dw-pdf {
+    max-height: calc(100dvh - 28px);
+  }
+  /* Room for the line above a first page that stands in for the whole file. */
+  .dw-doc-stage[data-pdf] > img {
+    max-height: calc(100dvh - 84px);
   }
   .dw-doc-side {
     border-left: 1px solid var(--sand);
@@ -11382,4 +11448,49 @@ textarea.pkd-select {
 }
 .op-date-cancel {
   min-height: 44px;
+}
+
+/* ── THE WAYS OUT OF THE CARDS, AND THE HELP PAGE (2026-12-08) ───────────────
+   Under the title of the cards screen: the rep's day and "How this works".
+   Words, 44px tall for a thumb. */
+.op-head-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.op-head-links > a,
+.back-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+/* The help page is prose: the text face throughout, a measure a phone and a
+   desk both read well, the eyebrow over each card in the figure face. */
+.help-page,
+.navbar ~ main > article.help-page {
+  max-width: 62ch;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--ink-primary);
+}
+.help-lead {
+  margin-top: 8px;
+  color: var(--ink-secondary);
+}
+.help-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: var(--rule-strong);
+}
+.help-part > .t-section {
+  font-size: var(--text-title);
+}
+.help-part ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 18px;
+  list-style: disc;
 }
