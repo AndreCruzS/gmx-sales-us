@@ -14,7 +14,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(39);
 
 delete from wall_events
  where wall_id = 'fb000000-0000-0000-0000-0000000000a1'
@@ -24,7 +24,8 @@ insert into storage.objects (bucket_id, name)
 select 'walls', '11111111-1111-1111-1111-111111111111/fb000000-0000-0000-0000-0000000000a1/' || v.id || '/original.' || v.ext
 from (values
   ('fd680000-0000-0000-0000-000000000001', 'xlsx'), ('fd680000-0000-0000-0000-000000000002', 'xlsx'),
-  ('fd680000-0000-0000-0000-000000000003', 'png'), ('fd680000-0000-0000-0000-000000000004', 'xlsx')
+  ('fd680000-0000-0000-0000-000000000003', 'png'), ('fd680000-0000-0000-0000-000000000004', 'xlsx'),
+  ('fd680000-0000-0000-0000-000000000005', 'xlsx'), ('fd680000-0000-0000-0000-000000000006', 'xlsx')
 ) as v(id, ext);
 
 -- A checklist on the FINISHED wall.
@@ -134,6 +135,22 @@ select ok(
   (select approved_at is not null from wall_files where id = 'fd680000-0000-0000-0000-000000000001'),
   'the version before it keeps the approval it had');
 
+-- A second checklist, replaced before anybody said yes to its first version.
+select wall_file_add('fd680000-0000-0000-0000-000000000005', 'fb000000-0000-0000-0000-0000000000a1',
+  'checklist', null, 'Signs.xlsx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 10, 'xlsx', false, null, null);
+select wall_file_add('fd680000-0000-0000-0000-000000000006', 'fb000000-0000-0000-0000-0000000000a1',
+  'checklist', null, 'Signs rev.xlsx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 10, 'xlsx', false, null, null,
+  'fd680000-0000-0000-0000-000000000005');
+select throws_ok(
+  $$ select wall_checklist_approve('fd680000-0000-0000-0000-000000000005', 'Alexandra') $$,
+  '23514', 'A newer version of this checklist was added: approve that one',
+  'a version that was replaced is not what gets approved');
+select is(
+  (select approved_at from wall_files where id = 'fd680000-0000-0000-0000-000000000005'),
+  null::timestamptz, 'and it stays not approved');
+
 reset role;
 select tests.authenticate_as('alexm@maximowood.com', 'gmx-us');
 select lives_ok(
@@ -152,6 +169,12 @@ select tests.authenticate_as('david@installer.test', 'gmx-us');
 select throws_ok(
   $$ select wall_checklist_unapprove('fd680000-0000-0000-0000-000000000002') $$,
   '42501', null, 'another team takes no approval back');
+
+reset role;
+select tests.authenticate_as('alex@acme.test', 'acme-test');
+select throws_ok(
+  $$ select wall_checklist_unapprove('fd680000-0000-0000-0000-000000000002') $$,
+  '42501', null, 'nor does the other organisation''s admin');
 
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
@@ -177,6 +200,12 @@ select tests.authenticate_as('alexm@maximowood.com', 'gmx-us');
 select throws_ok(
   $$ select wall_checklist_approve('fd680000-0000-0000-0000-0000000000a3', 'Alex Mattos') $$,
   '23514', null, 'a finished wall records no approval');
+select throws_ok(
+  $$ select wall_checklist_unapprove('fd680000-0000-0000-0000-0000000000a3') $$,
+  '23514', null, 'and takes none back');
+select throws_ok(
+  $$ select wall_file_move('fd680000-0000-0000-0000-000000000002', 'marketing') $$,
+  '23514', null, 'a checklist is not moved to another drawer');
 
 -- ── What the table holds, and who may call what ──────────────────────────────
 

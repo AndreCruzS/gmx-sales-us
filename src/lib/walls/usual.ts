@@ -35,8 +35,11 @@ export const USUAL: Record<string, Usual[]> = {
   renderings: [{ what: "a technical drawing or sketch", has: (d) => hasFile(d, "drawing") }],
   marketing: [
     { what: "marketing material", has: (d) => hasFile(d, "marketing", "final_marketing") },
-    // Marketing's last check, written down and said yes to (Alex, 9 Dec).
-    { what: "the checklist approved", has: (d) => checklistApproved(d.files) },
+    // Marketing's last check, written down and said yes to (Alex, 9 Dec): two
+    // things, so a project with no checklist is asked for one, not for an
+    // approval there is nothing to give.
+    { what: "a checklist", has: (d) => hasFile(d, "checklist") },
+    { what: "the checklist approved", has: (d) => !hasFile(d, "checklist") || checklistApproved(d.files) },
   ],
   takeoff: [
     { what: "a take-off file", has: (d) => hasFile(d, "takeoff") },
