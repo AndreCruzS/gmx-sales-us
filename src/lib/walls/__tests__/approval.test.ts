@@ -57,8 +57,19 @@ describe("the rounds of Dealer Approval", () => {
     expect(waitingRound([changes])).toBeNull();
     expect(lastRound([waiting, changes, replaced])?.round_no).toBe(3);
     expect(lastRound([])).toBeNull();
-    expect(approvedRound([changes, approved, round(5, { answer: "changes", answered_at: "x" })])?.round_no).toBe(4);
+    expect(approvedRound([changes, approved])?.round_no).toBe(4);
     expect(approvedRound([changes, waiting])).toBeNull();
+  });
+
+  it("an approval stands only while nothing after it reopened the question", () => {
+    const again = round(5, { answer: "changes", answered_at: "2026-12-06T10:00:00Z" });
+    // The dealer changed his mind, or was sent something new: nothing is approved now.
+    expect(approvedRound([changes, approved, again])).toBeNull();
+    expect(approvedRound([approved, round(5)])).toBeNull();
+    // A round that was replaced or withdrawn asked nothing the dealer answered.
+    expect(approvedRound([approved, round(5, { answer: "replaced", answered_at: "x" })])?.round_no).toBe(4);
+    expect(approvedRound([approved, round(5, { answer: "withdrawn", answered_at: "x" })])?.round_no).toBe(4);
+    expect(approvedRound([approved, again, round(6, { answer: "approved", answered_at: "y" })])?.round_no).toBe(6);
   });
 
   it("a request for changes stands until something is sent again", () => {
@@ -73,6 +84,7 @@ describe("the rounds of Dealer Approval", () => {
     expect(roundAnswerLabel(approved)).toBe("Approved");
     expect(roundAnswerLabel(changes)).toBe("Changes requested");
     expect(roundAnswerLabel(replaced)).toBe("Sent again before an answer");
+    expect(roundAnswerLabel(round(9, { answer: "withdrawn" }))).toBe("No answer: the step was skipped");
   });
 });
 
@@ -112,6 +124,22 @@ describe("approvedView — what Marketing's steps see", () => {
     expect(view.round).toBeNull();
     expect(view.docs.map((d) => d.current.id)).toEqual(["a2", "b1"]);
     expect(view.addedSince).toBe(0);
+  });
+  it("counts a version uploaded after the sending though before the answer: it is not what was approved", () => {
+    const early = file("a2", { doc_id: "a", version_no: 2, created_at: "2026-12-04T10:00:00Z" });
+    expect(approvedView([approved], [lobby, early]).addedSince).toBe(1);
+  });
+  it("counts nothing when the round holds the files as they stand, whenever they were uploaded", () => {
+    const held = round(1, { answer: "approved", answered_at: "2026-12-05T10:00:00Z", files: [sent(lobby2), sent(late)] });
+    expect(approvedView([held], [lobby, lobby2, late]).addedSince).toBe(0);
+  });
+  it("says so when an approval was opened again: the newest renderings, not approved, and which round it was", () => {
+    const again = round(2, { answer: "changes", answered_at: "2026-12-08T10:00:00Z", words: "No" });
+    const view = approvedView([approved, again], [lobby, lobby2]);
+    expect(view.approved).toBe(false);
+    expect(view.reopened?.round_no).toBe(1);
+    expect(view.docs.map((d) => d.current.id)).toEqual(["a2"]);
+    expect(approvedView([round(1)], [lobby]).reopened).toBeNull();
   });
   it("is empty where there is no rendering at all", () => {
     expect(approvedView([], [drawing]).docs).toEqual([]);

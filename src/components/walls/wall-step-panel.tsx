@@ -138,9 +138,6 @@ export function WallStepPanel({
       await fn();
       setSkipping(false);
       setReason("");
-      setConfirming(false);
-      setAsking(false);
-      setWords("");
     } catch (e) {
       onError(e instanceof Error ? e.message : "That did not go through");
     } finally {
@@ -153,6 +150,8 @@ export function WallStepPanel({
   /** Closes the step by its own act: completed, or sent for approval. */
   const close = () =>
     run(async () => {
+      // The word before completing was answered by this click, whatever follows.
+      setConfirming(false);
       if (act === "send") await sendForApproval(wall.id);
       else await stepAction(wall.id, step.step_no, "complete");
       // Completing the shipping step tells the people involved (Gabi, 3 Dec).
@@ -357,8 +356,12 @@ export function WallStepPanel({
             e.preventDefault();
             void run(async () => {
               await answerApproval(wall.id, "changes", words);
-              // The request is recorded either way; when the e-mail does not
-              // go, the page says why.
+              // Recorded: the form closes HERE, not after the e-mail — when
+              // the e-mail does not go the page says why, and the step no
+              // longer takes an answer. (Had the recording failed, the words
+              // would still be in the form.)
+              setAsking(false);
+              setWords("");
               await sendStepMail(wall.id, null, "changes").catch((err: unknown) => {
                 throw new Error(
                   `The request is recorded, but the e-mail was not sent: ${

@@ -10,7 +10,6 @@
 // or removed afterwards. What is here reads the rounds for the screens.
 
 import { documents, type WallDocument } from "./files";
-import { addedSince } from "./steps";
 import type { WallFile, WallRound } from "./types";
 
 const byNo = (a: WallRound, b: WallRound) => a.round_no - b.round_no;
@@ -25,8 +24,23 @@ export function lastRound(rounds: readonly WallRound[]): WallRound | null {
   return [...rounds].sort(byNo).at(-1) ?? null;
 }
 
-/** The round that was approved last. */
+/** A round the dealer was never asked to answer: sent again first, or the step skipped. */
+const unasked = (r: WallRound) => r.answer === "replaced" || r.answer === "withdrawn";
+
+/**
+ * The round whose approval STANDS: the newest round the dealer was asked
+ * about, when its answer is "approved". An approval followed by a request for
+ * changes, or by a round still waiting, stands no more — the dealer changed
+ * his mind, or is looking at something new.
+ */
 export function approvedRound(rounds: readonly WallRound[]): WallRound | null {
+  const last = [...rounds].sort(byNo).reverse().find((r) => !unasked(r));
+  return last?.answer === "approved" ? last : null;
+}
+
+/** The round that was approved before the question was opened again, if that is how things stand. */
+export function reopenedApproval(rounds: readonly WallRound[]): WallRound | null {
+  if (approvedRound(rounds)) return null;
   return [...rounds].sort(byNo).reverse().find((r) => r.answer === "approved") ?? null;
 }
 
@@ -47,6 +61,8 @@ export function roundAnswerLabel(round: Pick<WallRound, "answer">): string {
       return "Changes requested";
     case "replaced":
       return "Sent again before an answer";
+    case "withdrawn":
+      return "No answer: the step was skipped";
     default:
       return "Waiting for the dealer";
   }
@@ -69,32 +85,37 @@ export function roundView(round: Pick<WallRound, "files">, files: readonly WallF
 }
 
 /**
- * WHAT MARKETING'S STEPS SEE at their top. With a round approved: that
- * round's renderings, and how many documents got a file after the approval
- * (those are not what the dealer approved). With none approved — a project
- * brought over, or Dealer Approval skipped — the newest renderings, said to
- * be not approved in the module.
+ * WHAT MARKETING'S STEPS SEE at their top. With an approval that stands: that
+ * round's renderings, and how many rendering documents are NOT as that round
+ * sent them — a new document, or a newer version, whenever it was uploaded
+ * (a V2 that arrived between the sending and the answer is not what the
+ * dealer approved either). With none standing — a project brought over,
+ * Dealer Approval skipped, or an approval opened again (`reopened` says which
+ * round) — the newest renderings, said to be not approved.
  */
 export function approvedView(
   rounds: readonly WallRound[],
   files: readonly WallFile[],
-): { docs: WallDocument[]; approved: boolean; round: WallRound | null; gone: string[]; addedSince: number } {
+): {
+  docs: WallDocument[];
+  approved: boolean;
+  round: WallRound | null;
+  reopened: WallRound | null;
+  gone: string[];
+  addedSince: number;
+} {
   const round = approvedRound(rounds);
+  const now = documents(files.filter((f) => f.kind === "rendering"));
   if (!round) {
-    return {
-      docs: documents(files.filter((f) => f.kind === "rendering")),
-      approved: false,
-      round: null,
-      gone: [],
-      addedSince: 0,
-    };
+    return { docs: now, approved: false, round: null, reopened: reopenedApproval(rounds), gone: [], addedSince: 0 };
   }
-  const view = roundView(round, files);
+  const sent = new Set(round.files.map((f) => f.file_id));
   return {
-    ...view,
+    ...roundView(round, files),
     approved: true,
     round,
-    addedSince: addedSince([...files], ["rendering"], round.answered_at),
+    reopened: null,
+    addedSince: now.filter((d) => !sent.has(d.current.id)).length,
   };
 }
 

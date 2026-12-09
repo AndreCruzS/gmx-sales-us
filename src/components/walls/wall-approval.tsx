@@ -160,7 +160,7 @@ export function WallRounds({ rounds, files }: { rounds: WallRound[]; files: Wall
           const gone = roundView(r, files).gone;
           const sent = `Sent ${shortDate(r.sent_at)}${r.sent_by ? ` by ${personName(r.sent_by, people)}` : ""}`;
           const answered =
-            r.answered_at && r.answer !== "replaced"
+            r.answered_at && r.answer !== "replaced" && r.answer !== "withdrawn"
               ? ` · answered ${shortDate(r.answered_at)} by ${personName(r.answered_by, people)}`
               : "";
           return (
@@ -220,8 +220,15 @@ export function WallApproved({ wall, detail, stepKey }: { wall: WallInfo; detail
           Approved by the dealer in round {view.round.round_no}, recorded {shortDate(view.round.answered_at)} by{" "}
           {personName(view.round.answered_by, people)}.
           {view.addedSince > 0 &&
-            ` ${plural(view.addedSince, "rendering")} added or replaced since: not what the dealer approved.`}
+            ` ${plural(view.addedSince, "rendering")} in the drawer ${
+              view.addedSince === 1 ? "is" : "are"
+            } newer than what was sent: not what the dealer approved.`}
           {view.gone.length > 0 && ` Approved and removed since: ${view.gone.join(", ")}.`}
+        </p>
+      ) : view.reopened ? (
+        <p className="t-hint">
+          The dealer&rsquo;s approval of round {view.reopened.round_no} was opened again: these are the newest
+          renderings, not approved ones.
         </p>
       ) : (
         view.docs.length > 0 && (
@@ -234,7 +241,7 @@ export function WallApproved({ wall, detail, stepKey }: { wall: WallInfo; detail
       <div className="dw-drawers dw-inherit-drawers">
         <Shown
           wall={wall}
-          title={view.approved ? "Approved renderings" : "Renderings · not approved in the module"}
+          title={view.approved ? "Approved renderings" : "Renderings · not approved"}
           docs={view.docs}
           zip={view.approved ? "approved renderings" : "renderings"}
         />

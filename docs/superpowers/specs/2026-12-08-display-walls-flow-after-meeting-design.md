@@ -433,6 +433,36 @@ old step rows are kept aside so it can be put back.
     have the newcomer told.
 17. (Built.) The account search also returns the account's street, for the
     store's address to start from; the project page already shows it.
+18. (Built, Delivery 3.) While Dealer Approval is not closed, step 2 is closed
+    only by "Send for approval"; once the dealer answered, or an admin skipped
+    the asking (no dealer to ask), step 2 is completed like any step.
+19. (Built.) An answer recorded when no round waits (an admin started or
+    reopened step 3) records a round on the spot from the renderings there
+    are; with no rendering it is refused and an admin may skip.
+20. (Built.) An approval stands only while nothing after it reopened the
+    question: after a later "changes requested", or with a newer round still
+    waiting, Marketing's steps say the approval was opened again and show the
+    newest renderings as not approved.
+21. (Built.) "Added since" on Marketing's steps counts every rendering that is
+    not as the approved round sent it, whenever it was uploaded.
+22. (Built.) Skipping Dealer Approval with a round waiting marks that round
+    "No answer: the step was skipped".
+23. (Built.) The owner is put with Dealer Approval when the project is
+    started, and when an owner is named while that step is not closed; her
+    "the project is yours" e-mail says so and counts as telling her.
+24. (Built.) Whoever may write step 1 writes every surface: the split between
+    Architecture's surfaces and Sales' own went with the old step 2.
+25. (Built.) The conversion: a renderings step that had been SKIPPED leaves
+    Dealer Approval skipped for the same reason; a dealer response marked
+    before its renderings were uploaded (production's DW-013, by a minute)
+    brings the renderings there are into its round; an approved project whose
+    renderings step was still open (DW-017) gets its next step started, as
+    the rule would have done — nobody is e-mailed for that one, so Marketing
+    is told by hand; the line "the steps were reorganised" does not count as
+    a project's last change.
+26. (Open, for Andre.) "Send for approval" asks first when the project has no
+    technical drawing. Production has none today, so it asks every time until
+    the team starts uploading them; say if that word should go.
 
 ## Rolling out
 

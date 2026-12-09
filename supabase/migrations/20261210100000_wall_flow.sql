@@ -37,8 +37,9 @@ create table public.wall_approval_rounds (
   -- file_name}]. A snapshot, so a rendering removed or replaced afterwards
   -- does not change what the dealer was shown.
   files        jsonb not null default '[]'::jsonb check (jsonb_typeof(files) = 'array'),
-  -- Null while the dealer has not answered. "replaced": sent again before an answer.
-  answer       text check (answer in ('approved', 'changes', 'replaced')),
+  -- Null while the dealer has not answered. "replaced": sent again before an
+  -- answer. "withdrawn": Dealer Approval was skipped while it waited.
+  answer       text check (answer in ('approved', 'changes', 'replaced', 'withdrawn')),
   answered_at  timestamptz,
   answered_by  uuid references public.memberships (id),
   -- The dealer's words: required for "changes" by the function that records
@@ -454,6 +455,12 @@ begin
     update public.wall_steps
        set status = 'skipped', finished_at = now(), finished_by = v_me, skip_reason = v_reason
      where id = s.id;
+    -- Dealer Approval skipped with a round waiting: nobody will answer it.
+    if p_step_no is not distinct from private.wall_step_no(w.org_id, 'approval') then
+      update public.wall_approval_rounds
+         set answer = 'withdrawn', answered_at = now(), answered_by = v_me
+       where wall_id = w.id and answer is null;
+    end if;
     perform private.wall_log(w.id, p_step_no, 'step_skipped',
                              jsonb_build_object('reason', v_reason));
     perform private.wall_advance(w.id, p_step_no);
@@ -1306,9 +1313,11 @@ begin
          added_at = least(public.wall_step_people.added_at, excluded.added_at);
   delete from public.wall_step_people p where p.org_id = p_org and p.step_no = 2;
   update public.wall_step_people p set step_no = 2 where p.org_id = p_org and p.step_no = 3;
-  -- The owner is with Dealer Approval while it is not closed.
-  insert into public.wall_step_people (org_id, wall_id, step_no, membership_id)
-  select x.org_id, x.id, 3, x.owner_id
+  -- The owner is with Dealer Approval while it is not closed. Old news, as
+  -- the people carried over on 8 Dec were: she is owed no e-mail for it, and
+  -- is told when the step starts.
+  insert into public.wall_step_people (org_id, wall_id, step_no, membership_id, told_at)
+  select x.org_id, x.id, 3, x.owner_id, now()
     from public.walls x
     join public.wall_steps s on s.wall_id = x.id and s.step_no = 3
    where x.org_id = p_org and x.owner_id is not null

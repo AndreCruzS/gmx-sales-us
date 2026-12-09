@@ -16,7 +16,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(115);
+select plan(117);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -394,6 +394,24 @@ select is(
   array['replaced', '(waiting)'], 'the round it replaces says so; one round waits');
 select is(pg_temp.three(pg_temp.w('c')), 'CCI', 'Dealer Approval is still in progress');
 
+-- Skipped with a round waiting: nobody will answer that round, and it says so.
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
+select wall_step_action(pg_temp.w('c'), 3, 'skip', 'The dealer left it to us');
+reset role;
+select is(
+  (select array_agg(coalesce(answer, '(waiting)') order by round_no)
+     from wall_approval_rounds where wall_id = pg_temp.w('c')),
+  array['replaced', 'withdrawn'], 'skipping Dealer Approval withdraws the round that waited');
+select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
+select wall_step_action(pg_temp.w('c'), 3, 'reopen');
+select wall_approval_answer(pg_temp.w('c'), 'approved', null);
+reset role;
+select is(
+  (select array_agg(coalesce(answer, '(waiting)') order by round_no)
+     from wall_approval_rounds where wall_id = pg_temp.w('c')),
+  array['replaced', 'withdrawn', 'approved'],
+  'reopened and answered, the answer is a round of its own, not the one that was withdrawn');
+
 -- ── No dealer to ask ─────────────────────────────────────────────────────────
 
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
@@ -722,8 +740,8 @@ select is(
                     (removed_at is null) || ':' || (told_at is not null)
                     order by step_no, membership_id)
      from wall_step_people where wall_id = pg_temp.x('x2')),
-  array['1:04:true:true', '1:21:true:false', '2:22:true:true', '3:03:true:false'],
-  'both old steps'' people are with step 1 (told once is told), Design keeps its own, the owner is with Dealer Approval');
+  array['1:04:true:true', '1:21:true:false', '2:22:true:true', '3:03:true:true'],
+  'both old steps'' people are with step 1 (told once is told), Design keeps its own, the owner is with Dealer Approval — old news, so she is owed no e-mail for it');
 select is(
   (select count(*) from wall_step_people where wall_id = pg_temp.x('x7') and step_no = 3
       and membership_id = 'c0000000-0000-0000-0000-000000000003' and removed_at is null),

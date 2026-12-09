@@ -257,8 +257,9 @@ export interface WallRound {
   /** Null on a round brought over whose sender nobody recorded. */
   sent_by: string | null;
   files: WallRoundFile[];
-  /** Null while the dealer has not answered; "replaced" when it was sent again first. */
-  answer: "approved" | "changes" | "replaced" | null;
+  /** Null while the dealer has not answered; "replaced" when it was sent again
+   *  first; "withdrawn" when Dealer Approval was skipped while it waited. */
+  answer: "approved" | "changes" | "replaced" | "withdrawn" | null;
   answered_at: string | null;
   answered_by: string | null;
   /** The dealer's words: always there for "changes" said in the module. */
