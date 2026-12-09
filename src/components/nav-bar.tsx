@@ -22,6 +22,8 @@ import { useWallAccess } from "@/lib/walls/use-wall-access";
 
 const TITLES: Record<string, string> = {
   "/": "Home",
+  "/today": "Today",
+  "/help": "Help",
   "/visits": "Agenda",
   "/reps": "Reps",
   "/dealers": "Dealers",
@@ -50,6 +52,8 @@ const TITLES: Record<string, string> = {
 // back that a root does not. /tasks is the desk's own tab (2026-11-13).
 const ROOTS = new Set([
   "/",
+  // The rep's day was a root as Home and still is: the whole width at a desk.
+  "/today",
   "/visits",
   "/tasks",
   "/dealers",

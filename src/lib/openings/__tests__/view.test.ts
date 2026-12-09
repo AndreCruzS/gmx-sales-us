@@ -16,6 +16,9 @@ import {
   startLabel,
   taskLabel,
   totals,
+  NO_REP_PICK,
+  boardScope,
+  headLinks,
 } from "../view";
 import type { BoardDealer, BoardItem, CardKey } from "../types";
 
@@ -436,5 +439,36 @@ describe("canWork (who may tick and date a dealer's items)", () => {
   });
   it("nobody signed in works nothing", () => {
     expect(canWork(tj, null, null)).toBe(false);
+  });
+});
+
+describe("whose board the screen asks for", () => {
+  it("a rep asks the empty question whatever was picked, and gets no row of names", () => {
+    for (const pick of [undefined, null, "other-rep", NO_REP_PICK]) {
+      const s = boardScope("rep", pick, "me");
+      expect(s.desk).toBe(false);
+      expect(s.at).toBe("me");
+      expect(s.query).toEqual({});
+    }
+  });
+  it("a support member reads a rep they picked, never the dealers with no rep", () => {
+    expect(boardScope("support", undefined, null).query).toBeNull();
+    expect(boardScope("support", "rep-1", null).query).toEqual({ ownerId: "rep-1" });
+    expect(boardScope("support", NO_REP_PICK, null)).toEqual({ desk: true, at: null, query: null });
+  });
+  it("a manager reads everyone, a rep, or the dealers with no rep", () => {
+    expect(boardScope("manager", undefined, null).query).toBeNull();
+    expect(boardScope("admin", "rep-1", null).query).toEqual({ ownerId: "rep-1" });
+    expect(boardScope("admin", NO_REP_PICK, null).query).toEqual({ unassigned: true });
+  });
+});
+
+describe("the links under the title", () => {
+  it("offers Today only on the Home of a rep or a support member", () => {
+    expect(headLinks("rep", true).map((l) => l.href)).toEqual(["/today", "/help"]);
+    expect(headLinks("support", true).map((l) => l.href)).toEqual(["/today", "/help"]);
+    expect(headLinks("rep", false).map((l) => l.href)).toEqual(["/help"]);
+    expect(headLinks("admin", true).map((l) => l.href)).toEqual(["/help"]);
+    expect(headLinks("manager", false).map((l) => l.href)).toEqual(["/help"]);
   });
 });
