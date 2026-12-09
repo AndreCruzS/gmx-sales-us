@@ -62,6 +62,36 @@ export function docsIn(docs: readonly WallDocument[], folderId: string | null, f
   return docs.filter((d) => place(d) === folderId);
 }
 
+/**
+ * May this document be put in a folder? Not one that is shown on its sign
+ * piece or on its surface: it is in no folder of the drawer, and the database
+ * refuses to move it.
+ */
+export function canFile(doc: WallDocument): boolean {
+  return !doc.current.signage_item_id && !doc.current.surface_id;
+}
+
+/**
+ * Work done ONCE for each key, however many ask for it (the folders of a path
+ * are made once, for every file that goes under them). A try that failed is
+ * forgotten: the next file of that folder tries again instead of inheriting
+ * the failure.
+ */
+export function keyedOnce<T>(work: (key: string) => Promise<T>): (key: string) => Promise<T> {
+  const held = new Map<string, Promise<T>>();
+  return (key) => {
+    let p = held.get(key);
+    if (!p) {
+      p = work(key);
+      held.set(key, p);
+      p.catch(() => {
+        if (held.get(key) === p) held.delete(key);
+      });
+    }
+    return p;
+  };
+}
+
 /** A folder and every folder under it. */
 export function subtreeIds(folders: readonly WallFolder[], id: string): Set<string> {
   const ids = new Set<string>([id]);

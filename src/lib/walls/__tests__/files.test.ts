@@ -9,6 +9,7 @@ import {
   documents,
   downloadUrl,
   extOf,
+  fileAddFolder,
   filesByStep,
   isImage,
   moveTarget,
@@ -479,3 +480,12 @@ describe("planFolderUpload", () => {
     expect(got.take[0].path).toEqual(["Lobby"]);
   });
 });
+
+describe("fileAddFolder", () => {
+  it("names the folder only when there is one, so a database that has no folders yet still takes the file", () => {
+    expect(fileAddFolder("folder-1")).toEqual({ p_folder_id: "folder-1" });
+    expect(fileAddFolder(null)).toEqual({});
+    expect(fileAddFolder(undefined)).toEqual({});
+  });
+});
+

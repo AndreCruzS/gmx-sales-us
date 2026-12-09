@@ -110,6 +110,15 @@ export function contentTypeOf(fileName: string, mime: string): string {
   return mime || MIME_BY_EXT[extOf(fileName, mime)] || "application/octet-stream";
 }
 
+/**
+ * The folder named to wall_file_add — only when there is one. A database that
+ * has no folders yet (the screens published a moment before their migration)
+ * knows no such argument, and would refuse every file that named it.
+ */
+export function fileAddFolder(folderId: string | null | undefined): { p_folder_id?: string } {
+  return folderId ? { p_folder_id: folderId } : {};
+}
+
 /** What the computer handed over: a file, and where it sat in the folder that was chosen. */
 export interface Picked {
   name: string;

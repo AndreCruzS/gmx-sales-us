@@ -28,6 +28,7 @@ import {
 import { createWallFolder, moveToWallFolder, removeWallFolder, renameWallFolder } from "@/lib/walls/data";
 import type { WallDocument } from "@/lib/walls/files";
 import {
+  canFile,
   childFolders,
   countUnder,
   docsIn,
@@ -394,8 +395,14 @@ export function WallExplorer({
                     className="dw-link"
                     disabled={busy}
                     onClick={() => {
-                      setAsking(true);
                       setForm(null);
+                      // An empty folder goes at once; one with something in it asks first.
+                      if (inside === 0) {
+                        void run(async () => {
+                          await removeWallFolder(current.id);
+                          go(current.parent_id);
+                        });
+                      } else setAsking(true);
                     }}
                   >
                     Remove
@@ -485,6 +492,7 @@ export function WallExplorer({
         picking={selecting ? { has: (id) => picked.has(`d:${id}`), toggle: (id) => toggle(`d:${id}`) } : null}
         onDragDoc={has && organise ? (e, id) => dragStart(e, `d:${id}`) : undefined}
         onMoveDoc={has && organise ? (id) => setMoving({ docs: [id], folders: [] }) : undefined}
+        fixed={(d) => !canFile(d)}
       />
 
       {form && (

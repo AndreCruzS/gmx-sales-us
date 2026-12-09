@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { documents } from "../files";
 import {
+  canFile,
   childFolders,
   countUnder,
   docsIn,
@@ -9,6 +10,7 @@ import {
   folderPath,
   folderTrail,
   groupByFolder,
+  keyedOnce,
   subtreeIds,
   zipItems,
 } from "../folders";
@@ -183,3 +185,42 @@ describe("zipItems", () => {
     expect(zipItems(under, folders, "o2")).toEqual([{ folders: ["Night"], name: "View 1.png" }]);
   });
 });
+
+describe("canFile", () => {
+  it("lets a document of the drawer be put in a folder", () => {
+    expect(canFile(docs[0])).toBe(true);
+  });
+
+  it("leaves alone what is shown on its sign piece or its surface: it is in no folder", () => {
+    const onPiece = documents([file("p1", "Logo.png", null, { kind: "signage_art", signage_item_id: "piece-1" })])[0];
+    const onSurface = documents([file("s1", "North.jpg", null, { kind: "surface_photo", surface_id: "surface-1" })])[0];
+    expect(canFile(onPiece)).toBe(false);
+    expect(canFile(onSurface)).toBe(false);
+  });
+});
+
+describe("keyedOnce", () => {
+  it("does the work once for a key, however many ask", async () => {
+    let calls = 0;
+    const get = keyedOnce(async (key: string) => {
+      calls += 1;
+      return `${key}!`;
+    });
+    expect(await Promise.all([get("a"), get("a"), get("b")])).toEqual(["a!", "a!", "b!"]);
+    expect(calls).toBe(2);
+  });
+
+  it("forgets a try that failed, so the next file of that folder tries again", async () => {
+    let calls = 0;
+    const get = keyedOnce(async (key: string) => {
+      calls += 1;
+      if (calls === 1) throw new Error("the network dropped");
+      return key;
+    });
+    await expect(get("a")).rejects.toThrow("the network dropped");
+    expect(await get("a")).toBe("a");
+    expect(await get("a")).toBe("a");
+    expect(calls).toBe(2);
+  });
+});
+

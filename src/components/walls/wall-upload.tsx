@@ -18,6 +18,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ensureWallFolders, uploadWallFile } from "@/lib/walls/data";
 import { ACCEPT, FILE_KINDS, pickUploads, planFolderUpload } from "@/lib/walls/files";
+import { keyedOnce } from "@/lib/walls/folders";
 import type { WallFileKind } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 
@@ -85,18 +86,11 @@ export function WallUpload({
     };
     // One version at a time: the second file would be a version of the first.
     let replaces = replacesId ?? null;
-    // Each path's folders are made once, the first time a file needs them.
-    const made = new Map<string, Promise<string | null>>();
-    const folderFor = (path: string[] | undefined) => {
-      if (!path || path.length === 0) return Promise.resolve(folderId);
-      const key = path.join("/");
-      let p = made.get(key);
-      if (!p) {
-        p = ensureWallFolders(wallId, kind, folderId, path);
-        made.set(key, p);
-      }
-      return p;
-    };
+    // Each path's folders are made once, the first time a file needs them; a
+    // try that failed is made again for the next file of that folder.
+    const made = keyedOnce((key: string) => ensureWallFolders(wallId, kind, folderId, key.split("/")));
+    const folderFor = (path: string[] | undefined) =>
+      !path || path.length === 0 ? Promise.resolve(folderId) : made(path.join("/"));
     for (let i = 0; i < files.length; i += 1) {
       set(i, { state: "uploading" });
       try {
@@ -131,12 +125,21 @@ export function WallUpload({
         multiple={!replacesId}
         accept={ACCEPT[kind]}
         onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
+          const chosen = Array.from(e.target.files ?? []);
           e.target.value = "";
-          setLeft([]);
           setEmpty(false);
           setTooDeep(null);
-          void send(files);
+          // A new version is whatever was chosen: the database says if it will not do.
+          if (replacesId) {
+            setLeft([]);
+            void send(chosen);
+            return;
+          }
+          // "All files" in the computer's own dialog lets anything be chosen:
+          // what the drawer does not take is named now, not after it went up.
+          const { take, skipped } = pickUploads(chosen, kind);
+          setLeft(skipped);
+          void send(take);
         }}
       />
       {!replacesId && (

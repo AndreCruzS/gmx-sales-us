@@ -17,7 +17,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(102);
+select plan(104);
 
 create temp table _f (k text primary key, id uuid);
 grant select, insert on _f to authenticated;
@@ -395,6 +395,20 @@ select is(
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'folder_removed'
       and params ->> 'name' = 'Lobby'),
   array['Lobby', '1', '2', 'top'], 'the history says what went and how much moved up');
+
+-- A folder that holds a folder of ITS OWN name (the same folder handed over
+-- twice, the second time from inside the first): the inner one takes its place.
+insert into _f select 'twin', wall_folder_create('fb000000-0000-0000-0000-0000000000a1', 'drawing', null, 'Twin');
+insert into _f select 'twin2', wall_folder_create('fb000000-0000-0000-0000-0000000000a1', 'drawing',
+  (select id from _f where k = 'twin'), 'twin');
+select lives_ok(
+  $$ select wall_folder_remove((select id from _f where k = 'twin')) $$,
+  'a folder holding a folder of its own name is taken away');
+select is(
+  (select array_agg(id) from wall_folders
+    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'drawing'
+      and parent_id is null and lower(name) = 'twin'),
+  array[(select id from _f where k = 'twin2')], 'and the one inside it takes its place');
 
 reset role;
 select tests.authenticate_as('david@installer.test', 'gmx-us');

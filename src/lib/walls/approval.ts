@@ -10,7 +10,7 @@
 // or removed afterwards. What is here reads the rounds for the screens.
 
 import { documents, type WallDocument } from "./files";
-import type { WallFile, WallRound } from "./types";
+import type { WallFile, WallRound, WallRoundFile } from "./types";
 
 const byNo = (a: WallRound, b: WallRound) => a.round_no - b.round_no;
 
@@ -73,6 +73,11 @@ export function roundAnswerLabel(round: Pick<WallRound, "answer">): string {
  * VERSION THAT WAS SENT (a newer one is not what the dealer saw), and by name
  * what was sent and has been removed since.
  */
+/** A rendering as a round names it: with the folder it was in when it was sent. */
+export function sentName(f: Pick<WallRoundFile, "file_name" | "path">): string {
+  return f.path ? `${f.path} / ${f.file_name}` : f.file_name;
+}
+
 /**
  * A round's renderings GROUPED by the folder each was in when it was sent
  * (the round keeps that; where the file is today does not matter): the ones

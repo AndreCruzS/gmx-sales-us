@@ -8,6 +8,7 @@ import {
   roundAnswerLabel,
   roundGroups,
   roundView,
+  sentName,
   waitingRound,
 } from "../approval";
 import type { WallFile, WallRound } from "../types";
@@ -195,6 +196,14 @@ describe("roundGroups — a round's renderings under the folders they were sent 
   it("is one group for a round sent before there were folders", () => {
     const round = { files: [{ file_id: "a", doc_id: "a", version_no: 1, file_name: "a.png" }] };
     expect(roundGroups(round, [doc("a")]).map((g) => g.path)).toEqual([""]);
+  });
+});
+
+describe("sentName", () => {
+  it("names a rendering with the folder it was in when it was sent", () => {
+    expect(sentName({ file_name: "View 1.png", path: "Lobby / Option A" })).toBe("Lobby / Option A / View 1.png");
+    expect(sentName({ file_name: "Cover.png", path: null })).toBe("Cover.png");
+    expect(sentName({ file_name: "Old.png" })).toBe("Old.png");
   });
 });
 

@@ -39,6 +39,7 @@ export function WallFileGrid({
   picking,
   onDragDoc,
   onMoveDoc,
+  fixed,
 }: {
   wallId: string;
   docs: WallDocument[];
@@ -52,6 +53,8 @@ export function WallFileGrid({
   onDragDoc?: (e: DragEvent<HTMLElement>, docId: string) => void;
   /** Given, the opened document offers "Move to a folder…". */
   onMoveDoc?: (docId: string) => void;
+  /** A document that is in no folder and cannot be put in one (it is shown on its sign piece): not ticked, dragged or moved. */
+  fixed?: (doc: WallDocument) => boolean;
   /** May add to this drawer, a new version included. */
   canWrite: boolean;
   /** May remove any file of it; everyone may remove what they added themselves. */
@@ -87,7 +90,9 @@ export function WallFileGrid({
 
   if (docs.length === 0 && !before) return null;
   const open = docs.find((d) => d.docId === openId) ?? null;
-  const tap = (docId: string) => (picking ? picking.toggle(docId) : setOpenId(docId));
+  const stays = (d: WallDocument) => fixed?.(d) ?? false;
+  // While things are ticked, a tap on one that cannot be filed still opens it.
+  const tap = (d: WallDocument) => (picking && !stays(d) ? picking.toggle(d.docId) : setOpenId(d.docId));
   const near = neighbours(docs, openId ?? "");
   const beside = [near.prev, near.next]
     .map((id) => docs.find((d) => d.docId === id)?.current.view_path)
@@ -107,10 +112,10 @@ export function WallFileGrid({
                 <button
                   type="button"
                   className="dw-row"
-                  aria-pressed={picking ? picked : undefined}
-                  draggable={!!onDragDoc}
-                  onDragStart={onDragDoc ? (e) => onDragDoc(e, d.docId) : undefined}
-                  onClick={() => tap(d.docId)}
+                  aria-pressed={picking && !stays(d) ? picked : undefined}
+                  draggable={!!onDragDoc && !stays(d)}
+                  onDragStart={onDragDoc && !stays(d) ? (e) => onDragDoc(e, d.docId) : undefined}
+                  onClick={() => tap(d)}
                 >
                   <span className="dw-row-ext">{extOf(f.file_name, f.mime_type)}</span>
                   <span className="dw-row-name">{f.file_name}</span>
@@ -141,10 +146,10 @@ export function WallFileGrid({
                 data-kind={f.thumb_path ? "image" : "tile"}
                 data-whole={(f.thumb_path && shownWhole(f)) || undefined}
                 title={f.file_name}
-                aria-pressed={picking ? (picking.has(d.docId) ?? false) : undefined}
-                draggable={!!onDragDoc}
-                onDragStart={onDragDoc ? (e) => onDragDoc(e, d.docId) : undefined}
-                onClick={() => tap(d.docId)}
+                aria-pressed={picking && !stays(d) ? picking.has(d.docId) : undefined}
+                draggable={!!onDragDoc && !stays(d)}
+                onDragStart={onDragDoc && !stays(d) ? (e) => onDragDoc(e, d.docId) : undefined}
+                onClick={() => tap(d)}
               >
                 {f.thumb_path ? (
                   src ? (
@@ -182,7 +187,7 @@ export function WallFileGrid({
           locked={locked}
           onClose={() => setOpenId(null)}
           onChanged={onChanged}
-          onMoveTo={onMoveDoc ? () => onMoveDoc(open.docId) : undefined}
+          onMoveTo={onMoveDoc && !stays(open) ? () => onMoveDoc(open.docId) : undefined}
         />
       )}
     </>

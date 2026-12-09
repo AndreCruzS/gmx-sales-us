@@ -13,13 +13,14 @@
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
-  MAX_BYTES,
   contentTypeOf,
   extOf,
+  fileAddFolder,
   isImage,
+  MAX_BYTES,
+  type SignedCache,
   storagePaths,
   unsigned,
-  type SignedCache,
 } from "./files";
 import { makeCopies } from "./image";
 import { isPdf, makePdfCopies } from "./pdf";
@@ -563,7 +564,7 @@ export async function uploadWallFile(input: {
         p_width_px: (picture?.pixelWidth ?? null) as number,
         p_height_px: (picture?.pixelHeight ?? null) as number,
         p_replaces_id: (input.replacesId ?? null) as string,
-        p_folder_id: (input.folderId ?? null) as string,
+        ...fileAddFolder(input.folderId),
       }),
     );
   } catch (err) {

@@ -21,6 +21,7 @@ import {
   roundAnswerLabel,
   roundGroups,
   roundView,
+  sentName,
   changesStanding,
   waitingRound,
 } from "@/lib/walls/approval";
@@ -28,7 +29,6 @@ import { personName } from "@/lib/walls/events";
 import { documents, type WallDocument } from "@/lib/walls/files";
 import { groupByFolder, zipItems, type FolderGroup } from "@/lib/walls/folders";
 import { shortDate } from "@/lib/walls/format";
-import { sentName } from "@/lib/walls/step-mail";
 import { takeoffStatusLabel } from "@/lib/walls/takeoff";
 import type { WallDetail, WallFile, WallInfo, WallRound, WallStep } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";

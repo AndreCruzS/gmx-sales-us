@@ -436,6 +436,10 @@ begin
   ) then
     raise exception 'Two folders here cannot have the same name' using errcode = '23514';
   end if;
+  -- A folder inside it may have ITS name (the same folder handed over twice):
+  -- that one is about to stand where this one stands. The folder that is going
+  -- gives its name up first, so the two are never side by side under one name.
+  update public.wall_folders set name = fo.id::text where id = fo.id;
   update public.wall_folders set parent_id = fo.parent_id where parent_id = fo.id;
   get diagnostics v_folders = row_count;
   update public.wall_documents set folder_id = fo.parent_id where folder_id = fo.id;
