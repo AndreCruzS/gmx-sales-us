@@ -61,7 +61,8 @@ nothing that exists needs converting.
 - A document is out of sight because it is in a folder: the drawer's number,
   a step's "what is missing" word, the rounds of approval and what Marketing's
   steps show must count and show every document at any depth.
-- Taking a folder away takes a document away.
+- ~~Taking a folder away takes a document away.~~ Reversed the same day by the
+  person who uses it: see "Take a folder away" below.
 - Somebody who may not add to a drawer can rearrange it, or a finished
   project's drawers can be rearranged.
 - A zip that opens with different folders than the screen showed.
@@ -146,11 +147,18 @@ is not locked (the same right and the same lock as "Add files").
 - **Select.** A drawer has a "Select" mode: tick documents and folders, then
   "Move to…" or "Download". Leaving the mode clears the ticks. A single
   document can also be moved from its own view, beside Download.
-- **Take a folder away.** An empty folder goes at once. One with something in
-  it asks first: "Remove the folder ‘Option A’? Its 12 documents and 2 folders
-  move up to ‘Lobby’." Nothing inside is ever removed with it. If moving up
-  would put two folders of the same name side by side, it is refused and says
-  which name.
+- **Take a folder away.** It goes WITH everything in it: the folders inside
+  it and every document in them. (First built the other way — its contents
+  moved up one level — and corrected on 9 Dec by Alex Mattos, the day it went
+  live: he removed a folder handed to the wrong drawer and its five pictures
+  stayed behind to be removed one by one, which read to him as the files being
+  duplicated.) An empty folder goes at once. One with something in it asks
+  first: "Remove the folder ‘Option A’ and everything in it? The 12 documents
+  and 2 folders in it are removed for good and cannot be brought back. To keep
+  something, move it out first." Whoever may remove each of the files may
+  remove the folder: the drawer's people and admins any folder, anybody else
+  only one holding nothing but what they added. One line in the history, with
+  the names of what went.
 - Removing a document is unchanged: from the document, one at a time, by whoever
   may (its own always, any by the drawer's people).
 
@@ -290,8 +298,8 @@ gives those files no type.
    it; a file with a name already there arrives as a second document, never as
    a new version by itself.
 4. A folder that held nothing the drawer takes is not made.
-5. Taking a folder away never removes what is in it: its contents move up one
-   level, after a question.
+5. ~~Taking a folder away never removes what is in it.~~ It removes what is in
+   it, after a question that says how much (Alex, 9 Dec).
 6. Whoever may add to a drawer may organise it (make, rename, move, remove a
    folder). No separate right.
 7. A "Select" mode for moving or downloading several at once. Removing stays

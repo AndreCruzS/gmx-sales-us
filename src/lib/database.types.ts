@@ -11450,6 +11450,7 @@ export type Database = {
         }
         Returns: string
       }
+      wall_folder_delete: { Args: { p_folder_id: string }; Returns: string[] }
       wall_folder_ensure: {
         Args: {
           p_kind: string

@@ -13,6 +13,10 @@
 // buttons: the path line, Select and the grid/list choice appear with the
 // first folder.
 //
+// Removing a folder removes what is in it, after a question that says how
+// much (Alex, 9 Dec: a folder taken away that left its pictures behind read as
+// the files being duplicated). An empty one goes at once.
+//
 // Whoever may add to the drawer may organise it. Every change goes through the
 // database's own functions (lib/walls/data.ts); this only decides what to ask.
 
@@ -25,7 +29,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { createWallFolder, moveToWallFolder, removeWallFolder, renameWallFolder } from "@/lib/walls/data";
+import { createWallFolder, deleteWallFolder, moveToWallFolder, renameWallFolder } from "@/lib/walls/data";
 import type { WallDocument } from "@/lib/walls/files";
 import {
   canFile,
@@ -292,8 +296,13 @@ export function WallExplorer({
         : `the folder “${folders.find((f) => f.id === moving.folders[0])?.name ?? ""}”`
       : counted(moving.docs.length + moving.folders.length, "item")
     : "";
-  const inside = current ? here.length + hereDocs.length : 0;
-  const parentName = trail.length > 1 ? `“${trail[trail.length - 2].name}”` : title;
+  // What goes with the open folder if it is removed: everything under it, at any depth.
+  const goneDocs = current ? countUnder(folders, docs, current.id) : 0;
+  const goneFolders = current ? subtreeIds(folders, current.id).size - 1 : 0;
+  const inside = goneDocs + goneFolders;
+  const goneWords = [goneDocs ? counted(goneDocs, "document") : "", goneFolders ? counted(goneFolders, "folder") : ""]
+    .filter(Boolean)
+    .join(" and ");
 
   return (
     <section className="dw-drawer dw-explorer" data-empty={(compact && docs.length === 0 && !has) || undefined}>
@@ -399,7 +408,7 @@ export function WallExplorer({
                       // An empty folder goes at once; one with something in it asks first.
                       if (inside === 0) {
                         void run(async () => {
-                          await removeWallFolder(current.id);
+                          await deleteWallFolder(current.id);
                           go(current.parent_id);
                         });
                       } else setAsking(true);
@@ -423,14 +432,9 @@ export function WallExplorer({
       {asking && current && (
         <p className="dw-folder-ask" role="group" aria-label={`Remove the folder ${current.name}`}>
           <span>
-            Remove the folder “{current.name}”?
-            {inside > 0 &&
-              ` Its ${[
-                hereDocs.length ? counted(hereDocs.length, "document") : "",
-                here.length ? counted(here.length, "folder") : "",
-              ]
-                .filter(Boolean)
-                .join(" and ")} ${inside === 1 ? "moves" : "move"} up to ${parentName}; nothing is removed with it.`}
+            Remove the folder “{current.name}” and everything in it? The {goneWords} in it{" "}
+            {inside === 1 ? "is" : "are"} removed for good and cannot be brought back. To keep something, move it
+            out first.
           </span>
           <button
             type="button"
@@ -438,12 +442,12 @@ export function WallExplorer({
             disabled={busy}
             onClick={() =>
               run(async () => {
-                await removeWallFolder(current.id);
+                await deleteWallFolder(current.id);
                 go(current.parent_id);
               })
             }
           >
-            Yes, remove the folder
+            Yes, remove the folder and what is in it
           </button>
           <button type="button" className="dw-link" disabled={busy} onClick={() => setAsking(false)}>
             Keep it

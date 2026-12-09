@@ -660,9 +660,14 @@ export async function moveToWallFolder(
   ) as number;
 }
 
-/** Takes the folder away; what is in it moves up one level. */
-export async function removeWallFolder(folderId: string): Promise<void> {
-  must(await db().rpc("wall_folder_remove", { p_folder_id: folderId }));
+/**
+ * Removes the folder WITH everything in it: the folders inside it and every
+ * document in them, every version (Alex, 9 Dec). Their objects leave the
+ * bucket after their rows; one that stays behind is an orphan nothing points at.
+ */
+export async function deleteWallFolder(folderId: string): Promise<void> {
+  const paths = must(await db().rpc("wall_folder_delete", { p_folder_id: folderId })) as string[];
+  await dropObjects(paths ?? []).catch(() => undefined);
 }
 
 // ── Marketing's checklist ────────────────────────────────────────────────────

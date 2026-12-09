@@ -736,3 +736,22 @@ describe("Marketing's checklist", () => {
   });
 });
 
+describe("a folder removed with what is in it", () => {
+  const says = (params: Record<string, unknown>) => renderWallEvent(ev("folder_deleted", { params }), ctx);
+
+  it("says the folder and how much went with it", () => {
+    expect(says({ kind: "drawing", name: "RENDER - OP 01", path: null, docs: 5, folders: 0 })).toBe(
+      "Alex Mattos removed the folder “RENDER - OP 01” from Technical drawings & sketches, with the 5 documents in it",
+    );
+    expect(says({ kind: "rendering", name: "Lobby", path: "Round 2", docs: 1, folders: 2 })).toBe(
+      "Alex Mattos removed the folder “Lobby” from Renderings › Round 2, with the 1 document and 2 folders in it",
+    );
+  });
+
+  it("says nothing more of an empty one", () => {
+    expect(says({ kind: "rendering", name: "Empty", path: null, docs: 0, folders: 0 })).toBe(
+      "Alex Mattos removed the folder “Empty” from Renderings",
+    );
+  });
+});
+
