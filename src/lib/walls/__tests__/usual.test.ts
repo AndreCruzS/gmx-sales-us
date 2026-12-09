@@ -43,8 +43,19 @@ describe("missingUsual — what a step usually has, asked before it is completed
     expect(missingUsual("renderings", detail({ files: [file("drawing")] }))).toEqual([]);
   });
   it("Marketing, the take-off, the signs, Production", () => {
-    expect(missingUsual("marketing", detail())).toEqual(["marketing material"]);
-    expect(missingUsual("marketing", detail({ files: [file("final_marketing")] }))).toEqual([]);
+    // With no checklist at all it asks for one; it does not speak of approving what is not there.
+    expect(missingUsual("marketing", detail())).toEqual(["marketing material", "a checklist"]);
+    expect(missingUsual("marketing", detail({ files: [file("final_marketing")] }))).toEqual(["a checklist"]);
+    // A checklist that is there and not approved is still asked about.
+    expect(missingUsual("marketing", detail({ files: [file("final_marketing"), file("checklist")] }))).toEqual([
+      "the checklist approved",
+    ]);
+    expect(
+      missingUsual(
+        "marketing",
+        detail({ files: [file("final_marketing"), file("checklist", { version_no: 1, approved_at: "2026-12-09T15:00:00Z" })] }),
+      ),
+    ).toEqual([]);
     expect(missingUsual("takeoff", detail())).toEqual(["a take-off file", "the take-off approved"]);
     expect(missingUsual("signage", detail())).toEqual(["a sign piece"]);
     expect(missingUsual("production", detail())).toEqual(["Production's notes"]);

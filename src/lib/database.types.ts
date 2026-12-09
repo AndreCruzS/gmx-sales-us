@@ -7721,6 +7721,9 @@ export type Database = {
       }
       wall_files: {
         Row: {
+          approved_at: string | null
+          approved_by: string | null
+          approved_name: string | null
           created_at: string
           created_by: string | null
           doc_id: string
@@ -7742,6 +7745,9 @@ export type Database = {
           width_px: number | null
         }
         Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_name?: string | null
           created_at?: string
           created_by?: string | null
           doc_id: string
@@ -7763,6 +7769,9 @@ export type Database = {
           width_px?: number | null
         }
         Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_name?: string | null
           created_at?: string
           created_by?: string | null
           doc_id?: string
@@ -11399,6 +11408,14 @@ export type Database = {
           id: string
           label: string
         }[]
+      }
+      wall_checklist_approve: {
+        Args: { p_file_id: string; p_name: string }
+        Returns: undefined
+      }
+      wall_checklist_unapprove: {
+        Args: { p_file_id: string }
+        Returns: undefined
       }
       wall_file_add: {
         Args: {

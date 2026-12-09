@@ -22,6 +22,8 @@ export const FILE_KINDS: Record<WallFileKind, { stepKey: string | null; label: s
   // The first material and the one that was settled on, apart (Alexandre, 2026-12-04).
   marketing: { stepKey: "marketing", label: "Initial marketing material", images: false },
   final_marketing: { stepKey: "marketing", label: "Final marketing material", images: false },
+  // Marketing's last check before production, written down; approved beside it (checklist.ts).
+  checklist: { stepKey: "marketing", label: "Checklist", images: false },
   takeoff: { stepKey: "takeoff", label: "Take-off files", images: false },
   signage_art: { stepKey: "signage", label: "Artwork", images: false },
   // The print shop's own order, when it comes as a document (9 Dec).
