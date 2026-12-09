@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { WallAccess, WallPerson, WallStep, WallStepDef } from "../types";
 import {
   accessOnWall,
+  changesSentence,
   confirmLines,
   mineStep,
   owedGiven,
@@ -201,5 +202,25 @@ describe("startSentence — what the page says before an admin starts a step out
   });
   it("is nothing when nobody would be told", () => {
     expect(startSentence({ ids: [], team: true }, PEOPLE)).toBeNull();
+  });
+});
+
+describe("changesSentence — what the page says before the dealer's request is recorded", () => {
+  const WHAT = "2 · Design & Rendering";
+  it("names who gets the dealer's words by e-mail", () => {
+    expect(changesSentence(WHAT, { ids: ["m-alex", "m-gabi"], team: false }, PEOPLE)).toBe(
+      "2 · Design & Rendering opens again, and Alex Mattos and Gabriela Traya are sent the dealer's words by e-mail.",
+    );
+    expect(changesSentence(WHAT, { ids: ["m-alex"], team: true }, PEOPLE)).toBe(
+      "2 · Design & Rendering opens again, and Alex Mattos is sent the dealer's words by e-mail (its team: nobody is on the step yet).",
+    );
+  });
+  it("says plainly when nobody is told", () => {
+    expect(changesSentence(WHAT, { ids: [], team: true }, PEOPLE)).toBe(
+      "2 · Design & Rendering opens again. Nobody is on it yet, so nobody is told.",
+    );
+    expect(changesSentence(WHAT, { ids: [], team: false }, PEOPLE)).toBe(
+      "2 · Design & Rendering opens again. It is with you.",
+    );
   });
 });

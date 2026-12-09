@@ -437,19 +437,19 @@ describe("surfaces and documents in the history", () => {
         ev("file_versioned", { params: { kind: "rendering", name: "Main wall.png", version: 2 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos added version 2 of “Main wall.png” in Initial renderings");
+    ).toBe("Alex Mattos added version 2 of “Main wall.png” in Renderings");
     expect(
       renderWallEvent(
         ev("file_removed", { params: { kind: "rendering", name: "Main wall.png", version: 2, others: 1 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos removed version 2 of “Main wall.png” from Initial renderings");
+    ).toBe("Alex Mattos removed version 2 of “Main wall.png” from Renderings");
     expect(
       renderWallEvent(
         ev("file_removed", { params: { kind: "rendering", name: "Main wall.png", version: 1, others: 2 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos removed version 1 of “Main wall.png” from Initial renderings");
+    ).toBe("Alex Mattos removed version 1 of “Main wall.png” from Renderings");
   });
 
   it("says a rendering went from one drawer to the other", () => {
@@ -586,5 +586,63 @@ describe("the prototype's step data in the history", () => {
   });
   it("says so when a line carries nothing", () => {
     expect(imported({ source: "display-walls-prototype" })).toBe("Brought over nothing from the prototype");
+  });
+});
+
+describe("the flow of 8 Dec in the history", () => {
+  const line = (e: WallEvent) => renderWallEvent(e, ctx);
+
+  it("says the renderings were sent for approval, how many and in which round", () => {
+    expect(line(ev("approval_sent", { step_no: 2, params: { round: 2, files: 3, days: 4 } }))).toBe(
+      "Alex Mattos sent 3 renderings for approval (round 2)",
+    );
+    expect(line(ev("approval_sent", { step_no: 2, params: { round: 1, files: 1 } }))).toBe(
+      "Alex Mattos sent 1 rendering for approval (round 1)",
+    );
+  });
+  it("says the dealer's answer, with the dealer's words when changes were asked", () => {
+    expect(line(ev("approval_approved", { step_no: 3, params: { round: 2 } }))).toBe(
+      "Alex Mattos recorded the dealer’s approval (round 2)",
+    );
+    expect(line(ev("approval_changes", { step_no: 3, params: { round: 1, words: "Darker wood" } }))).toBe(
+      "Alex Mattos recorded that the dealer asked for changes (round 1): “Darker wood”",
+    );
+  });
+  it("says a step that the dealer's request opened again, apart from one an admin reopened", () => {
+    expect(line(ev("step_reopened", { step_no: 6, params: { auto: true } }))).toBe(
+      "6 · Plaques & Signage opened again for the dealer’s changes",
+    );
+    expect(line(ev("step_reopened", { step_no: 6 }))).toBe("Alex Mattos reopened 6 · Plaques & Signage");
+  });
+  it("says who got the dealer's words by e-mail", () => {
+    expect(line(ev("changes_mail", { step_no: 2, params: { to: ["m-alex", "m-gabi"] } }))).toBe(
+      "Alex Mattos and Gabriela Sousa were told by e-mail what the dealer asked to change",
+    );
+    expect(line(ev("changes_mail", { step_no: 2, params: { to: ["m-gabi"] } }))).toBe(
+      "Gabriela Sousa was told by e-mail what the dealer asked to change",
+    );
+  });
+  it("says the steps were reorganised", () => {
+    expect(line(ev("steps_reorganised", { actor_id: null, params: { was: ["Surfaces & Measurements", "Photos & Renderings"] } }))).toBe(
+      "The steps were reorganised: the surfaces are part of step 1, and Dealer Approval is a step of its own",
+    );
+  });
+  it("keeps the name a step had when the line was written", () => {
+    const then = { step_label: "3 · Photos & Renderings" };
+    expect(line(ev("step_completed", { step_no: 3, params: { days: 5, ...then } }))).toBe(
+      "Alex Mattos completed 3 · Photos & Renderings (5 days)",
+    );
+    expect(line(ev("step_started", { step_no: 3, params: { auto: true, ...then } }))).toBe(
+      "3 · Photos & Renderings started",
+    );
+    // A label that is not words is not trusted.
+    expect(line(ev("step_reopened", { step_no: 6, params: { step_label: 7 } }))).toBe(
+      "Alex Mattos reopened 6 · Plaques & Signage",
+    );
+  });
+  it("still reads a line about the drawer of final renderings, which is gone", () => {
+    expect(line(ev("file_added", { params: { kind: "final_rendering", name: "Approved.png" } }))).toContain(
+      "Final renderings",
+    );
   });
 });

@@ -2,8 +2,8 @@
 //
 // A step used to be a status, a clock and its drawers, the same for all nine.
 // Each one now has the fields its team actually works with (the design of
-// 2026-12-03): the request notes on step 1, the dealer's response on step 3,
-// the date and the crew on Installation. The rules live in the database; what
+// 2026-12-03): the request notes on step 1, the date and the crew on
+// Installation. The rules live in the database; what
 // is here is the words, and what is worth offering to whom.
 
 import type { WallAccess, WallFile, WallFileKind, WallInfo, WallStepDef } from "./types";
@@ -47,7 +47,12 @@ export function canWriteStep(
   return def !== undefined && mineStep(access, def);
 }
 
-/** Step 3: what the dealer said of the renderings. */
+/**
+ * What the dealer said of the renderings, as ONE FIELD of four states: how the
+ * module kept it until 8 Dec 2026, when Dealer Approval became a step with
+ * rounds (approval.ts). Nothing writes it any more; the words stay for the
+ * history lines written while it was there.
+ */
 export type RenderingStatus = "not_sent" | "sent" | "approved" | "changes_requested";
 
 export const RENDERING_STATUSES: readonly { key: RenderingStatus; label: string }[] = [

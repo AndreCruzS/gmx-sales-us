@@ -23,8 +23,8 @@ import type { WallAccess, WallFile, WallFileKind, WallStepDef } from "../types";
 
 const defs: WallStepDef[] = [
   { step_no: 1, key: "general", name: "General & Intake", team_id: "t-sales", sla_days: 14 },
-  { step_no: 2, key: "measurements", name: "Surfaces & Measurements", team_id: "t-arch", sla_days: 14 },
-  { step_no: 3, key: "renderings", name: "Photos & Renderings", team_id: "t-design", sla_days: 14 },
+  { step_no: 2, key: "renderings", name: "Design & Rendering", team_id: "t-design", sla_days: 14 },
+  { step_no: 3, key: "approval", name: "Dealer Approval", team_id: "t-sales", sla_days: 14 },
   { step_no: 5, key: "takeoff", name: "Take-Off", team_id: "t-ops", sla_days: 14 },
   { step_no: 8, key: "installation", name: "Installation", team_id: "t-inst", sla_days: 14 },
 ];
@@ -110,13 +110,16 @@ describe("sizeLabel", () => {
 });
 
 describe("the drawers", () => {
-  it("are fourteen, each with its step and its words", () => {
-    expect(Object.keys(FILE_KINDS)).toHaveLength(14);
+  it("are thirteen, each with its step and its words", () => {
+    expect(Object.keys(FILE_KINDS)).toHaveLength(13);
     expect(FILE_KINDS.print_order).toEqual({ stepKey: "signage", label: "Print order", images: false });
     expect(FILE_KINDS.marketing).toEqual({ stepKey: "marketing", label: "Initial marketing material", images: false });
     expect(FILE_KINDS.final_marketing).toEqual({ stepKey: "marketing", label: "Final marketing material", images: false });
-    expect(FILE_KINDS.rendering).toEqual({ stepKey: "renderings", label: "Initial renderings", images: false });
-    expect(FILE_KINDS.final_rendering).toEqual({ stepKey: "renderings", label: "Final renderings", images: false });
+    expect(FILE_KINDS.rendering).toEqual({ stepKey: "renderings", label: "Renderings", images: false });
+    expect(FILE_KINDS.drawing).toEqual({ stepKey: "renderings", label: "Technical drawings & sketches", images: false });
+    expect(FILE_KINDS.surface_photo.stepKey).toBe("general");
+    expect(FILE_KINDS.before_photo.stepKey).toBe("general");
+    expect("final_rendering" in FILE_KINDS).toBe(false);
     expect(FILE_KINDS.completed_photo.images).toBe(true);
     expect(FILE_KINDS.additional.stepKey).toBeNull();
     expect(FILE_KINDS.takeoff.images).toBe(false);
@@ -146,15 +149,26 @@ describe("canWriteKind", () => {
   it("lets a team into its own step's drawers, and anyone into the additional documents", () => {
     const design = access({ teamIds: ["t-design"] });
     expect(canWriteKind(design, defs, "rendering")).toBe(true);
-    expect(canWriteKind(design, defs, "before_photo")).toBe(true);
+    expect(canWriteKind(design, defs, "drawing")).toBe(true);
+    expect(canWriteKind(design, defs, "before_photo")).toBe(false);
+    expect(canWriteKind(design, defs, "surface_photo")).toBe(false);
     expect(canWriteKind(design, defs, "additional")).toBe(true);
     expect(canWriteKind(design, defs, "takeoff")).toBe(false);
   });
 
-  it("lets Sales add surface photos, and no drawing", () => {
+  it("lets step 1's team add the surfaces' photos and the photos before installation, and no drawing", () => {
     const sales = access({ teamIds: ["t-sales"] });
     expect(canWriteKind(sales, defs, "surface_photo")).toBe(true);
+    expect(canWriteKind(sales, defs, "before_photo")).toBe(true);
     expect(canWriteKind(sales, defs, "drawing")).toBe(false);
+    expect(canManageKind(sales, defs, "surface_photo")).toBe(true);
+    expect(canManageKind(access({ teamIds: ["t-design"] }), defs, "surface_photo")).toBe(false);
+  });
+
+  it("lets whoever is with a step of the project into that step's drawers", () => {
+    const withTwo = access({ stepNos: [2] });
+    expect(canWriteKind(withTwo, defs, "drawing")).toBe(true);
+    expect(canWriteKind(withTwo, defs, "surface_photo")).toBe(false);
   });
 
   it("lets nobody outside the module in", () => {
@@ -173,9 +187,10 @@ describe("canManageKind", () => {
     expect(canManageKind(access({ admin: true }), defs, "additional")).toBe(true);
   });
 
-  it("lets Sales add surface photos without letting it remove Architecture's", () => {
-    expect(canManageKind(access({ teamIds: ["t-sales"] }), defs, "surface_photo")).toBe(false);
-    expect(canManageKind(access({ teamIds: ["t-arch"] }), defs, "surface_photo")).toBe(true);
+  it("lets step 1's people remove a surface's photo, whoever added it (the surfaces are step 1's since 8 Dec)", () => {
+    expect(canManageKind(access({ teamIds: ["t-sales"] }), defs, "surface_photo")).toBe(true);
+    expect(canManageKind(access({ stepNos: [1] }), defs, "surface_photo")).toBe(true);
+    expect(canManageKind(access({ teamIds: ["t-design"] }), defs, "surface_photo")).toBe(false);
   });
 });
 
@@ -205,9 +220,14 @@ describe("documents", () => {
 });
 
 describe("the renderings", () => {
-  it("are two drawers of step 3, the first ones before the final ones, then the photos", () => {
-    const step3 = (Object.keys(FILE_KINDS) as WallFileKind[]).filter((k) => FILE_KINDS[k].stepKey === "renderings");
-    expect(step3).toEqual(["rendering", "final_rendering", "before_photo"]);
+  it("are ONE drawer of Design & Rendering, after the technical drawings (the rounds say what was approved)", () => {
+    const step2 = (Object.keys(FILE_KINDS) as WallFileKind[]).filter((k) => FILE_KINDS[k].stepKey === "renderings");
+    expect(step2).toEqual(["drawing", "rendering"]);
+  });
+
+  it("leave step 1 the surfaces' photos and the photos before installation", () => {
+    const step1 = (Object.keys(FILE_KINDS) as WallFileKind[]).filter((k) => FILE_KINDS[k].stepKey === "general");
+    expect(step1).toEqual(["surface_photo", "before_photo"]);
   });
 
   it("have their like in Marketing: the initial material, then the final", () => {
@@ -215,16 +235,8 @@ describe("the renderings", () => {
     expect(step4).toEqual(["marketing", "final_marketing"]);
   });
 
-  it("belong to the same team: who adds to one adds to the other", () => {
-    const design = access({ teamIds: ["t-design"] });
-    expect(canWriteKind(design, defs, "final_rendering")).toBe(true);
-    expect(canManageKind(design, defs, "final_rendering")).toBe(true);
-    expect(canWriteKind(access({ teamIds: ["t-inst"] }), defs, "final_rendering")).toBe(false);
-  });
-
-  it("move between the two, and nothing else moves anywhere", () => {
-    expect(moveTarget("rendering")).toBe("final_rendering");
-    expect(moveTarget("final_rendering")).toBe("rendering");
+  it("only Marketing's two drawers trade documents; a rendering stays where it is", () => {
+    expect(moveTarget("rendering")).toBeNull();
     expect(moveTarget("marketing")).toBe("final_marketing");
     expect(moveTarget("final_marketing")).toBe("marketing");
     expect(moveTarget("before_photo")).toBeNull();
@@ -308,9 +320,9 @@ describe("filesByStep", () => {
       defs,
     );
     expect(groups.map((g) => [g.stepNo, g.kind])).toEqual([
-      [2, "surface_photo"],
+      [1, "surface_photo"],
       [2, "drawing"],
-      [3, "rendering"],
+      [2, "rendering"],
       [null, "additional"],
     ]);
   });

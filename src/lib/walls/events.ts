@@ -69,8 +69,18 @@ function took(days: unknown): string {
   return whole === 1 ? "1 day" : `${whole} days`;
 }
 
+// A drawer that is gone still has to be read in the lines written while it
+// was there: renderings had an initial and a final drawer until 8 Dec 2026.
+const RETIRED_DRAWERS: Record<string, string> = { final_rendering: "Final renderings" };
+
 function drawer(kind: unknown): string {
-  return FILE_KINDS[kind as WallFileKind]?.label ?? "the documents";
+  return FILE_KINDS[kind as WallFileKind]?.label ?? RETIRED_DRAWERS[String(kind)] ?? "the documents";
+}
+
+/** The two ends of a move, as they were called when the move was made. */
+function drawerThen(kind: unknown, other: unknown): string {
+  if (kind === "rendering" && other === "final_rendering") return "Initial renderings";
+  return drawer(kind);
 }
 
 const SURFACE_FIELDS: [string, string][] = [
@@ -118,8 +128,11 @@ function serviceChange(service: unknown, fields: unknown): string {
 
 export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
   const who = personName(e.actor_id, ctx.people);
-  const step = stepLabel(e.step_no, ctx.defs);
   const p = e.params ?? {};
+  // A line written before the steps were reorganised (8 Dec 2026) carries the
+  // name its step had THEN: it still says what happened.
+  const step =
+    typeof p.step_label === "string" && p.step_label.trim() ? p.step_label : stepLabel(e.step_no, ctx.defs);
   switch (e.kind) {
     case "wall_created":
       return `${who} started this wall`;
@@ -170,7 +183,20 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
     case "step_skipped":
       return `${who} skipped ${step} — “${String(p.reason ?? "")}”`;
     case "step_reopened":
-      return `${who} reopened ${step}`;
+      // Opened again by the rule, when the dealer asked for changes: no admin did it.
+      return p.auto === true ? `${step} opened again for the dealer’s changes` : `${who} reopened ${step}`;
+    case "approval_sent": {
+      const n = Number(p.files ?? 0);
+      return `${who} sent ${n} rendering${n === 1 ? "" : "s"} for approval (round ${String(p.round ?? "?")})`;
+    }
+    case "approval_approved":
+      return `${who} recorded the dealer’s approval (round ${String(p.round ?? "?")})`;
+    case "approval_changes":
+      return `${who} recorded that the dealer asked for changes (round ${String(p.round ?? "?")}): “${String(p.words ?? "")}”`;
+    case "changes_mail":
+      return `${nameList(ids(p.to), ctx.people)} ${ids(p.to).length === 1 ? "was" : "were"} told by e-mail what the dealer asked to change`;
+    case "steps_reorganised":
+      return "The steps were reorganised: the surfaces are part of step 1, and Dealer Approval is a step of its own";
     case "step_people_set": {
       const added = ids(p.added);
       const removed = ids(p.removed);
@@ -243,7 +269,7 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return `${who} removed ${what}“${String(p.name ?? "")}” from ${drawer(p.kind)}`;
     }
     case "file_moved":
-      return `${who} moved “${String(p.name ?? "")}” from ${drawer(p.from)} to ${drawer(p.to)}`;
+      return `${who} moved “${String(p.name ?? "")}” from ${drawerThen(p.from, p.to)} to ${drawerThen(p.to, p.from)}`;
     case "shipping_alert": {
       const to = Array.isArray(p.to) ? p.to.map((id) => personName(String(id), ctx.people)) : [];
       const names =

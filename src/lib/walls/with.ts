@@ -115,6 +115,26 @@ export function turnSentence(
   } told by e-mail${audience.team ? " (its team: nobody is on the step yet)" : ""}.`;
 }
 
+/**
+ * What the page says before the dealer's request for changes is recorded:
+ * Design & Rendering opens again by rule, and its people are sent the
+ * dealer's words — the one e-mail of that click.
+ */
+export function changesSentence(
+  what: string,
+  audience: { ids: string[]; team: boolean },
+  people: readonly WallPerson[],
+): string {
+  if (audience.ids.length === 0) {
+    return audience.team
+      ? `${what} opens again. Nobody is on it yet, so nobody is told.`
+      : `${what} opens again. It is with you.`;
+  }
+  return `${what} opens again, and ${nameList(audience.ids, [...people])} ${
+    audience.ids.length === 1 ? "is" : "are"
+  } sent the dealer's words by e-mail${audience.team ? " (its team: nobody is on the step yet)" : ""}.`;
+}
+
 /** The same, for an admin starting a step out of turn; null when nobody would be told. */
 export function startSentence(
   audience: { ids: string[]; team: boolean },

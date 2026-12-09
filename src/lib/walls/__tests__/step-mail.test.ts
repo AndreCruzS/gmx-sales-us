@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { givenMail, ownerOwed, printOrderHanded, quietReason, turnMail, turnOwed, whatStarted } from "../step-mail";
+import {
+  changesMail,
+  changesOwed,
+  givenMail,
+  ownerOwed,
+  printOrderHanded,
+  quietReason,
+  renderingsHanded,
+  turnMail,
+  turnOwed,
+  whatStarted,
+} from "../step-mail";
 import type { WallEvent, WallInfo, WallStepDef } from "../types";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
@@ -189,5 +200,108 @@ describe("turnMail: what the step before handed over (9 Dec)", () => {
       ],
     });
     expect(printOrderHanded({ print_order_no: null, print_expected_on: null })).toBeNull();
+  });
+});
+
+describe("the flow of 8 Dec in the e-mails", () => {
+  const people = [{ membership_id: "m-me", full_name: "Kelcy Design", role: "wall", active: true, is_member: true, is_admin: false, team_ids: [] }];
+  const flow: WallStepDef[] = [
+    { step_no: 2, key: "renderings", name: "Design & Rendering", team_id: "t2", sla_days: 14 },
+    { step_no: 3, key: "approval", name: "Dealer Approval", team_id: "t1", sla_days: 14 },
+    { step_no: 4, key: "marketing", name: "Marketing", team_id: "t4", sla_days: 14 },
+  ];
+
+  it("whatStarted: Dealer Approval started because the renderings were sent", () => {
+    const sent = ev("approval_sent", { step_no: 2, params: { round: 1, files: 2 } });
+    const started = ev("step_started", { step_no: 3, params: { auto: true } });
+    expect(whatStarted([sent, started], started, flow, people)).toBe("Kelcy Design sent the renderings for approval");
+  });
+  it("whatStarted: the next step started because the dealer approved", () => {
+    const ok = ev("approval_approved", { step_no: 3, params: { round: 1 } });
+    const started = ev("step_started", { step_no: 4, params: { auto: true } });
+    expect(whatStarted([ok, started], started, flow, people)).toBe("Kelcy Design recorded the dealer's approval");
+  });
+
+  it("renderingsHanded: the round and what it holds, for the e-mail that starts Dealer Approval", () => {
+    const files = [
+      { file_id: "a", doc_id: "a", version_no: 2, file_name: "Lobby v2.png" },
+      { file_id: "b", doc_id: "b", version_no: 1, file_name: "Counter.png" },
+    ];
+    expect(renderingsHanded({ round_no: 2, files })).toEqual({
+      heading: "Sent for approval",
+      rows: [
+        { label: "Round", value: "2", data: true },
+        { label: "Renderings", value: "Lobby v2.png, Counter.png" },
+      ],
+    });
+    expect(renderingsHanded(null)).toBeNull();
+  });
+  it("turnMail carries it", () => {
+    const m = turnMail({
+      wall: wall(),
+      stepNo: 3,
+      stepName: "Dealer Approval",
+      because: "Kelcy Design sent the renderings for approval",
+      toTeam: false,
+      link: LINK,
+      handed: renderingsHanded({ round_no: 1, files: [{ file_id: "a", doc_id: "a", version_no: 1, file_name: "Lobby.png" }] }),
+    });
+    expect(m.text).toContain(["Sent for approval", "Round: 1", "Renderings: Lobby.png"].join("\n"));
+  });
+
+  it("changesMail: the dealer's words, to whoever has Design & Rendering", () => {
+    const m = changesMail({
+      wall: wall(),
+      stepNo: 2,
+      stepName: "Design & Rendering",
+      who: "Gabriela Fleitas",
+      round: 1,
+      words: "Darker wood on the counter <please>",
+      toTeam: false,
+      link: LINK,
+    });
+    expect(m.subject).toBe("Changes requested: Meeks Building Solutions Vacaville (DW-024)");
+    expect(m.text).toContain(
+      "Gabriela Fleitas recorded the dealer's answer to round 1: changes requested. 2 · Design & Rendering is open again and is with you.",
+    );
+    expect(m.text).toContain(["What the dealer asked", "In the dealer's words: Darker wood on the counter <please>"].join("\n"));
+    expect(m.html).toContain("Darker wood on the counter &lt;please&gt;");
+    expect(m.html.match(/Open the project/g)?.length).toBe(1);
+    expect(m.text).toContain("You get this because the step is with you. A reply goes to Gabriela Fleitas.");
+  });
+  it("changesMail says when it went to the step's team", () => {
+    const m = changesMail({
+      wall: wall(), stepNo: 2, stepName: "Design & Rendering", who: "G", round: 2, words: "x", toTeam: true, link: LINK,
+    });
+    expect(m.text).toContain("2 · Design & Rendering is open again. Nobody is on it yet: it is your team's.");
+    expect(m.text).toContain("You get this because the step is your team's.");
+  });
+
+  it("changesOwed: owed for the request the caller just recorded, once", () => {
+    const asked = ev("approval_changes", { step_no: 3, params: { round: 1, words: "Darker" } });
+    expect(changesOwed([asked], "m-me", NOW)?.id).toBe(asked.id);
+    expect(changesOwed([asked], "m-other", NOW)).toBeNull();
+    expect(changesOwed([asked], null, NOW)).toBeNull();
+    const told = ev("changes_mail", { step_no: 2, params: { to: ["m-x"] } });
+    expect(changesOwed([asked, told], "m-me", NOW)).toBeNull();
+    const again = ev("approval_changes", { step_no: 3, params: { round: 2, words: "Bigger" } });
+    expect(changesOwed([asked, told, again], "m-me", NOW)?.id).toBe(again.id);
+    const old = ev("approval_changes", { step_no: 3, created_at: ago(30) });
+    expect(changesOwed([old], "m-me", NOW)).toBeNull();
+  });
+
+  it("givenMail: the owner is told Dealer Approval will be hers too", () => {
+    const m = givenMail({
+      wall: wall(), stepNo: 1, stepName: "General & Intake", giver: "Gabriela Sousa", owner: true, link: LINK,
+      also: "3 · Dealer Approval",
+    });
+    expect(m.text).toContain(
+      "Gabriela Sousa made you the owner of this project. 1 · General & Intake is with you, and so is 3 · Dealer Approval.",
+    );
+    const alone = givenMail({
+      wall: wall(), stepNo: null, stepName: null, giver: "Gabriela Sousa", owner: true, link: LINK,
+      also: "3 · Dealer Approval",
+    });
+    expect(alone.text).toContain("Gabriela Sousa made you the owner of this project. 3 · Dealer Approval is with you.");
   });
 });

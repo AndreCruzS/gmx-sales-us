@@ -11,7 +11,7 @@ import type { WallAccess, WallFile, WallStepDef } from "../types";
 
 const defs: WallStepDef[] = [
   { step_no: 1, key: "general", name: "General & Intake", team_id: "t-sales", sla_days: 14 },
-  { step_no: 3, key: "renderings", name: "Photos & Renderings", team_id: "t-design", sla_days: 14 },
+  { step_no: 2, key: "renderings", name: "Design & Rendering", team_id: "t-design", sla_days: 14 },
   { step_no: 9, key: "installation", name: "Installation", team_id: "t-inst", sla_days: 14 },
 ];
 const access = (over: Partial<WallAccess>): WallAccess => ({
@@ -85,9 +85,9 @@ describe("addedSince", () => {
     const files = [
       file({ id: "a", created_at: "2026-12-02T09:00:00Z" }),
       file({ id: "b", created_at: "2026-12-04T09:00:00Z" }),
-      file({ id: "c", kind: "final_rendering", created_at: "2026-12-05T09:00:00Z" }),
+      file({ id: "c", kind: "drawing", created_at: "2026-12-05T09:00:00Z" }),
     ];
-    expect(addedSince(files, ["rendering", "final_rendering"], at)).toBe(2);
+    expect(addedSince(files, ["rendering", "drawing"], at)).toBe(2);
     expect(addedSince(files, ["rendering"], at)).toBe(1);
   });
 
@@ -102,7 +102,7 @@ describe("addedSince", () => {
 
   it("leaves the other drawers out, and is nothing when no moment was recorded", () => {
     const files = [file({ kind: "takeoff", created_at: "2026-12-04T09:00:00Z" })];
-    expect(addedSince(files, ["rendering", "final_rendering"], at)).toBe(0);
+    expect(addedSince(files, ["rendering", "drawing"], at)).toBe(0);
     expect(addedSince([file({ created_at: "2026-12-04T09:00:00Z" })], ["rendering"], null)).toBe(0);
   });
 });

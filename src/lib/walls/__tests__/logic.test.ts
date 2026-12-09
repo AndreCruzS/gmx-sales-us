@@ -3,6 +3,7 @@ import {
   canEditGeneral,
   canFinish,
   canStartWall,
+  closingAct,
   daysInStep,
   deadlineStanding,
   filterWalls,
@@ -538,5 +539,39 @@ describe("finishing with Installation still open (9 Dec)", () => {
     // Any other step of a finished project takes nothing but an admin's reopening.
     expect(stepActions(step({ step_no: 3, status: "in_progress" }), DEFS[2], access({ admin: true }), done)).toEqual([]);
     expect(stepActions(step({ step_no: 9, status: "completed" }), inst, access({ admin: true }), done)).toEqual(["reopen"]);
+  });
+});
+
+describe("closingAct — how each step is closed by whoever works it (the flow of 8 Dec)", () => {
+  const defs = [
+    { step_no: 1, key: "general" },
+    { step_no: 2, key: "renderings" },
+    { step_no: 3, key: "approval" },
+    { step_no: 4, key: "marketing" },
+  ];
+  const steps = (two: WallStep["status"], three: WallStep["status"]) => [
+    { step_no: 1, status: "completed" as const },
+    { step_no: 2, status: two },
+    { step_no: 3, status: three },
+    { step_no: 4, status: "pending" as const },
+  ];
+  it("Design & Rendering is sent for approval while the dealer has not answered", () => {
+    expect(closingAct(defs[1], steps("in_progress", "pending"), defs)).toBe("send");
+    expect(closingAct(defs[1], steps("in_progress", "in_progress"), defs)).toBe("send");
+  });
+  it("and is completed like any step once Dealer Approval is closed", () => {
+    expect(closingAct(defs[1], steps("in_progress", "completed"), defs)).toBe("complete");
+    expect(closingAct(defs[1], steps("in_progress", "skipped"), defs)).toBe("complete");
+  });
+  it("Dealer Approval closes by the dealer's answer", () => {
+    expect(closingAct(defs[2], steps("completed", "in_progress"), defs)).toBe("answer");
+  });
+  it("every other step is completed", () => {
+    expect(closingAct(defs[0], steps("pending", "pending"), defs)).toBe("complete");
+    expect(closingAct(defs[3], steps("completed", "completed"), defs)).toBe("complete");
+  });
+  it("an organisation with no approval step completes its renderings", () => {
+    const two = defs.filter((d) => d.key !== "approval");
+    expect(closingAct(two[1], steps("in_progress", "pending"), two)).toBe("complete");
   });
 });

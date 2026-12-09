@@ -14,7 +14,7 @@
 import { mailTemplate, type MailRow } from "@/lib/mail/template";
 import { personName, stepLabel } from "./events";
 import { fullDate } from "./format";
-import type { WallEvent, WallInfo, WallPerson, WallStepDef } from "./types";
+import type { WallEvent, WallInfo, WallPerson, WallRound, WallStepDef } from "./types";
 
 type Mail = { subject: string; text: string; html: string };
 
@@ -51,11 +51,12 @@ export function givenMail(a: {
   giver: string;
   owner: boolean;
   link: string;
+  /** For the owner: another step that is hers by being the owner ("3 · Dealer Approval"). */
+  also?: string | null;
 }): Mail {
   const step = a.stepNo !== null && a.stepName ? `${a.stepNo} · ${a.stepName}` : null;
-  const lead = a.owner
-    ? `${a.giver} made you the owner of this project.${step ? ` ${step} is with you.` : ""}`
-    : `${a.giver} gave you ${step}.`;
+  const hers = step && a.also ? ` ${step} is with you, and so is ${a.also}.` : step || a.also ? ` ${step ?? a.also} is with you.` : "";
+  const lead = a.owner ? `${a.giver} made you the owner of this project.${hers}` : `${a.giver} gave you ${step}.`;
   const textLead = `${lead} ${what(a.wall)}.`;
   const { html, text } = mailTemplate({
     preheader: textLead,
@@ -145,13 +146,85 @@ export function whatStarted(
   if (started.params.auto !== true) return `${who} started it`;
   const closed = latest(
     events,
-    (e) =>
-      e.seq < started.seq &&
-      e.actor_id === started.actor_id &&
-      (e.kind === "step_completed" || e.kind === "step_skipped"),
+    (e) => e.seq < started.seq && e.actor_id === started.actor_id && CLOSING.has(e.kind),
   );
   if (!closed) return `${who} moved the project on`;
+  // The two steps that close by an act of their own (the flow of 8 Dec).
+  if (closed.kind === "approval_sent") return `${who} sent the renderings for approval`;
+  if (closed.kind === "approval_approved") return `${who} recorded the dealer's approval`;
   return `${who} ${closed.kind === "step_skipped" ? "skipped" : "completed"} ${stepLabel(closed.step_no, defs)}`;
+}
+
+/** The lines that close a step and may so start the next. */
+const CLOSING = new Set(["step_completed", "step_skipped", "approval_sent", "approval_approved"]);
+
+/**
+ * What Design & Rendering hands Dealer Approval: the round and the renderings
+ * it holds, by name. Null when no round waits.
+ */
+export function renderingsHanded(
+  round: Pick<WallRound, "round_no" | "files"> | null,
+): { heading: string; rows: MailRow[] } | null {
+  if (!round) return null;
+  return {
+    heading: "Sent for approval",
+    rows: [
+      { label: "Round", value: String(round.round_no), data: true },
+      { label: "Renderings", value: round.files.map((f) => f.file_name).join(", ") },
+    ],
+  };
+}
+
+/**
+ * "The dealer asked for changes": the dealer's words, to whoever has Design &
+ * Rendering, which the request opened again. It takes the place of "your
+ * turn" for that reopening: one e-mail, not two.
+ */
+export function changesMail(a: {
+  wall: ProjectFacts;
+  stepNo: number;
+  stepName: string;
+  /** Who recorded the dealer's answer. */
+  who: string;
+  round: number;
+  words: string;
+  /** Nobody is on the step: the e-mail went to its team. */
+  toTeam: boolean;
+  link: string;
+}): Mail {
+  const step = `${a.stepNo} · ${a.stepName}`;
+  const lead = `${a.who} recorded the dealer's answer to round ${a.round}: changes requested. ${step} is open again${
+    a.toTeam ? ". Nobody is on it yet: it is your team's." : " and is with you."
+  }`;
+  const textLead = `${lead} ${what(a.wall)}.`;
+  const { html, text } = mailTemplate({
+    preheader: textLead,
+    eyebrow: `Changes requested · ${a.wall.code}`,
+    title: a.wall.account_name,
+    lead,
+    textLead,
+    sections: [
+      { heading: "What the dealer asked", rows: [{ label: "In the dealer's words", value: a.words }] },
+      { heading: "Project", rows: projectRows(a.wall) },
+    ],
+    cta: { label: "Open the project", href: a.link },
+    footer: [
+      "Maximo Channel · Display Walls",
+      `You get this because the step is ${a.toTeam ? "your team's" : "with you"}. A reply goes to ${a.who}.`,
+    ],
+  });
+  return { subject: `Changes requested: ${what(a.wall)}`, text, html };
+}
+
+/**
+ * The request for changes an e-mail is owed for, or null: the latest one, when
+ * the caller recorded it minutes ago and no e-mail went after it.
+ */
+export function changesOwed(events: readonly WallEvent[], me: string | null, now: number): WallEvent | null {
+  const asked = latest(events, (e) => e.kind === "approval_changes");
+  if (!asked || !me || asked.actor_id !== me || !fresh(asked, now)) return null;
+  const told = latest(events, (e) => e.kind === "changes_mail");
+  return told && told.seq > asked.seq ? null : asked;
 }
 
 /**

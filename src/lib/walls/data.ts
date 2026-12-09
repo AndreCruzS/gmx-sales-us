@@ -23,7 +23,6 @@ import {
 } from "./files";
 import { makeCopies } from "./image";
 import { isPdf, makePdfCopies } from "./pdf";
-import type { RenderingStatus } from "./steps";
 import type { InviteOutcome } from "./invite-link";
 import type { Roster } from "./people";
 import type { TakeoffStatus } from "./takeoff";
@@ -239,8 +238,8 @@ export interface StepMailResult {
  */
 export async function sendStepMail(
   wallId: string,
-  stepNo: number,
-  kind: "given" | "turn" | "owner",
+  stepNo: number | null,
+  kind: "given" | "turn" | "owner" | "changes",
 ): Promise<StepMailResult> {
   const res = await fetch("/api/walls/step-mail", {
     method: "POST",
@@ -279,9 +278,27 @@ export async function updateWall(
   must(await db().rpc("wall_update", { p_wall_id: wallId, p_patch: patch }));
 }
 
-/** Step 3: what the dealer said of the renderings. */
-export async function setRenderingStatus(wallId: string, status: RenderingStatus): Promise<void> {
-  must(await db().rpc("wall_rendering_status", { p_wall_id: wallId, p_status: status }));
+/**
+ * Step 2's closing act while the dealer has not answered: the renderings there
+ * are, at their newest versions, go out as a round. Returns the round's number.
+ */
+export async function sendForApproval(wallId: string): Promise<number> {
+  return must(await db().rpc("wall_approval_send", { p_wall_id: wallId })) as number;
+}
+
+/** Step 3's closing act: what the dealer answered. "changes" needs the dealer's words. */
+export async function answerApproval(
+  wallId: string,
+  answer: "approved" | "changes",
+  words?: string | null,
+): Promise<void> {
+  must(
+    await db().rpc("wall_approval_answer", {
+      p_wall_id: wallId,
+      p_answer: answer,
+      p_words: words?.trim() || undefined,
+    }),
+  );
 }
 
 /** Step 6: the print shop's order number and the day it promised the pieces, either or both. */

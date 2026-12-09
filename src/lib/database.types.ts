@@ -8333,6 +8333,84 @@ export type Database = {
           },
         ]
       }
+      wall_approval_rounds: {
+        Row: {
+          answer: string | null
+          answered_at: string | null
+          answered_by: string | null
+          brought_over: boolean
+          created_at: string
+          files: Json
+          id: string
+          org_id: string
+          round_no: number
+          sent_at: string
+          sent_by: string | null
+          updated_at: string
+          wall_id: string
+          words: string | null
+        }
+        Insert: {
+          answer?: string | null
+          answered_at?: string | null
+          answered_by?: string | null
+          brought_over?: boolean
+          created_at?: string
+          files?: Json
+          id?: string
+          org_id: string
+          round_no: number
+          sent_at?: string
+          sent_by?: string | null
+          updated_at?: string
+          wall_id: string
+          words?: string | null
+        }
+        Update: {
+          answer?: string | null
+          answered_at?: string | null
+          answered_by?: string | null
+          brought_over?: boolean
+          created_at?: string
+          files?: Json
+          id?: string
+          org_id?: string
+          round_no?: number
+          sent_at?: string
+          sent_by?: string | null
+          updated_at?: string
+          wall_id?: string
+          words?: string | null
+        }
+        Relationships: []
+      }
+      wall_flow_backup: {
+        Row: {
+          created_at: string
+          data: Json
+          id: number
+          org_id: string
+          updated_at: string
+          what: string
+        }
+        Insert: {
+          created_at?: string
+          data: Json
+          id?: never
+          org_id: string
+          updated_at?: string
+          what: string
+        }
+        Update: {
+          created_at?: string
+          data?: Json
+          id?: never
+          org_id?: string
+          updated_at?: string
+          what?: string
+        }
+        Relationships: []
+      }
       wall_step_people: {
         Row: {
           added_at: string
@@ -11351,10 +11429,11 @@ export type Database = {
         }[]
       }
       wall_roster: { Args: never; Returns: Json }
-      wall_rendering_status: {
-        Args: { p_status: string; p_wall_id: string }
+      wall_approval_answer: {
+        Args: { p_answer: string; p_wall_id: string; p_words?: string }
         Returns: undefined
       }
+      wall_approval_send: { Args: { p_wall_id: string }; Returns: number }
       wall_service_set: {
         Args: { p_patch: Json; p_service: string; p_wall_id: string }
         Returns: undefined

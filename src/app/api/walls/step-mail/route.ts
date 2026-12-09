@@ -2,11 +2,15 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { mailSettings, sendMail } from "@/lib/mail/smtp";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { waitingRound } from "@/lib/walls/approval";
 import {
+  changesMail,
+  changesOwed,
   givenMail,
   ownerOwed,
   printOrderHanded,
   quietReason,
+  renderingsHanded,
   turnMail,
   turnOwed,
   whatStarted,
@@ -16,12 +20,15 @@ import { owedGiven, turnAudience } from "@/lib/walls/with";
 
 // THE E-MAILS THAT TELL A PERSON SOMETHING IS THEIRS (meeting of 8 Dec 2026).
 //
-//   given — the step is with you: whoever is with the step and was never told.
-//   turn  — your step started: whoever is with it, or its team when nobody is.
-//   owner — the project is yours.
+//   given   — the step is with you: whoever is with the step and was never told.
+//   turn    — your step started: whoever is with it, or its team when nobody is.
+//   owner   — the project is yours.
+//   changes — the dealer asked for changes: the dealer's words, to whoever has
+//             Design & Rendering, which the request opened again (9 Dec).
 //
 // The page asks right after the act that owes the e-mail (confirming who a
-// step is with; completing, skipping or starting a step; naming an owner).
+// step is with; completing, skipping or starting a step; naming an owner;
+// recording the dealer's request).
 // This route decides AGAIN who is owed, from what the database says now, so
 // asking twice sends once and asking for nothing sends nothing.
 //
@@ -35,7 +42,7 @@ const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const no = (status: number, error: string) => json({ sent: [], error }, status);
 
-type Kind = "given" | "turn" | "owner";
+type Kind = "given" | "turn" | "owner" | "changes";
 
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as { wallId?: unknown; stepNo?: unknown; kind?: unknown } | null;
@@ -43,8 +50,8 @@ export async function POST(req: Request) {
   const kind = body?.kind as Kind;
   const stepNo = typeof body?.stepNo === "number" && Number.isInteger(body.stepNo) ? body.stepNo : null;
   if (!/^[0-9a-f-]{36}$/i.test(wallId)) return no(400, "Which wall?");
-  if (kind !== "given" && kind !== "turn" && kind !== "owner") return no(400, "Which e-mail?");
-  if (kind !== "owner" && stepNo === null) return no(400, "Which step?");
+  if (kind !== "given" && kind !== "turn" && kind !== "owner" && kind !== "changes") return no(400, "Which e-mail?");
+  if ((kind === "given" || kind === "turn") && stepNo === null) return no(400, "Which step?");
 
   const supabase = await getSupabaseServerClient();
   const {
@@ -72,8 +79,10 @@ export async function POST(req: Request) {
   const defs = (defsRes.data ?? []) as WallStepDef[];
   const events = (eventsRes.data ?? []) as WallEvent[];
   const people = (peopleRes.data ?? []) as WallPerson[];
-  const def = defs.find((d) => d.step_no === stepNo) ?? null;
-  const step = detail.steps.find((s) => s.step_no === stepNo) ?? null;
+  // The dealer's request is always about Design & Rendering, whatever was asked for.
+  const def =
+    (kind === "changes" ? defs.find((d) => d.key === "renderings") : defs.find((d) => d.step_no === stepNo)) ?? null;
+  const step = (def && detail.steps.find((s) => s.step_no === def.step_no)) ?? null;
   if (kind !== "owner" && (!def || !step)) return no(404, "This wall has no such step");
 
   const now = Date.now();
@@ -83,8 +92,15 @@ export async function POST(req: Request) {
   let ids: string[] = [];
   let toTeam = false;
   let started: WallEvent | null = null;
+  let asked: WallEvent | null = null;
   if (kind === "given") {
     ids = owedGiven(step!, me);
+  } else if (kind === "changes") {
+    asked = changesOwed(events, me, now);
+    if (!asked) return nobody();
+    const audience = turnAudience(step!, def!, people, me);
+    ids = audience.ids;
+    toTeam = audience.team;
   } else if (kind === "owner") {
     if (!ownerOwed(events, detail.wall, me, now)) return nobody();
     ids = [detail.wall.owner_id!];
@@ -142,6 +158,17 @@ export async function POST(req: Request) {
     const first = detail.steps.find((s) => s.step_no === 1);
     return !!first && first.status !== "completed" && first.status !== "skipped";
   })();
+  // The owner is with Dealer Approval too while it is not closed (she talks to
+  // the dealer): her e-mail says so, only when it is true of this project.
+  const approvalDef = defs.find((d) => d.key === "approval") ?? null;
+  const approvalStep = detail.steps.find((s) => s.step_no === approvalDef?.step_no) ?? null;
+  const ownerHasApproval =
+    !!approvalDef &&
+    !!approvalStep &&
+    approvalStep.status !== "completed" &&
+    approvalStep.status !== "skipped" &&
+    approvalStep.people.some((p) => p.id === detail.wall.owner_id);
+  const also = ownerHasApproval ? `${approvalDef!.step_no} · ${approvalDef!.name}` : null;
 
   const replyTo = sender?.users?.email ?? undefined;
   const sent: Row[] = [];
@@ -160,19 +187,37 @@ export async function POST(req: Request) {
     if (res.error) unrecorded = res.error.message;
   };
 
-  if (kind === "turn") {
+  if (kind === "turn" || kind === "changes") {
     // The same words for everybody: ONE message, so it goes to all or to none,
     // and the line that says it went can never be half true.
-    const mail = turnMail({
-      wall: detail.wall,
-      stepNo: def!.step_no,
-      stepName: def!.name,
-      because: whatStarted(events, started!, defs, people),
-      toTeam,
-      link,
-      // Production is handed the print order: the number it asks the print shop by.
-      handed: def!.key === "production" ? printOrderHanded(detail.wall) : null,
-    });
+    const mail =
+      kind === "changes"
+        ? changesMail({
+            wall: detail.wall,
+            stepNo: def!.step_no,
+            stepName: def!.name,
+            who: senderName,
+            round: Number(asked!.params.round ?? 0),
+            words: String(asked!.params.words ?? ""),
+            toTeam,
+            link,
+          })
+        : turnMail({
+            wall: detail.wall,
+            stepNo: def!.step_no,
+            stepName: def!.name,
+            because: whatStarted(events, started!, defs, people),
+            toTeam,
+            link,
+            // Production is handed the print order: the number it asks the print
+            // shop by. Dealer Approval is handed the round: what was sent.
+            handed:
+              def!.key === "production"
+                ? printOrderHanded(detail.wall)
+                : def!.key === "approval"
+                  ? renderingsHanded(waitingRound(detail.rounds ?? []))
+                  : null,
+          });
     try {
       await sendMail(settings, { to: told.map((r) => r.users!.email!), ...mail, replyTo });
       sent.push(...told);
@@ -193,6 +238,7 @@ export async function POST(req: Request) {
               giver: senderName,
               owner: true,
               link,
+              also,
             })
           : givenMail({
               wall: detail.wall,
@@ -212,6 +258,8 @@ export async function POST(req: Request) {
       if (kind === "given") await mark([r.id], def!.step_no);
       // The owner's e-mail said step 1 is with her: she is not told that again.
       if (kind === "owner" && step1Open) await mark([r.id], 1);
+      // Nor that Dealer Approval is.
+      if (kind === "owner" && also) await mark([r.id], approvalDef!.step_no);
     }
   }
 
@@ -222,7 +270,14 @@ export async function POST(req: Request) {
       org_id: orgId,
       wall_id: wallId,
       step_no: kind === "owner" ? null : def!.step_no,
-      kind: kind === "given" ? "step_given_mail" : kind === "turn" ? "step_turn_mail" : "owner_mail",
+      kind:
+        kind === "given"
+          ? "step_given_mail"
+          : kind === "turn"
+            ? "step_turn_mail"
+            : kind === "changes"
+              ? "changes_mail"
+              : "owner_mail",
       params: { to: sentIds },
       actor_id: me,
     });

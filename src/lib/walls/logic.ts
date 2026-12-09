@@ -261,6 +261,29 @@ export function nextToStart(
   return openBefore ? null : next.step_no;
 }
 
+/** How a step is closed by whoever works it. */
+export type ClosingAct = "complete" | "send" | "answer";
+
+/**
+ * THE FLOW OF 8 DEC: Dealer Approval closes by the dealer's ANSWER, and while
+ * it is not closed Design & Rendering closes by being SENT for approval. Once
+ * the dealer answered, or an admin skipped the asking, step 2 is completed
+ * like any step (wall_step_action agrees, and refuses the rest).
+ */
+export function closingAct(
+  def: Pick<WallStepDef, "key">,
+  steps: readonly Pick<WallStep, "step_no" | "status">[],
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[],
+): ClosingAct {
+  if (def.key === "approval") return "answer";
+  if (def.key === "renderings") {
+    const no = defs.find((d) => d.key === "approval")?.step_no;
+    const approval = steps.find((s) => s.step_no === no);
+    if (approval && approval.status !== "completed" && approval.status !== "skipped") return "send";
+  }
+  return "complete";
+}
+
 /** Is Installation still to be done (waiting or under way)? False where there is no such step. */
 export function installationOpen(
   steps: readonly { step_no?: number; no?: number; status: StepStatus }[],

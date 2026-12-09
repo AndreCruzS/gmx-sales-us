@@ -69,10 +69,6 @@ export interface WallInfo {
   print_expected_on: string | null;
   /** Step 7: what happened in Production, in the team's words. */
   production_notes: string | null;
-  /** Step 3: what the dealer said of the renderings, who recorded it and when. */
-  rendering_status: "not_sent" | "sent" | "approved" | "changes_requested";
-  rendering_status_at: string | null;
-  rendering_status_by: string | null;
   created_at: string;
   created_by: string | null;
   owner_id: string | null;
@@ -93,7 +89,7 @@ export interface WallInfo {
   region: string | null;
 }
 
-/** What step 2 measures. Measures are INCHES. */
+/** What step 1 measures (the surfaces were a step of their own until 8 Dec). Measures are INCHES. */
 export interface WallSurface {
   id: string;
   position: number;
@@ -112,7 +108,6 @@ export type WallFileKind =
   | "surface_photo"
   | "drawing"
   | "rendering"
-  | "final_rendering"
   | "before_photo"
   | "marketing"
   | "final_marketing"
@@ -246,9 +241,37 @@ export interface WallInstallation {
   updated_at: string;
 }
 
+/** A rendering as a round sent it: the very file, its document, its version and its name that day. */
+export interface WallRoundFile {
+  file_id: string;
+  doc_id: string;
+  version_no: number;
+  file_name: string;
+}
+
+/** One round of Dealer Approval: what was sent, and what the dealer answered. */
+export interface WallRound {
+  id: string;
+  round_no: number;
+  sent_at: string;
+  /** Null on a round brought over whose sender nobody recorded. */
+  sent_by: string | null;
+  files: WallRoundFile[];
+  /** Null while the dealer has not answered; "replaced" when it was sent again first. */
+  answer: "approved" | "changes" | "replaced" | null;
+  answered_at: string | null;
+  answered_by: string | null;
+  /** The dealer's words: always there for "changes" said in the module. */
+  words: string | null;
+  /** Made from the four-state dealer response the module had before 8 Dec. */
+  brought_over: boolean;
+}
+
 export interface WallDetail {
   wall: WallInfo;
   steps: WallStep[];
+  /** The rounds of Dealer Approval, oldest first. */
+  rounds: WallRound[];
   surfaces: WallSurface[];
   files: WallFile[];
   /** Only the services something has been said about. */
