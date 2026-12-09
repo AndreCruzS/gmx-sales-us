@@ -16,14 +16,14 @@ values ('33333333-3333-3333-3333-333333333333', 'Fresh Org', 'fresh-org-test');
 select is(
   (select array_agg(key order by sort) from wall_teams
     where org_id = '33333333-3333-3333-3333-333333333333'),
-  array['sales', 'architecture', 'design', 'marketing', 'technical_ops', 'marketing_production',
+  array['sales', 'design', 'marketing', 'technical_ops', 'marketing_production',
         'warehouse', 'logistics', 'installation'],
-  'a new organisation gets the nine teams, in the order of the work');
+  'a new organisation gets the eight teams, in the order of the work');
 select is(
   (select array_agg(d.step_no || ':' || d.key || '/' || t.key order by d.step_no)
      from wall_step_definitions d join wall_teams t on t.id = d.team_id
     where d.org_id = '33333333-3333-3333-3333-333333333333'),
-  array['1:general/sales', '2:measurements/architecture', '3:renderings/design',
+  array['1:general/sales', '2:renderings/design', '3:approval/sales',
         '4:marketing/marketing', '5:takeoff/technical_ops', '6:signage/marketing_production',
         '7:production/warehouse', '8:shipping/logistics', '9:installation/installation'],
   'and the nine steps, each with its team');
@@ -46,11 +46,11 @@ select lives_ok(
 select is(
   (select array[(select count(*) from wall_teams where org_id = '33333333-3333-3333-3333-333333333333'),
                 (select count(*) from wall_step_definitions where org_id = '33333333-3333-3333-3333-333333333333')]),
-  array[9::bigint, 9::bigint], 'and adds nothing');
+  array[8::bigint, 9::bigint], 'and adds nothing');
 select is(
   (select array[(select count(*) from wall_teams where org_id = '11111111-1111-1111-1111-111111111111'),
                 (select count(*) from wall_step_definitions where org_id = '11111111-1111-1111-1111-111111111111')]),
-  array[9::bigint, 9::bigint], 'an organisation that already had them keeps exactly nine of each');
+  array[8::bigint, 9::bigint], 'an organisation that already had them keeps exactly its eight teams and nine steps');
 select ok(
   not has_function_privilege('authenticated', 'private.wall_setup_org(uuid)', 'execute'),
   'no client sets an organisation up');

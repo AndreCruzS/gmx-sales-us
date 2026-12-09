@@ -68,7 +68,7 @@ select is(
   'it has the six people of the module, by the address they sign in with');
 select is(
   (select array[jsonb_array_length(v -> 'teams'), jsonb_array_length(v -> 'invitations')] from _r where k = 'start'),
-  array[9, 0], 'the nine teams, and no invitation yet');
+  array[8, 0], 'the eight teams, and no invitation yet');
 select is(
   (select p -> 'you' from _r, jsonb_array_elements(v -> 'people') p
     where k = 'start' and p ->> 'email' = 'gabriela.sousa@gmxgroup.com'),

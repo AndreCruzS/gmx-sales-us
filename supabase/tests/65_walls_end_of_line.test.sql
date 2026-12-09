@@ -24,9 +24,15 @@ create or replace function pg_temp.w(text) returns uuid language sql as $$ selec
 create or replace function pg_temp.status(p_wall uuid, p_step int) returns text language sql as $$
   select status::text from public.wall_steps where wall_id = p_wall and step_no = p_step $$;
 -- Completes steps 1..n in turn, saying the print order on the way when it passes step 6.
+-- Dealer Approval is skipped on the way (no dealer to ask here; file 66 has the
+-- rounds), which lets step 2 be completed like any step.
 create or replace function pg_temp.upto(p_wall uuid, p_n int) returns void language plpgsql as $$
 begin
   for i in 1..p_n loop
+    if i = 2 then
+      perform public.wall_step_action(p_wall, 3, 'skip', 'No dealer to ask');
+    end if;
+    continue when i = 3;
     if i = 6 then
       perform public.wall_print_order_set(p_wall, '{"print_order_no": "1523", "print_expected_on": "2026-12-20"}');
     end if;

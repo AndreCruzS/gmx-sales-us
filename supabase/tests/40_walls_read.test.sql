@@ -63,7 +63,7 @@ select is(
   'a wall reads its yard, banner, region and town from the account');
 select is(
   (select current_step_no from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
-  3, 'the current step is the one in progress');
+  2, 'the current step is the one in progress');
 select is(
   (select current_people from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
   '["c0000000-0000-0000-0000-000000000022"]'::jsonb, 'with who has it');

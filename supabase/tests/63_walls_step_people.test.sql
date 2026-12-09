@@ -10,13 +10,13 @@
 -- after the one closed that is not closed starts if it is waiting, and
 -- nothing starts if it is already open.
 --
--- People: Gabriela (module admin), Kelcy (Design, step 3's team), David
+-- People: Gabriela (module admin), Kelcy (Design, step 2's team), David
 -- (Installation), Bianca (in the module, on no team), Deon (Sales), and
 -- membership …03, who is not in the module.
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+select plan(66);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -33,6 +33,10 @@ insert into _w select 'a', wall_create('d0000000-0000-0000-0000-000000000001');
 insert into _w select 'b', wall_create('d0000000-0000-0000-0000-000000000001');
 insert into _w select 'c', wall_create('d0000000-0000-0000-0000-000000000001');
 reset role;
+-- What "the browser uploaded" for project a: a drawing and a rendering.
+insert into storage.objects (bucket_id, name)
+select 'walls', '11111111-1111-1111-1111-111111111111/' || pg_temp.w('a') || '/' || v || '/original.png'
+  from unnest(array['fd630000-0000-0000-0000-000000000001', 'fd630000-0000-0000-0000-000000000002']) v;
 
 -- ── Giving a step ────────────────────────────────────────────────────────────
 
@@ -83,10 +87,10 @@ select is(
 
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select lives_ok(
-  $$ select wall_step_people_set(pg_temp.w('a'), 3, array['c0000000-0000-0000-0000-000000000022']::uuid[]) $$,
+  $$ select wall_step_people_set(pg_temp.w('a'), 2, array['c0000000-0000-0000-0000-000000000022']::uuid[]) $$,
   'the step''s team gives its own step');
 select throws_ok(
-  $$ select wall_step_people_set(pg_temp.w('a'), 2, array['c0000000-0000-0000-0000-000000000022']::uuid[]) $$,
+  $$ select wall_step_people_set(pg_temp.w('a'), 3, array['c0000000-0000-0000-0000-000000000022']::uuid[]) $$,
   '42501', null, 'and not another team''s');
 reset role;
 
@@ -129,16 +133,27 @@ select wall_step_people_set(pg_temp.w('a'), 7, array['c0000000-0000-0000-0000-00
   'c0000000-0000-0000-0000-000000000020']::uuid[]);
 select wall_step_action(pg_temp.w('a'), 5, 'start');
 select wall_step_action(pg_temp.w('b'), 5, 'start');
+-- Dealer Approval is started out of turn on both, so its answer can be tried.
+select wall_step_action(pg_temp.w('a'), 3, 'start');
+select wall_step_action(pg_temp.w('b'), 3, 'start');
 reset role;
 
 select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
-select lives_ok($$ select wall_surface_save(pg_temp.w('a'), null, '{"name": "Main wall"}') $$,
-  'with step 2, she adds a surface');
-select throws_ok($$ select wall_surface_save(pg_temp.w('b'), null, '{"name": "Main wall"}') $$,
+select lives_ok(
+  $$ select wall_file_add('fd630000-0000-0000-0000-000000000001', pg_temp.w('a'), 'drawing', null,
+       'plan.png', 'image/png', 10, 'png', false, null, null) $$,
+  'with step 2, she adds a technical drawing');
+select throws_ok(
+  $$ select wall_file_add('fd630000-0000-0000-0000-000000000003', pg_temp.w('b'), 'drawing', null,
+       'plan.png', 'image/png', 10, 'png', false, null, null) $$,
   '42501', null, 'not on a project where she is with nothing');
-select lives_ok($$ select wall_rendering_status(pg_temp.w('a'), 'sent') $$,
-  'with step 3, she says the renderings were sent');
-select throws_ok($$ select wall_rendering_status(pg_temp.w('b'), 'sent') $$,
+select throws_ok($$ select wall_surface_save(pg_temp.w('a'), null, '{"name": "Main wall"}') $$,
+  '42501', null, 'and no surface: the surfaces are step 1''s, which she is not with');
+select wall_file_add('fd630000-0000-0000-0000-000000000002', pg_temp.w('a'), 'rendering', null,
+  'lobby.png', 'image/png', 10, 'png', false, null, null);
+select lives_ok($$ select wall_approval_answer(pg_temp.w('a'), 'approved', null) $$,
+  'with step 3, she records the dealer''s answer');
+select throws_ok($$ select wall_approval_answer(pg_temp.w('b'), 'approved', null) $$,
   '42501', null, 'not on the other project');
 select lives_ok($$ select wall_takeoff_note(pg_temp.w('a'), 'Approved by the client') $$,
   'with step 5, she writes the take-off''s note');
@@ -204,32 +219,36 @@ select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select is(pg_temp.status(pg_temp.w('c'), 1), 'in_progress', 'a new project opens on its first step');
 select wall_step_action(pg_temp.w('c'), 1, 'complete');
 select is(pg_temp.status(pg_temp.w('c'), 2), 'in_progress', 'completing a step starts the next');
-select wall_step_action(pg_temp.w('c'), 3, 'start');
+-- Steps 2 and 3 close by their own acts since the flow of 8 Dec (file 66): here
+-- there is no dealer to ask, so step 2 is completed like any step, and the
+-- rule is walked on the steps after them.
+select wall_step_action(pg_temp.w('c'), 3, 'skip', 'No dealer to ask');
 select wall_step_action(pg_temp.w('c'), 2, 'complete');
-select is(pg_temp.status(pg_temp.w('c'), 4), 'pending',
-  'with 2 and 3 open, completing 2 starts nothing: the next unclosed step is already open');
-select wall_step_action(pg_temp.w('c'), 3, 'complete');
-select is(pg_temp.status(pg_temp.w('c'), 4), 'in_progress', 'completing 3 then starts 4');
+select wall_step_action(pg_temp.w('c'), 5, 'start');
+select wall_step_action(pg_temp.w('c'), 4, 'complete');
+select is(pg_temp.status(pg_temp.w('c'), 6), 'pending',
+  'with 4 and 5 open, completing 4 starts nothing: the next unclosed step is already open');
+select wall_step_action(pg_temp.w('c'), 5, 'complete');
+select is(pg_temp.status(pg_temp.w('c'), 6), 'in_progress', 'completing 5 then starts 6');
 select wall_step_action(pg_temp.w('c'), 1, 'reopen');
 select wall_step_action(pg_temp.w('c'), 1, 'complete');
-select is(pg_temp.status(pg_temp.w('c'), 5), 'pending',
+select is(pg_temp.status(pg_temp.w('c'), 7), 'pending',
   'a step reopened behind an open one starts nothing when it is completed again');
-select wall_step_action(pg_temp.w('c'), 6, 'start');
-select wall_step_action(pg_temp.w('c'), 4, 'skip', 'No marketing material');
-select is(pg_temp.status(pg_temp.w('c'), 5), 'in_progress', 'skipping starts the next one that waits');
-select wall_step_action(pg_temp.w('c'), 5, 'complete');
-select is(pg_temp.status(pg_temp.w('c'), 7), 'pending', 'and 5 completed with 6 open starts nothing');
+select wall_step_action(pg_temp.w('c'), 8, 'start');
+select wall_step_action(pg_temp.w('c'), 6, 'skip', 'This wall has no signage');
+select is(pg_temp.status(pg_temp.w('c'), 7), 'in_progress', 'skipping starts the next one that waits');
+select wall_step_action(pg_temp.w('c'), 7, 'complete');
+select is(pg_temp.status(pg_temp.w('c'), 9), 'pending', 'and 7 completed with 8 open starts nothing');
+select wall_step_action(pg_temp.w('c'), 7, 'reopen');
 select wall_step_action(pg_temp.w('c'), 8, 'skip', 'Picked up at the warehouse');
 select is(pg_temp.status(pg_temp.w('c'), 9), 'pending',
   'skipping a step further on starts nothing while an earlier one is open');
-select wall_print_order_set(pg_temp.w('c'), '{"print_order_no": "1523", "print_expected_on": "2026-12-20"}');
-select wall_step_action(pg_temp.w('c'), 6, 'complete');
 select wall_step_action(pg_temp.w('c'), 7, 'complete');
 select is(pg_temp.status(pg_temp.w('c'), 9), 'in_progress',
   'and the step after it starts once everything before is closed');
 select is(
   (select params ->> 'auto' from wall_events
-    where wall_id = pg_temp.w('c') and step_no = 5 and kind = 'step_started'),
+    where wall_id = pg_temp.w('c') and step_no = 7 and kind = 'step_started'),
   'true', 'a step that starts by itself says so in the history');
 
 -- ── What the page reads ──────────────────────────────────────────────────────

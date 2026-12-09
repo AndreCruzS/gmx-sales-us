@@ -1070,7 +1070,8 @@ insert into wall_member_teams (org_id, wall_member_id, team_id)
 select '11111111-1111-1111-1111-111111111111', v.member_id, t.id
 from (values
   ('fa000000-0000-0000-0000-000000000020'::uuid, 'logistics'),
-  ('fa000000-0000-0000-0000-000000000021'::uuid, 'architecture'),
+  -- Alex was Architecture; that team went with its step (the flow of 8 Dec).
+  ('fa000000-0000-0000-0000-000000000021'::uuid, 'design'),
   ('fa000000-0000-0000-0000-000000000022'::uuid, 'design'),
   ('fa000000-0000-0000-0000-000000000023'::uuid, 'installation'),
   ('fa000000-0000-0000-0000-000000000004'::uuid, 'sales')
@@ -1079,7 +1080,7 @@ join wall_teams t
   on t.key = v.team_key and t.org_id = '11111111-1111-1111-1111-111111111111'
 on conflict (wall_member_id, team_id) do nothing;
 
--- Four walls: one a priority on step 3, one that sat too long on step 5 after
+-- Four walls: one a priority on step 2, one that sat too long on step 5 after
 -- step 4 was skipped, one finished, and one in the other org — which nobody
 -- here may ever see.
 insert into walls (id, org_id, account_id, sales_rep_id, priority, target_deadline,
@@ -1110,15 +1111,17 @@ declare
   v_t      timestamptz;
   v_actor  uuid;
   v_actors uuid[] := array[
-    'c0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000021',
-    'c0000000-0000-0000-0000-000000000022', 'c0000000-0000-0000-0000-000000000020',
+    -- Step 2 is Design's (Kelcy). Step 3, Dealer Approval, was closed by nobody
+    -- here: on these walls it stands as on a project brought over.
+    'c0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000022',
+    null, 'c0000000-0000-0000-0000-000000000020',
     'c0000000-0000-0000-0000-000000000021', 'c0000000-0000-0000-0000-000000000020',
     'c0000000-0000-0000-0000-000000000020', 'c0000000-0000-0000-0000-000000000020',
     'c0000000-0000-0000-0000-000000000023']::uuid[];
 begin
   for w in
     select * from (values
-      ('fb000000-0000-0000-0000-0000000000a1'::uuid, 'CCI------', 3, 4),
+      ('fb000000-0000-0000-0000-0000000000a1'::uuid, 'CI-------', 3, 4),
       ('fb000000-0000-0000-0000-0000000000a2'::uuid, 'CCCSI----', 5, 20),
       ('fb000000-0000-0000-0000-0000000000a3'::uuid, 'CCCCCCCCC', 6, 10),
       ('fb000000-0000-0000-0000-0000000000a4'::uuid, 'I--------', 1, 2)

@@ -33,13 +33,13 @@ select enum_has_labels('public', 'wall_step_status',
 
 select is(
   (select count(*) from wall_teams where org_id = '11111111-1111-1111-1111-111111111111'),
-  9::bigint, 'nine teams: the eight of 2 Dec, and Warehouse');
+  8::bigint, 'eight teams: Architecture went with its step (the flow of 8 Dec)');
 select is(
   (select array_agg(key order by step_no) from wall_step_definitions
     where org_id = '11111111-1111-1111-1111-111111111111'),
-  array['general', 'measurements', 'renderings', 'marketing', 'takeoff', 'signage',
+  array['general', 'renderings', 'approval', 'marketing', 'takeoff', 'signage',
         'production', 'shipping', 'installation'],
-  'nine steps: the eight decided on 2 Dec, and Production between signage and shipping (Gabi, 3 Dec)');
+  'nine steps: the surfaces are step 1''s and Dealer Approval is a step of its own (8 Dec)');
 select is(
   (select array_agg(step_no order by step_no) from wall_step_definitions
     where org_id = '11111111-1111-1111-1111-111111111111'),
@@ -55,7 +55,7 @@ select is(
 select is(
   (select array_agg(key order by sort) from wall_teams
     where org_id = '11111111-1111-1111-1111-111111111111'),
-  array['sales', 'architecture', 'design', 'marketing', 'technical_ops', 'marketing_production',
+  array['sales', 'design', 'marketing', 'technical_ops', 'marketing_production',
         'warehouse', 'logistics', 'installation'],
   'the teams read in the order of the work');
 select is(

@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -28,17 +28,20 @@ select is(
   '20:true', 'the step a new wall opens on is with its owner, who started it');
 select is(
   pg_temp.people((select id from _w where k = 'a'), 3),
-  'nobody', 'and the others are nobody''s');
+  '20:true', 'and Dealer Approval, which the owner has from the start (the flow of 8 Dec)');
+select is(
+  pg_temp.people((select id from _w where k = 'a'), 4),
+  'nobody', 'the others are nobody''s');
 
 select lives_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 3, 'start') $$,
-  'an admin starts step 3 by hand');
+  $$ select wall_step_action((select id from _w where k = 'a'), 4, 'start') $$,
+  'an admin starts step 4 by hand');
 select is(
-  pg_temp.people((select id from _w where k = 'a'), 3),
+  pg_temp.people((select id from _w where k = 'a'), 4),
   '20:true', 'and has it, with no e-mail owed to herself');
 select is(
   (select params from wall_events
-    where wall_id = (select id from _w where k = 'a') and kind = 'step_started' and step_no = 3),
+    where wall_id = (select id from _w where k = 'a') and kind = 'step_started' and step_no = 4),
   '{"auto": false, "took": true}'::jsonb, 'the history says she took it');
 select is(
   (select count(*) from wall_events

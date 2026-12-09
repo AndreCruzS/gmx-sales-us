@@ -6,8 +6,8 @@
 -- date its team promises to deliver by — said by that team, kept in the
 -- history, and read by the board to tell a late step from one on time.
 --
--- People: Gabriela (module admin), Kelcy (Design: step 3), David
--- (Installation), TJ (not in the module). Walls: a1 open on step 3, a3 finished.
+-- People: Gabriela (module admin), Kelcy (Design: step 2), David
+-- (Installation), TJ (not in the module). Walls: a1 open on step 2, a3 finished.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -21,18 +21,18 @@ select has_column('public', 'wall_steps', 'due_date', 'a step can carry its own 
 
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select lives_ok(
-  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 3, current_date + 5) $$,
+  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 2, current_date + 5) $$,
   'the step''s team says when it will deliver');
 select is(
   (select due_date from wall_steps
-    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and step_no = 3),
+    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and step_no = 2),
   current_date + 5, 'and the date is kept on the step');
 select is(
   (select array[params ->> 'from', params ->> 'to', step_no::text] from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'step_due_set'),
-  array[null, (current_date + 5)::text, '3'], 'the history has it, on that step');
+  array[null, (current_date + 5)::text, '2'], 'the history has it, on that step');
 select lives_ok(
-  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 3, current_date + 5) $$,
+  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 2, current_date + 5) $$,
   'saying the same date again is taken');
 select is(
   (select count(*) from wall_events
@@ -46,12 +46,12 @@ select is(
   current_date + 5, 'the board carries the current step''s date');
 select is(
   (select (s ->> 'due')::date from wall_board() b, jsonb_array_elements(b.steps) s
-    where b.id = 'fb000000-0000-0000-0000-0000000000a1' and (s ->> 'no')::int = 3),
+    where b.id = 'fb000000-0000-0000-0000-0000000000a1' and (s ->> 'no')::int = 2),
   current_date + 5, 'and each step''s own');
 select is(
   (select (s ->> 'due_date')::date
      from jsonb_array_elements(wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'steps') s
-    where (s ->> 'step_no')::int = 3),
+    where (s ->> 'step_no')::int = 2),
   current_date + 5, 'the wall''s detail carries it too');
 
 reset role;
@@ -60,11 +60,11 @@ select lives_ok(
   $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 7, current_date + 20) $$,
   'an admin sets any step''s date, ahead of its turn too');
 select lives_ok(
-  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 3, current_date + 8) $$,
+  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 2, current_date + 8) $$,
   'a date is moved');
 select is(
   (select array[params ->> 'from', params ->> 'to'] from wall_events
-    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'step_due_set' and step_no = 3
+    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'step_due_set' and step_no = 2
     order by seq desc limit 1),
   array[(current_date + 5)::text, (current_date + 8)::text], 'and the history says from when to when');
 select lives_ok(
@@ -75,7 +75,7 @@ select is(
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and step_no = 7),
   null, 'and the step has none again');
 select throws_ok(
-  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 2, current_date + 1) $$,
+  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 1, current_date + 1) $$,
   '23514', null, 'a step already closed takes no date');
 select throws_ok(
   $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a3', 9, current_date + 1) $$,
@@ -87,7 +87,7 @@ select throws_ok(
 reset role;
 select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
 select throws_ok(
-  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 3, current_date + 1) $$,
+  $$ select wall_step_due('fb000000-0000-0000-0000-0000000000a1', 2, current_date + 1) $$,
   '42501', null, 'outside the module, no date');
 
 reset role;

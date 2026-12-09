@@ -185,6 +185,9 @@ select is((select owner_id::text from walls where id = pg_temp.w('g')),
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select wall_step_people_set(pg_temp.w('g'), 2, array['c0000000-0000-0000-0000-000000000020',
   'c0000000-0000-0000-0000-000000000023']::uuid[]);
+-- Kelcy owned the project for a moment and so joined Dealer Approval (the flow
+-- of 8 Dec: the owner talks to the dealer). It is given to the owner alone.
+select wall_step_people_set(pg_temp.w('g'), 3, array['c0000000-0000-0000-0000-000000000001']::uuid[]);
 select is(
   (select owner_id::text from wall_board() where id = pg_temp.w('g')),
   'c0000000-0000-0000-0000-000000000001', 'the list carries the owner');
