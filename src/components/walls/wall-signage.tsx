@@ -4,7 +4,7 @@
 //
 // A wall's signs are PIECES, one block each: where in the store it goes, the
 // rendering that shows it, what kind of piece it is, how wide and how high it
-// is (two measures, typed and read as a surface's are in step 2), how many of
+// is (two measures, typed and read as a surface's are in step 1), how many of
 // it are made, what it says, and where it stands on its way. "Arrived" is
 // arrival at the Miami warehouse, before the pallet ships. A field saves when
 // it is left; each change is a line in the history. The artwork of a piece

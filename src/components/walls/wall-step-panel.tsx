@@ -9,15 +9,33 @@
 // CLOSING A STEP STARTS THE NEXT, AND ITS PEOPLE ARE TOLD (meeting of 8 Dec).
 // Before the click the step says who will be told; the click is the
 // confirmation, and no second dialog asks again.
+//
+// HOW A STEP IS CLOSED (the flow of 8 Dec): most are "marked complete". Design
+// & Rendering is SENT FOR APPROVAL while the dealer has not answered, and
+// Dealer Approval closes by THE DEALER'S ANSWER — approved, or changes
+// requested with the dealer's words, which opens step 2 again.
+//
+// A WORD BEFORE COMPLETING: a step that lacks what it usually has (usual.ts)
+// asks first, naming what is missing, and lets the person go on. Only two
+// things block: step 6's print order and a rendering to send.
 
-import { useState } from "react";
-import { sendShippingAlert, sendStepMail, setStepDue, stepAction } from "@/lib/walls/data";
+import { useState, type ReactNode } from "react";
+import { nothingToSend, waitingRound } from "@/lib/walls/approval";
+import {
+  answerApproval,
+  sendForApproval,
+  sendShippingAlert,
+  sendStepMail,
+  setStepDue,
+  stepAction,
+} from "@/lib/walls/data";
 import { nameList, personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
-import { deadlineStanding, nextToStart, stepActions } from "@/lib/walls/logic";
-import type { WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
+import { closingAct, deadlineStanding, nextToStart, stepActions } from "@/lib/walls/logic";
+import type { WallDetail, WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
 import { printOrderMissing } from "@/lib/walls/steps";
-import { startSentence, turnAudience, turnSentence, withIds } from "@/lib/walls/with";
+import { missingSentence, missingUsual } from "@/lib/walls/usual";
+import { changesSentence, startSentence, turnAudience, turnSentence, withIds } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
 import { WallWith } from "./wall-with";
 
@@ -29,6 +47,8 @@ export function WallStepPanel({
   step,
   steps,
   def,
+  detail,
+  lead,
   now,
   onChanged,
   onError,
@@ -38,6 +58,10 @@ export function WallStepPanel({
   /** Every step of the project: closing this one may start another. */
   steps: WallStep[];
   def: WallStepDef;
+  /** The whole project: what the step usually has is read from it. */
+  detail: WallDetail;
+  /** What stands at the top of the step, under its name (the dealer's request on step 2). */
+  lead?: ReactNode;
   now: Date;
   onChanged: () => Promise<void>;
   /** A refusal is shown by the page, not here: after one the page moves to the
@@ -48,6 +72,10 @@ export function WallStepPanel({
   const [busy, setBusy] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState("");
+  // The word before completing, and the dealer's request being written.
+  const [confirming, setConfirming] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [words, setWords] = useState("");
 
   const actions = stepActions(step, def, access, wall);
   const team = teams.find((t) => t.id === def.team_id);
@@ -68,8 +96,31 @@ export function WallStepPanel({
   // Starting THIS step out of turn tells its own people.
   const startSays = startSentence(turnAudience(step, def, people, me), people);
 
-  // The one rule that blocks a completion: step 6 says its print order first.
-  const blocked = def.key === "signage" ? printOrderMissing(wall) : null;
+  // How this step is closed, and the two rules that block it: step 6 says its
+  // print order first; nothing is sent, or answered, without a rendering.
+  const act = closingAct(def, steps, defs);
+  const hasRendering = nothingToSend(detail.files) === null;
+  const blocked =
+    def.key === "signage"
+      ? printOrderMissing(wall)
+      : act === "send"
+        ? nothingToSend(detail.files)
+        : act === "answer" && !waitingRound(detail.rounds ?? []) && !hasRendering
+          ? "There is no rendering to answer for yet."
+          : null;
+  // What the step usually has and this project does not: asked before closing.
+  const missing = act === "answer" ? [] : missingUsual(def.key, detail);
+  // "Changes requested" opens Design & Rendering again: its people get the dealer's words.
+  const designDef = defs.find((d) => d.key === "renderings");
+  const designStep = steps.find((s) => s.step_no === designDef?.step_no);
+  const changesSays =
+    designDef && designStep
+      ? changesSentence(
+          `${designDef.step_no} · ${designDef.name}`,
+          turnAudience(designStep, designDef, people, me),
+          people,
+        )
+      : null;
 
   /** After an act that starts a step: its people are told, or the page says why not. */
   async function tell(stepNo: number | null, done: string) {
@@ -87,6 +138,9 @@ export function WallStepPanel({
       await fn();
       setSkipping(false);
       setReason("");
+      setConfirming(false);
+      setAsking(false);
+      setWords("");
     } catch (e) {
       onError(e instanceof Error ? e.message : "That did not go through");
     } finally {
@@ -95,6 +149,26 @@ export function WallStepPanel({
       setBusy(false);
     }
   }
+
+  /** Closes the step by its own act: completed, or sent for approval. */
+  const close = () =>
+    run(async () => {
+      if (act === "send") await sendForApproval(wall.id);
+      else await stepAction(wall.id, step.step_no, "complete");
+      // Completing the shipping step tells the people involved (Gabi, 3 Dec).
+      // The step is complete either way; when the alert does not go, the
+      // page says why and the step keeps a button to send it.
+      if (def.key === "shipping") {
+        await sendShippingAlert(wall.id).catch((e: unknown) => {
+          throw new Error(
+            `The step is complete, but the shipping alert was not sent: ${
+              e instanceof Error ? e.message : "unknown reason"
+            }`,
+          );
+        });
+      }
+      await tell(nextNo, act === "send" ? "The renderings were sent" : "The step is complete");
+    });
 
   // THE STEP'S OWN DEADLINE (Andre, 3 Dec): whoever produces something says
   // when it will deliver. Said by the step's team — the same people who may
@@ -138,6 +212,8 @@ export function WallStepPanel({
         </p>
       </header>
 
+      {lead}
+
       {(step.due_date || canDue) && (
         <div className="dw-step-due">
           <p className="dw-deadline" data-state={due.state}>
@@ -174,32 +250,41 @@ export function WallStepPanel({
 
       {actions.length > 0 && (
         <div className="dw-actions">
-          {actions.includes("complete") && (
+          {actions.includes("complete") && act !== "answer" && (
             <button
               type="button"
               className="btn-primary dw-btn"
-              disabled={busy || blocked !== null}
-              onClick={() =>
-                run(async () => {
-                  await stepAction(wall.id, step.step_no, "complete");
-                  // Completing the shipping step tells the people involved (Gabi, 3 Dec).
-                  // The step is complete either way; when the alert does not go, the
-                  // page says why and the step keeps a button to send it.
-                  if (def.key === "shipping") {
-                    await sendShippingAlert(wall.id).catch((e: unknown) => {
-                      throw new Error(
-                        `The step is complete, but the shipping alert was not sent: ${
-                          e instanceof Error ? e.message : "unknown reason"
-                        }`,
-                      );
-                    });
-                  }
-                  await tell(nextNo, "The step is complete");
-                })
-              }
+              disabled={busy || blocked !== null || confirming}
+              // A step that lacks what it usually has asks first (below).
+              onClick={() => (missing.length > 0 ? setConfirming(true) : void close())}
             >
-              Mark complete
+              {act === "send" ? "Send for approval" : "Mark complete"}
             </button>
+          )}
+          {actions.includes("complete") && act === "answer" && (
+            <>
+              <button
+                type="button"
+                className="btn-primary dw-btn"
+                disabled={busy || blocked !== null || asking}
+                onClick={() =>
+                  run(async () => {
+                    await answerApproval(wall.id, "approved");
+                    await tell(nextNo, "The approval is recorded");
+                  })
+                }
+              >
+                Approved by the dealer
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={busy || blocked !== null || asking}
+                onClick={() => setAsking(true)}
+              >
+                Changes requested…
+              </button>
+            </>
           )}
           {actions.includes("reopen") && (
             <button
@@ -238,7 +323,82 @@ export function WallStepPanel({
 
       {actions.includes("complete") && blocked && <p className="t-hint dw-next-says">{blocked}</p>}
       {actions.includes("complete") && !blocked && completeSays && (
-        <p className="t-hint dw-next-says">When this step is completed, {completeSays}</p>
+        <p className="t-hint dw-next-says">
+          {act === "send"
+            ? "When the renderings are sent, "
+            : act === "answer"
+              ? "When the approval is recorded, "
+              : "When this step is completed, "}
+          {completeSays}
+        </p>
+      )}
+
+      {confirming && (
+        <div className="dw-skip dw-usual" role="group" aria-label="Before completing">
+          <p className="dw-usual-says">
+            This step usually has <strong>{missingSentence(missing)}</strong>, and this project does not yet.{" "}
+            {act === "send" ? "Send the renderings anyway?" : "Complete it anyway?"}
+          </p>
+          <div className="dw-actions">
+            <button type="button" className="btn-primary dw-btn" disabled={busy} onClick={() => void close()}>
+              {act === "send" ? "Send anyway" : "Complete anyway"}
+            </button>
+            <button type="button" className="btn-secondary" disabled={busy} onClick={() => setConfirming(false)}>
+              Go back
+            </button>
+          </div>
+        </div>
+      )}
+
+      {asking && (
+        <form
+          className="dw-skip"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              await answerApproval(wall.id, "changes", words);
+              // The request is recorded either way; when the e-mail does not
+              // go, the page says why.
+              await sendStepMail(wall.id, null, "changes").catch((err: unknown) => {
+                throw new Error(
+                  `The request is recorded, but the e-mail was not sent: ${
+                    err instanceof Error ? err.message : "unknown reason"
+                  }`,
+                );
+              });
+            });
+          }}
+        >
+          <label className="dw-field">
+            <span className="dw-label">What did the dealer ask to change?</span>
+            <textarea
+              className="field dw-notes"
+              autoFocus
+              value={words}
+              maxLength={4000}
+              placeholder="In the dealer's own words"
+              onChange={(e) => setWords(e.target.value)}
+            />
+          </label>
+          <div className="dw-actions">
+            <button type="submit" className="btn-primary dw-btn" disabled={busy || !words.trim()}>
+              Record the request
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => {
+                setAsking(false);
+                setWords("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+          <p className="t-hint">The dealer&rsquo;s words stay on the round and at the top of step 2.</p>
+          {changesSays && <p className="t-hint">When it is recorded, {changesSays}</p>}
+        </form>
       )}
       {actions.includes("start") && startSays && <p className="t-hint dw-next-says">{startSays}</p>}
 
@@ -268,7 +428,7 @@ export function WallStepPanel({
               className="field"
               autoFocus
               value={reason}
-              placeholder="This wall has no signage"
+              placeholder={def.key === "approval" ? "There is no dealer to ask" : "This wall has no signage"}
               onChange={(e) => setReason(e.target.value)}
             />
           </label>

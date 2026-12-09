@@ -1,6 +1,6 @@
 "use client";
 
-// A WALL'S DOCUMENTS. Each one sits in a DRAWER (surface photos, initial and final
+// A WALL'S DOCUMENTS. Each one sits in a DRAWER (surface photos, technical drawings,
 // renderings, take-off files…) and the drawer belongs to a step. Two places
 // show them:
 //

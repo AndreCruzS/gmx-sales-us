@@ -9713,6 +9713,82 @@ textarea.pkd-select {
 .dw-start-now {
   align-self: center;
 }
+
+/* THE FLOW OF 8 DEC — the dealer's request at the top of step 2, the rounds of
+   approval, and what Marketing's steps are shown of the steps before. Words in
+   the text face; "Round 2" is a label, in the data face (.dw-label). */
+.dw-asked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--wash);
+  /* the one thing on the step to act on */
+  box-shadow: inset 3px 0 0 var(--signal);
+}
+.dw-asked-words {
+  max-width: 70ch;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dw-round .dw-asked-words {
+  padding-left: 12px;
+  border-left: 2px solid var(--sand);
+}
+.dw-rounds-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-round {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--sand);
+}
+.dw-round:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+.dw-round-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.dw-round-answer {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+.dw-round[data-answer="replaced"] .dw-round-answer {
+  font-weight: 400;
+  color: var(--muted);
+}
+.dw-round-files {
+  font-size: var(--text-sm);
+  color: var(--graphite);
+  overflow-wrap: anywhere;
+}
+/* Read-only drawers inside a block that already has its rule. */
+.dw-inherit .dw-inherit-drawers {
+  padding-top: 6px;
+  border-top: 0;
+}
+/* The word before completing: what the step usually has, and the way on. */
+.dw-usual-says {
+  max-width: 70ch;
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
 .dw-owner-ask {
   display: flex;
   flex-direction: column;

@@ -5,7 +5,7 @@
 // Type it as the tape reads — 115, 115", 9' 7", 20ft — and the field says
 // back what it understood, inches with feet beside them. It saves when it is
 // left; what is not a measure is said so and not saved. Used wherever the
-// module takes a measure: a surface's width, height and depth (step 2), a
+// module takes a measure: a surface's width, height and depth (step 1), a
 // sign piece's width and height (step 6).
 
 import { useState } from "react";

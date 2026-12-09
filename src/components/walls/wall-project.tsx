@@ -6,8 +6,9 @@
 // pick a step and its section is what the page shows; it opens on the step the
 // wall is on. Comments stay on the right whatever step is open; the history
 // closes the page. Each step shows what ITS team works with: step 1 the
-// general fields and the request notes, step 2 its surfaces and measures,
-// step 3 the dealer's response, step 5 the take-off's status and approvals,
+// general fields, the request notes and the surfaces with their measures,
+// step 2 the drawings and renderings it sends for approval, step 3 what the
+// dealer was sent and answered, step 5 the take-off's status and approvals,
 // step 6 the sign pieces, Production its two services, Shipping the delivery,
 // Installation its day and crew — and every step the documents of its
 // drawers. "Files" in the head lays every document of the wall out at once.
@@ -32,8 +33,8 @@ import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
 import { canFinish, deadlineStanding, installationOpen, isNewWall, readyToFinish } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
+import { WallApproved, WallChangesAsked, WallRounds, WallSent } from "./wall-approval";
 import { useWallShell, WallOnProject } from "./wall-context";
-import { WallDealerResponse } from "./wall-dealer-response";
 import { WallDeliveryFields } from "./wall-delivery";
 import { WallGeneral } from "./wall-general";
 import { WallInstallationFields } from "./wall-installation";
@@ -127,6 +128,7 @@ export function WallProject({ id }: { id: string }) {
   const surfaces = data.detail.surfaces ?? [];
   const files = data.detail.files ?? [];
   const services = data.detail.services ?? [];
+  const rounds = data.detail.rounds ?? [];
   const fileCount = documentCount(files);
   // The step the wall is on: the lowest in progress, else the lowest pending,
   // else the last one (a finished wall opens on Installation).
@@ -352,16 +354,24 @@ export function WallProject({ id }: { id: string }) {
                 step={step}
                 steps={steps}
                 def={def}
+                detail={data.detail}
+                // What the dealer asked to change stands at the top of step 2.
+                lead={def.key === "renderings" ? <WallChangesAsked rounds={rounds} /> : null}
                 now={now}
                 onChanged={refresh}
                 onError={setError}
               />
               {/* By the step's KEY, never its number: an organisation may reorder its steps. */}
               {def.key === "general" && <WallGeneral wall={wall} onChanged={refresh} />}
-              {def.key === "measurements" && (
+              {/* The surfaces are step 1's (8 Dec): whoever asks for a wall has the photos and the measures. */}
+              {def.key === "general" && (
                 <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
               )}
-              {def.key === "renderings" && <WallDealerResponse wall={wall} files={files} onChanged={refresh} />}
+              {def.key === "approval" && <WallSent wall={wall} step={step} rounds={rounds} files={files} />}
+              {/* Marketing's steps see what was approved, and the drawings, before their own things. */}
+              {(def.key === "marketing" || def.key === "takeoff" || def.key === "signage") && (
+                <WallApproved wall={wall} detail={data.detail} stepKey={def.key} />
+              )}
               {def.key === "signage" && (
                 <>
                   <WallPrintOrder wall={wall} onChanged={refresh} />
@@ -398,6 +408,7 @@ export function WallProject({ id }: { id: string }) {
                 />
               )}
               <WallStepFiles wall={wall} stepKey={def.key} files={files} onChanged={refresh} />
+              {(def.key === "renderings" || def.key === "approval") && <WallRounds rounds={rounds} files={files} />}
               {def.key === "production" ? (
                 // Gabi, 3 Dec: a step there to be timed. Inside it, the two services the
                 // Warehouse runs, as the orders system names them (Andre, the same day).

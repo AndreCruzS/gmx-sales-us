@@ -1,6 +1,8 @@
 "use client";
 
-// SURFACES & MEASUREMENTS — step 2's own section.
+// SURFACES & MEASUREMENTS — part of step 1 since the flow of 8 Dec 2026 (it
+// was a step of its own: whoever asks for a wall already has the photos and
+// the measures, so the two were one moment).
 //
 // A surface is what gets measured and dressed: a wall, a counter, a facade.
 // Each has three measures, kept in INCHES; type them as the tape reads —
@@ -8,8 +10,8 @@
 // saves when you leave it, and each change is a line in the history. Photos
 // sit on the surface they show.
 //
-// Architecture (and admins) write everything here. Sales may add a surface and
-// its photos — they are on site first — and edit only what they added.
+// Whoever may write step 1 — its team, whoever is with it on this project, an
+// admin — writes every surface here and its photos.
 
 import { useMemo, useState } from "react";
 import { removeSurface, saveSurface, type SurfacePatch } from "@/lib/walls/data";
@@ -61,9 +63,9 @@ export function WallSurfaces({
 
   const locked = isLocked(wall);
   const me = access.membershipId;
-  // Architecture and admins write every surface; Sales adds, and edits its own.
-  const canMeasure = !locked && canWriteKind(access, defs, "drawing");
+  // Step 1's people write every surface (the database agrees: wall_surface_save).
   const canAdd = !locked && canWriteKind(access, defs, "surface_photo");
+  const canMeasure = canAdd;
   const canManagePhotos = !locked && canManageKind(access, defs, "surface_photo");
   const docs = useMemo(() => documents(files.filter((f) => f.kind === "surface_photo")), [files]);
 
