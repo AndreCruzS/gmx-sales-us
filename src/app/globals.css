@@ -10477,7 +10477,7 @@ textarea.pkd-select {
 }
 .dw-crumb[data-over],
 .dw-folder[data-over],
-.dw-row[data-over] {
+.dw-frow[data-over] {
   box-shadow: inset 0 0 0 2px var(--signal);
 }
 .dw-crumb-sep {
@@ -10536,7 +10536,7 @@ textarea.pkd-select {
 /* Ticked, while selecting: the yellow stroke all round. */
 .dw-file[aria-pressed="true"],
 .dw-folder[aria-pressed="true"],
-.dw-row[aria-pressed="true"] {
+.dw-frow[aria-pressed="true"] {
   box-shadow: inset 0 0 0 3px var(--signal);
 }
 .dw-file[data-kind="image"][aria-pressed="true"]::after {
@@ -10585,7 +10585,7 @@ textarea.pkd-select {
   flex-basis: 100%;
 }
 /* The same documents as a list: names first. */
-.dw-list {
+.dw-flist {
   display: flex;
   flex-direction: column;
   align-self: stretch;
@@ -10594,7 +10594,7 @@ textarea.pkd-select {
   border-top: 1px solid var(--sand);
   list-style: none;
 }
-.dw-row {
+.dw-frow {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 40px 88px minmax(0, 150px) 76px;
   align-items: center;
@@ -10610,12 +10610,12 @@ textarea.pkd-select {
   text-align: start;
   cursor: pointer;
 }
-.dw-row:hover,
-.dw-row:focus-visible {
+.dw-frow:hover,
+.dw-frow:focus-visible {
   background: var(--wash);
   outline: none;
 }
-.dw-row-ext {
+.dw-frow-ext {
   display: inline-flex;
   font-family: var(--font-fig);
   font-size: var(--text-xs);
@@ -10624,36 +10624,36 @@ textarea.pkd-select {
   text-transform: uppercase;
   color: var(--muted);
 }
-.dw-row-ext .dw-folder-glyph {
+.dw-frow-ext .dw-folder-glyph {
   margin: 0;
 }
-.dw-row-name {
+.dw-frow-name {
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dw-row-v,
-.dw-row-size,
-.dw-row-when {
+.dw-frow-v,
+.dw-frow-size,
+.dw-frow-when {
   font-family: var(--font-fig);
   font-size: var(--text-xs);
   color: var(--muted);
   white-space: nowrap;
 }
-.dw-row-who {
+.dw-frow-who {
   overflow: hidden;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 @media (max-width: 640px) {
-  .dw-row {
+  .dw-frow {
     grid-template-columns: 36px minmax(0, 1fr) 92px;
   }
-  .dw-row-v,
-  .dw-row-who,
-  .dw-row-when {
+  .dw-frow-v,
+  .dw-frow-who,
+  .dw-frow-when {
     display: none;
   }
   /* The path line goes sideways on a phone rather than pile up. */
