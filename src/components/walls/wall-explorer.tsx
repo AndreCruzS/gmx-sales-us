@@ -293,15 +293,15 @@ export function WallExplorer({
     };
     return view === "list" ? (
       <li key={f.id}>
-        <button type="button" className="dw-row dw-row-folder" {...common}>
-          <span className="dw-row-ext">
+        <button type="button" className="dw-frow dw-frow-folder" {...common}>
+          <span className="dw-frow-ext">
             <FolderGlyph />
           </span>
-          <span className="dw-row-name">{f.name}</span>
-          <span className="dw-row-v" />
-          <span className="dw-row-size">{counted(n, "document")}</span>
-          <span className="dw-row-who" />
-          <span className="dw-row-when" />
+          <span className="dw-frow-name">{f.name}</span>
+          <span className="dw-frow-v" />
+          <span className="dw-frow-size">{counted(n, "document")}</span>
+          <span className="dw-frow-who" />
+          <span className="dw-frow-when" />
         </button>
       </li>
     ) : (

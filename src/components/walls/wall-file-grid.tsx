@@ -101,7 +101,7 @@ export function WallFileGrid({
   return (
     <>
       {view === "list" && (
-        <ul className="dw-list">
+        <ul className="dw-flist">
           {before}
           {docs.map((d) => {
             const f = d.current;
@@ -111,18 +111,18 @@ export function WallFileGrid({
               <li key={d.docId}>
                 <button
                   type="button"
-                  className="dw-row"
+                  className="dw-frow"
                   aria-pressed={picking && !stays(d) ? picked : undefined}
                   draggable={!!onDragDoc && !stays(d)}
                   onDragStart={onDragDoc && !stays(d) ? (e) => onDragDoc(e, d.docId) : undefined}
                   onClick={() => tap(d)}
                 >
-                  <span className="dw-row-ext">{extOf(f.file_name, f.mime_type)}</span>
-                  <span className="dw-row-name">{f.file_name}</span>
-                  <span className="dw-row-v">{versioned ? `v${f.version_no}` : ""}</span>
-                  <span className="dw-row-size">{sizeLabel(f.size_bytes)}</span>
-                  <span className="dw-row-who">{personName(f.created_by, people)}</span>
-                  <time className="dw-row-when" dateTime={f.created_at}>
+                  <span className="dw-frow-ext">{extOf(f.file_name, f.mime_type)}</span>
+                  <span className="dw-frow-name">{f.file_name}</span>
+                  <span className="dw-frow-v">{versioned ? `v${f.version_no}` : ""}</span>
+                  <span className="dw-frow-size">{sizeLabel(f.size_bytes)}</span>
+                  <span className="dw-frow-who">{personName(f.created_by, people)}</span>
+                  <time className="dw-frow-when" dateTime={f.created_at}>
                     {shortDate(f.created_at)}
                   </time>
                 </button>
