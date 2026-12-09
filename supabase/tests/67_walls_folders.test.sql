@@ -516,19 +516,19 @@ select is(
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.proname in ('wall_folder_create', 'wall_folder_ensure', 'wall_folder_rename',
-                        'wall_folder_move', 'wall_folder_remove', 'wall_file_add')),
+                        'wall_folder_move', 'wall_folder_remove', 'wall_folder_delete', 'wall_file_add')),
   false, 'a visitor who is not signed in calls none of it');
 select is(
   (select bool_and(has_function_privilege('authenticated', p.oid, 'execute'))
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.proname in ('wall_folder_create', 'wall_folder_ensure', 'wall_folder_rename',
-                        'wall_folder_move', 'wall_folder_remove', 'wall_file_add')),
+                        'wall_folder_move', 'wall_folder_remove', 'wall_folder_delete', 'wall_file_add')),
   true, 'a signed-in person can');
 select is(
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname like 'wall\_folder\_%'),
-  5::bigint, 'five functions write the folders');
+  6::bigint, 'six functions write the folders (the sixth removes one with what is in it: file 69)');
 select is(
   (select bool_or(has_function_privilege('authenticated', p.oid, 'execute'))
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace

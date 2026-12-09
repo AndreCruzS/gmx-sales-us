@@ -303,6 +303,11 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
         : docsAndFolders(p.docs, p.folders) || "nothing";
       return `${who} moved ${what} to ${place(p.kind, p.to)}`;
     }
+    case "folder_deleted": {
+      // The folder went with what was in it (since Alex's word of 9 Dec).
+      const gone = docsAndFolders(p.docs, p.folders);
+      return `${who} removed the folder “${String(p.name ?? "")}” from ${place(p.kind, p.path)}${gone ? `, with the ${gone} in it` : ""}`;
+    }
     case "folder_removed": {
       const up = docsAndFolders(p.docs, p.folders);
       return `${who} removed the folder “${String(p.name ?? "")}” from ${place(p.kind, p.path)}${up ? `; its ${up} moved up` : ""}`;
