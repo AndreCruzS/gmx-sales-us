@@ -16,7 +16,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(114);
+select plan(115);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -590,7 +590,13 @@ insert into wall_files (id, org_id, wall_id, kind, doc_id, version_no, storage_p
   ('fc660000-0000-0000-0000-000000000005', '44444444-4444-4444-4444-444444444444', pg_temp.x('x6'), 'rendering',
    'fc660000-0000-0000-0000-000000000005', 1, 'x6/5.png', 'Counter.png', 'image/png', 10, '2026-12-08 13:00+00'),
   ('fc660000-0000-0000-0000-000000000006', '44444444-4444-4444-4444-444444444444', pg_temp.x('x7'), 'rendering',
-   'fc660000-0000-0000-0000-000000000006', 1, 'x7/6.png', 'Sent.png', 'image/png', 10, '2026-12-06 12:00+00');
+   'fc660000-0000-0000-0000-000000000006', 1, 'x7/6.png', 'Sent.png', 'image/png', 10, '2026-12-06 12:00+00'),
+  -- As production had it (DW-013): "sent" was marked a minute BEFORE the
+  -- renderings were uploaded. x7 got one more after the mark; x8 got its only one.
+  ('fc660000-0000-0000-0000-000000000007', '44444444-4444-4444-4444-444444444444', pg_temp.x('x7'), 'rendering',
+   'fc660000-0000-0000-0000-000000000007', 1, 'x7/7.png', 'Sent later.png', 'image/png', 10, '2026-12-07 12:01+00'),
+  ('fc660000-0000-0000-0000-000000000008', '44444444-4444-4444-4444-444444444444', pg_temp.x('x8'), 'rendering',
+   'fc660000-0000-0000-0000-000000000008', 1, 'x8/8.png', 'Asked.png', 'image/png', 10, '2026-12-07 12:01+00');
 
 -- TJ (the owner of x2 and x7) on Architecture, and an invitation waiting for
 -- Architecture and Marketing.
@@ -693,13 +699,18 @@ select is(pg_temp.status(pg_temp.x('x6'), 4), 'in_progress',
 select is(
   (select array[coalesce(r.answer, '(waiting)'), r.sent_by::text, jsonb_array_length(r.files)::text]
      from wall_approval_rounds r where r.wall_id = pg_temp.x('x7')),
-  array['(waiting)', 'c0000000-0000-0000-0000-000000000021', '1'],
-  'renderings that were sent wait for the answer in a round');
+  array['(waiting)', 'c0000000-0000-0000-0000-000000000021', '2'],
+  'renderings that were sent wait for the answer in a round: the ones there are, whenever they were uploaded');
 select is(
   (select array[coalesce(r.answer, '(waiting)'), coalesce(r.words, '(no words)')]
      from wall_approval_rounds r where r.wall_id = pg_temp.x('x8')),
   array['changes', '(no words)'],
   'changes that were requested are a closed round; the words were never written');
+select is(
+  (select array_agg(f ->> 'file_name')
+     from wall_approval_rounds r, jsonb_array_elements(r.files) f where r.wall_id = pg_temp.x('x8')),
+  array['Asked.png'],
+  'a response marked before its renderings were uploaded holds the renderings there are, not none');
 select is(
   (select finished_at is null and started_at is not null from wall_steps
     where wall_id = pg_temp.x('x8') and step_no = 2),

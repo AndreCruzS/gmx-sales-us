@@ -1077,7 +1077,8 @@ $function$;
 --   new step 3 = by the dealer response that was recorded:
 --                approved  → completed that day by that person, a round approved
 --                            holding the renderings there were; step 2 closed.
---                sent      → in progress, a round waiting; step 2 closed.
+--                sent      → in progress, a round waiting that holds the
+--                            renderings there are; step 2 closed.
 --                changes   → waiting, a round closed (the words were never
 --                            written); step 2 in progress.
 --                none      → closed with the old renderings step where that
@@ -1105,6 +1106,7 @@ declare
   v_round   boolean;
   v_advance boolean;
   v_at      timestamptz;
+  v_files   jsonb;
 begin
   if not exists (select 1 from public.wall_step_definitions d
                   where d.org_id = p_org and d.step_no = 1 and d.key = 'general')
@@ -1258,11 +1260,22 @@ begin
      where id = s3.id;
 
     if v_round then
+      -- What the round holds. Still waiting: the renderings there are (what
+      -- the dealer is looking at). Answered: the renderings there were at the
+      -- answer — unless there were none, which in a module two weeks old means
+      -- the response was marked BEFORE the files were uploaded (production's
+      -- DW-013: marked at 21:04, five renderings at 21:05): then the ones
+      -- there are.
+      v_files := private.wall_renderings_sent(
+        w.id, case when w.rendering_status = 'sent' then null else v_at end);
+      if jsonb_array_length(v_files) = 0 then
+        v_files := private.wall_renderings_sent(w.id);
+      end if;
       insert into public.wall_approval_rounds
         (org_id, wall_id, round_no, sent_at, sent_by, files, answer, answered_at, answered_by, brought_over)
       values (p_org, w.id, 1, v_at,
               case when w.rendering_status = 'sent' then w.rendering_status_by end,
-              private.wall_renderings_sent(w.id, v_at),
+              v_files,
               v_answer,
               case when v_answer is not null then v_at end,
               case when v_answer is not null then w.rendering_status_by end,
