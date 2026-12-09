@@ -7590,6 +7590,7 @@ export type Database = {
       wall_documents: {
         Row: {
           created_at: string
+          folder_id: string | null
           id: string
           last_version: number
           org_id: string
@@ -8381,6 +8382,42 @@ export type Database = {
           updated_at?: string
           wall_id?: string
           words?: string | null
+        }
+        Relationships: []
+      }
+      wall_folders: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          name: string
+          org_id: string
+          parent_id: string | null
+          updated_at: string
+          wall_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          name: string
+          org_id: string
+          parent_id?: string | null
+          updated_at?: string
+          wall_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          org_id?: string
+          parent_id?: string | null
+          updated_at?: string
+          wall_id?: string
         }
         Relationships: []
       }
@@ -11367,6 +11404,7 @@ export type Database = {
         Args: {
           p_ext: string
           p_file_name: string
+          p_folder_id?: string
           p_has_view: boolean
           p_height_px: number
           p_id: string
@@ -11386,6 +11424,39 @@ export type Database = {
       }
       wall_file_remove: { Args: { p_file_id: string }; Returns: string[] }
       wall_finish: { Args: { p_wall_id: string }; Returns: undefined }
+      wall_folder_create: {
+        Args: {
+          p_kind: string
+          p_name: string
+          p_parent_id: string
+          p_wall_id: string
+        }
+        Returns: string
+      }
+      wall_folder_ensure: {
+        Args: {
+          p_kind: string
+          p_parent_id: string
+          p_path: string[]
+          p_wall_id: string
+        }
+        Returns: string
+      }
+      wall_folder_move: {
+        Args: {
+          p_doc_ids: string[]
+          p_folder_ids: string[]
+          p_kind: string
+          p_to: string
+          p_wall_id: string
+        }
+        Returns: number
+      }
+      wall_folder_remove: { Args: { p_folder_id: string }; Returns: undefined }
+      wall_folder_rename: {
+        Args: { p_folder_id: string; p_name: string }
+        Returns: undefined
+      }
       wall_installation_set: {
         Args: { p_patch: Json; p_wall_id: string }
         Returns: undefined

@@ -11,9 +11,20 @@
 import { useState } from "react";
 import { signedUrls } from "@/lib/walls/data";
 import type { WallDocument } from "@/lib/walls/files";
-import { MAX_BUNDLE_BYTES, zipNames, zipStored } from "@/lib/walls/zip";
+import { MAX_BUNDLE_BYTES, zipEntryNames, zipNames, zipStored } from "@/lib/walls/zip";
 
-export function WallDownloadAll({ docs, name }: { docs: WallDocument[]; name: string }) {
+export function WallDownloadAll({
+  docs,
+  name,
+  items,
+  label = "Download all",
+}: {
+  docs: WallDocument[];
+  name: string;
+  /** Given, one for each document: the folders it goes under inside the zip (folders.ts, zipItems). */
+  items?: { folders: string[]; name: string }[];
+  label?: string;
+}) {
   const [done, setDone] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (docs.length < 2) return null;
@@ -28,7 +39,8 @@ export function WallDownloadAll({ docs, name }: { docs: WallDocument[]; name: st
         throw new Error("Too large for one download. Open the files and download them one by one.");
       }
       const urls = await signedUrls(files.map((f) => f.storage_path));
-      const names = zipNames(files.map((f) => f.file_name));
+      const names =
+        items && items.length === files.length ? zipEntryNames(items) : zipNames(files.map((f) => f.file_name));
       const entries = [];
       for (const [i, f] of files.entries()) {
         const url = urls[f.storage_path];
@@ -56,7 +68,7 @@ export function WallDownloadAll({ docs, name }: { docs: WallDocument[]; name: st
   return (
     <span className="dw-download-all">
       <button type="button" className="dw-link" disabled={done !== null} onClick={() => void run()}>
-        {done === null ? "Download all" : `Fetching ${Math.min(done + 1, docs.length)} of ${docs.length}…`}
+        {done === null ? label : `Fetching ${Math.min(done + 1, docs.length)} of ${docs.length}…`}
       </button>
       {error && (
         <span className="dw-error" role="alert">

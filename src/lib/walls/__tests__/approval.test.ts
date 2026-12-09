@@ -6,7 +6,9 @@ import {
   lastRound,
   nothingToSend,
   roundAnswerLabel,
+  roundGroups,
   roundView,
+  sentName,
   waitingRound,
 } from "../approval";
 import type { WallFile, WallRound } from "../types";
@@ -152,3 +154,56 @@ describe("nothingToSend — the one thing Send for approval needs", () => {
     expect(nothingToSend([file("r")])).toBeNull();
   });
 });
+
+describe("roundGroups — a round's renderings under the folders they were sent from", () => {
+  const f = (id: string) =>
+    ({
+      id,
+      doc_id: id,
+      version_no: 1,
+      kind: "rendering",
+      surface_id: null,
+      file_name: `${id}.png`,
+      mime_type: "image/png",
+      size_bytes: 1,
+      storage_path: `p/${id}`,
+      view_path: null,
+      thumb_path: null,
+      width_px: null,
+      height_px: null,
+      created_by: null,
+      created_at: "2026-12-09T10:00:00Z",
+    }) as const;
+  const doc = (id: string) => ({ docId: id, current: f(id), versions: [f(id)] });
+
+  it("puts the top first, then each folder by its path, by where each file was THEN", () => {
+    const round = {
+      files: [
+        { file_id: "a", doc_id: "a", version_no: 1, file_name: "a.png", path: "Lobby / Option A" },
+        { file_id: "b", doc_id: "b", version_no: 1, file_name: "b.png", path: null },
+        { file_id: "c", doc_id: "c", version_no: 1, file_name: "c.png", path: "Lobby / Option A" },
+        { file_id: "d", doc_id: "d", version_no: 1, file_name: "d.png", path: "Kitchen" },
+      ],
+    };
+    const got = roundGroups(round, [doc("a"), doc("b"), doc("c"), doc("d")]);
+    expect(got.map((g) => [g.path, g.docs.map((d) => d.docId)])).toEqual([
+      ["", ["b"]],
+      ["Kitchen", ["d"]],
+      ["Lobby › Option A", ["a", "c"]],
+    ]);
+  });
+
+  it("is one group for a round sent before there were folders", () => {
+    const round = { files: [{ file_id: "a", doc_id: "a", version_no: 1, file_name: "a.png" }] };
+    expect(roundGroups(round, [doc("a")]).map((g) => g.path)).toEqual([""]);
+  });
+});
+
+describe("sentName", () => {
+  it("names a rendering with the folder it was in when it was sent", () => {
+    expect(sentName({ file_name: "View 1.png", path: "Lobby / Option A" })).toBe("Lobby / Option A / View 1.png");
+    expect(sentName({ file_name: "Cover.png", path: null })).toBe("Cover.png");
+    expect(sentName({ file_name: "Old.png" })).toBe("Old.png");
+  });
+});
+

@@ -139,6 +139,18 @@ export interface WallFile {
   height_px: number | null;
   created_by: string | null;
   created_at: string;
+  /** The folder its document is in; null or absent at the top of the drawer. */
+  folder_id?: string | null;
+}
+
+/** A folder of one drawer of one project. `parent_id` null is the top of the drawer. */
+export interface WallFolder {
+  id: string;
+  kind: WallFileKind;
+  parent_id: string | null;
+  name: string;
+  created_by: string | null;
+  created_at: string;
 }
 
 /** What the Warehouse does inside Production — the orders system's own two services. */
@@ -247,6 +259,8 @@ export interface WallRoundFile {
   doc_id: string;
   version_no: number;
   file_name: string;
+  /** Where the rendering was when it was sent ("Lobby / Option A"); absent on rounds sent before folders. */
+  path?: string | null;
 }
 
 /** One round of Dealer Approval: what was sent, and what the dealer answered. */
@@ -275,6 +289,8 @@ export interface WallDetail {
   rounds: WallRound[];
   surfaces: WallSurface[];
   files: WallFile[];
+  /** Every folder of every drawer; the page puts the tree together (folders.ts). */
+  folders?: WallFolder[];
   /** Only the services something has been said about. */
   services: WallService[];
   /** Null until somebody says a day or a crew. */

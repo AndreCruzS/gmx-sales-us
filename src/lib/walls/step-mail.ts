@@ -12,6 +12,7 @@
 // route's (src/app/api/walls/step-mail).
 
 import { mailTemplate, type MailRow } from "@/lib/mail/template";
+import { sentName } from "./approval";
 import { personName, stepLabel } from "./events";
 import { fullDate } from "./format";
 import type { WallEvent, WallInfo, WallPerson, WallRound, WallStepDef } from "./types";
@@ -170,7 +171,7 @@ export function renderingsHanded(
     heading: "Sent for approval",
     rows: [
       { label: "Round", value: String(round.round_no), data: true },
-      { label: "Renderings", value: round.files.map((f) => f.file_name).join(", ") },
+      { label: "Renderings", value: round.files.map(sentName).join(", ") },
     ],
   };
 }

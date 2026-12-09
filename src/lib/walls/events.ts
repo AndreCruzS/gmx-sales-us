@@ -77,6 +77,20 @@ function drawer(kind: unknown): string {
   return FILE_KINDS[kind as WallFileKind]?.label ?? RETIRED_DRAWERS[String(kind)] ?? "the documents";
 }
 
+/** "Renderings › Lobby › Option A": a drawer and the folder inside it, as the database wrote the path. */
+function place(kind: unknown, path: unknown): string {
+  const inside = typeof path === "string" && path ? path.split(" / ").join(" › ") : "";
+  return inside ? `${drawer(kind)} › ${inside}` : drawer(kind);
+}
+
+const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** "6 documents and 1 folder"; a kind there is none of is left out. */
+function docsAndFolders(docs: unknown, folders: unknown): string {
+  const d = Number(docs ?? 0);
+  const f = Number(folders ?? 0);
+  return [d > 0 ? counted(d, "document") : "", f > 0 ? counted(f, "folder") : ""].filter(Boolean).join(" and ");
+}
+
 /** The two ends of a move, as they were called when the move was made. */
 function drawerThen(kind: unknown, other: unknown): string {
   if (kind === "rendering" && other === "final_rendering") return "Initial renderings";
@@ -259,7 +273,25 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return `${who} removed the surface “${String(p.name ?? "")}”${and}`;
     }
     case "file_added":
-      return `${who} added “${String(p.name ?? "")}” to ${drawer(p.kind)}`;
+      return `${who} added “${String(p.name ?? "")}” to ${place(p.kind, p.path)}`;
+    case "folder_created":
+      return `${who} created the folder “${String(p.name ?? "")}” in ${place(p.kind, p.path)}`;
+    case "folder_renamed":
+      return `${who} renamed the folder “${String(p.from ?? "")}” to “${String(p.to ?? "")}” in ${place(p.kind, p.path)}`;
+    case "filed": {
+      // One thing moved is named; several are counted.
+      const one = typeof p.name === "string" && p.name ? p.name : null;
+      const what = one
+        ? Number(p.folders ?? 0) > 0
+          ? `the folder “${one}”`
+          : `“${one}”`
+        : docsAndFolders(p.docs, p.folders) || "nothing";
+      return `${who} moved ${what} to ${place(p.kind, p.to)}`;
+    }
+    case "folder_removed": {
+      const up = docsAndFolders(p.docs, p.folders);
+      return `${who} removed the folder “${String(p.name ?? "")}” from ${place(p.kind, p.path)}${up ? `; its ${up} moved up` : ""}`;
+    }
     case "file_versioned":
       return `${who} added version ${String(p.version ?? "?")} of “${String(p.name ?? "")}” in ${drawer(p.kind)}`;
     case "file_removed": {

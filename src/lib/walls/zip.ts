@@ -42,6 +42,28 @@ export function zipNames(names: string[]): string[] {
   });
 }
 
+/**
+ * The names for a zip that keeps FOLDERS: each file under the folders it sits
+ * in. Every part is cleaned like a file's name, and a name that comes twice in
+ * ONE folder is numbered there — the same name in two folders is two files.
+ */
+export function zipEntryNames(items: readonly { folders: readonly string[]; name: string }[]): string[] {
+  const clean = (raw: string, empty: string) => raw.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim() || empty;
+  const taken = new Set<string>();
+  return items.map((item) => {
+    const dir = item.folders.map((f) => clean(f, "folder")).join("/");
+    const file = clean(item.name, "file");
+    const dot = file.lastIndexOf(".");
+    const stem = dot > 0 ? file.slice(0, dot) : file;
+    const ext = dot > 0 ? file.slice(dot) : "";
+    const at = (name: string) => (dir ? `${dir}/${name}` : name);
+    let name = file;
+    for (let n = 2; taken.has(at(name).toLowerCase()); n += 1) name = `${stem} (${n})${ext}`;
+    taken.add(at(name).toLowerCase());
+    return at(name);
+  });
+}
+
 /** Half of what the format's 32-bit sizes hold: the bundle is built in the browser's memory. */
 export const MAX_BUNDLE_BYTES = 2 * 1024 ** 3;
 
