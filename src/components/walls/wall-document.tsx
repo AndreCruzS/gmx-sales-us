@@ -1,7 +1,8 @@
 "use client";
 
 // ONE DOCUMENT, opened over the page. A picture shows its light copy (about
-// 1600 px); the original is one tap further, in a new tab. Under it, every
+// 1600 px); the original is one tap further, in a new tab. A PDF shows EVERY
+// PAGE, one under the other (wall-pdf-pages.tsx). Under it, every
 // VERSION the document has had — newest first, who added it and when — each
 // still openable. A new version goes in beside the old ones; nothing is ever
 // replaced.
@@ -25,6 +26,7 @@ import {
 import { shortDateTime } from "@/lib/walls/format";
 import { isPdf } from "@/lib/walls/pdf";
 import { useWallShell } from "./wall-context";
+import { WallPdfPages, usePdfDocument } from "./wall-pdf-pages";
 import { WallUpload } from "./wall-upload";
 
 export function WallDocumentView({
@@ -159,6 +161,10 @@ export function WallDocumentView({
 
   const original = urls[shown.storage_path];
   const view = shown.view_path ? urls[shown.view_path] : undefined;
+  // A PDF that was read when it was added (it has its first page as a picture)
+  // is read again here, whole. One the reader could not open stays a named tile.
+  const paged = !!shown.view_path && isPdf(shown.mime_type);
+  const pdf = usePdfDocument(shown.id, paged ? original : undefined);
 
   return (
     <dialog
@@ -176,6 +182,7 @@ export function WallDocumentView({
         <div
           className="dw-doc-stage"
           data-kind={shown.view_path ? "image" : "tile"}
+          data-pdf={paged || undefined}
           onTouchStart={(e) => {
             const t = e.touches[0];
             touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
@@ -193,7 +200,9 @@ export function WallDocumentView({
             if (dx < 0 && near.next) onGo(near.next);
           }}
         >
-          {shown.view_path ? (
+          {paged ? (
+            <WallPdfPages key={shown.id} pdf={pdf} name={shown.file_name} first={view} />
+          ) : shown.view_path ? (
             view ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={view} alt={shown.file_name} />
@@ -233,6 +242,8 @@ export function WallDocumentView({
                 </svg>
               </button>
               <span className="dw-doc-count" aria-live="polite">
+                {/* Beside "Page 3 of 7", a bare "1 of 2" would be read as pages too. */}
+                {paged && "File "}
                 {near.at} of {near.of}
               </span>
             </>
@@ -249,7 +260,15 @@ export function WallDocumentView({
           <p className="dw-doc-meta">
             {several && <span className="dw-doc-v">v{shown.version_no}</span>}
             <span>{sizeLabel(shown.size_bytes)}</span>
-            {shown.view_path && isPdf(shown.mime_type) && <span>PDF, first page shown</span>}
+            {paged && (
+              <span>
+                {pdf.doc
+                  ? `PDF · ${pdf.doc.numPages} ${pdf.doc.numPages === 1 ? "page" : "pages"}`
+                  : pdf.failed
+                    ? "PDF, first page shown"
+                    : "PDF · reading the pages…"}
+              </span>
+            )}
             {shown.width_px && shown.height_px ? (
               <span>
                 {shown.width_px} × {shown.height_px} px

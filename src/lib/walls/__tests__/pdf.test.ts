@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { VIEW_MAX } from "../image";
-import { isPdf, pdfScale } from "../pdf";
+import { PAGE_MAX_AREA, PAGE_MAX_PX, isPdf, pageAt, pdfPageScale, pdfScale } from "../pdf";
 
 describe("pdfScale", () => {
   it("enlarges a letter page so its longest side is the light copy's", () => {
@@ -30,5 +30,53 @@ describe("isPdf", () => {
     expect(isPdf("application/pdf")).toBe(true);
     expect(isPdf("image/png")).toBe(false);
     expect(isPdf("application/vnd.ms-excel")).toBe(false);
+  });
+});
+
+describe("pdfPageScale", () => {
+  it("draws a page as wide as its place on screen, in the screen's own pixels", () => {
+    // a letter page in a column 700 px wide, on a screen with two pixels to the point
+    expect(Math.round(612 * pdfPageScale(612, 792, 700, 2))).toBe(1400);
+  });
+
+  it("never draws coarser than one and a half pixels, so a zoom still reads", () => {
+    expect(Math.round(612 * pdfPageScale(612, 792, 700, 1))).toBe(1050);
+  });
+
+  it("stops at the widest page worth drawing", () => {
+    expect(Math.round(612 * pdfPageScale(612, 792, 1200, 3))).toBe(PAGE_MAX_PX);
+  });
+
+  it("brings a very long page down to what a canvas can hold", () => {
+    // a roll of drawing: 1 ft wide, 20 ft long
+    const k = pdfPageScale(864, 17280, 700, 2);
+    expect(864 * k * 17280 * k).toBeLessThanOrEqual(PAGE_MAX_AREA + 1);
+    expect(k).toBeGreaterThan(0);
+  });
+
+  it("has nothing to draw with no page or no place", () => {
+    expect(pdfPageScale(0, 792, 700, 2)).toBe(0);
+    expect(pdfPageScale(612, 792, 0, 2)).toBe(0);
+    expect(pdfPageScale(612, Number.NaN, 700, 2)).toBe(0);
+  });
+});
+
+describe("pageAt", () => {
+  // three pages 1000 px tall, 12 px apart
+  const tops = [0, 1012, 2024];
+
+  it("is the first page at the top", () => {
+    expect(pageAt(tops, 0, 800)).toBe(1);
+  });
+
+  it("is the page that holds the middle of what is in view", () => {
+    expect(pageAt(tops, 500, 800)).toBe(1);
+    expect(pageAt(tops, 700, 800)).toBe(2);
+    expect(pageAt(tops, 2100, 800)).toBe(3);
+  });
+
+  it("is the last page at the very end, and the first before anything is laid out", () => {
+    expect(pageAt(tops, 99999, 800)).toBe(3);
+    expect(pageAt([], 0, 800)).toBe(1);
   });
 });
