@@ -15,12 +15,22 @@
 --   * It hands back the stored objects to take out of the bucket, as
 --     wall_file_remove does for one file.
 --   * ONE line in the history, with the names of what went.
+--   * ONLY WHAT THE SCREEN SHOWED. The call says how many documents and how
+--     many folders inside the screen counted when it asked. A page is read
+--     when it opens; a colleague may have added to the folder since. If the
+--     numbers are not the folder's by now, nothing is removed and the person
+--     is told to look again: nobody removes what they were not told about,
+--     and a folder that only LOOKED empty does not go at once.
 --
 -- A NEW function, not a new body for wall_folder_remove: a page opened before
 -- this still says "its documents move up; nothing is removed with it" and
 -- calls that one. It keeps doing what that page says. Nothing else changes.
 
-create or replace function public.wall_folder_delete(p_folder_id uuid)
+-- (An earlier draft of this function took the folder alone; it never left the
+-- development database.)
+drop function if exists public.wall_folder_delete(uuid);
+
+create or replace function public.wall_folder_delete(p_folder_id uuid, p_docs int, p_folders int)
 returns text[]
 language plpgsql
 security definer
@@ -78,6 +88,23 @@ begin
       using errcode = '42501';
   end if;
 
+  -- A folder holds documents of its own drawer, none shown on a surface or a
+  -- sign piece. Nothing puts another kind there; if something ever did, it is
+  -- not removed by this.
+  if exists (
+    select 1 from public.wall_files f
+     where f.id = any (v_files)
+       and (f.kind <> fo.kind or f.surface_id is not null or f.signage_item_id is not null)
+  ) then
+    raise exception 'This folder holds a document of another drawer: it is not removed' using errcode = '23514';
+  end if;
+
+  -- Only what the screen showed.
+  if cardinality(v_docs) is distinct from p_docs
+     or cardinality(v_folders) - 1 is distinct from p_folders then
+    raise exception 'This folder changed since the page was read: look at it again' using errcode = '23514';
+  end if;
+
   v_paths := private.wall_file_paths(v_files);
   -- The documents by the name each has now, for the history (the first forty).
   select coalesce(jsonb_agg(x.file_name order by x.file_name), '[]'::jsonb) into v_names
@@ -101,5 +128,5 @@ begin
 end;
 $$;
 
-revoke all on function public.wall_folder_delete(uuid) from public, anon;
-grant execute on function public.wall_folder_delete(uuid) to authenticated;
+revoke all on function public.wall_folder_delete(uuid, int, int) from public, anon;
+grant execute on function public.wall_folder_delete(uuid, int, int) to authenticated;

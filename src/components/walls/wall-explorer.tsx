@@ -15,7 +15,10 @@
 //
 // Removing a folder removes what is in it, after a question that says how
 // much (Alex, 9 Dec: a folder taken away that left its pictures behind read as
-// the files being duplicated). An empty one goes at once.
+// the files being duplicated). An empty one goes at once. The database is
+// told how much the screen counted, and removes nothing if the folder holds
+// something else by now (a colleague added to it since the page was read):
+// the page reloads and the question comes back with the true numbers.
 //
 // Whoever may add to the drawer may organise it. Every change goes through the
 // database's own functions (lib/walls/data.ts); this only decides what to ask.
@@ -405,10 +408,11 @@ export function WallExplorer({
                     disabled={busy}
                     onClick={() => {
                       setForm(null);
+                      setError(null);
                       // An empty folder goes at once; one with something in it asks first.
                       if (inside === 0) {
                         void run(async () => {
-                          await deleteWallFolder(current.id);
+                          await deleteWallFolder(current.id, goneDocs, goneFolders);
                           go(current.parent_id);
                         });
                       } else setAsking(true);
@@ -442,7 +446,7 @@ export function WallExplorer({
             disabled={busy}
             onClick={() =>
               run(async () => {
-                await deleteWallFolder(current.id);
+                await deleteWallFolder(current.id, goneDocs, goneFolders);
                 go(current.parent_id);
               })
             }
