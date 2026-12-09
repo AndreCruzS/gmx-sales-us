@@ -10376,6 +10376,389 @@ textarea.pkd-select {
   background: var(--wash);
 }
 
+/* ── FOLDERS IN A DRAWER (9 Dec 2026) ─────────────────────────────────────────
+   A drawer is walked: a path line, the folders of the place ahead of its
+   documents, a list beside the grid. A drawer with no folder shows none of
+   this but a quiet "New folder" beside its buttons. */
+.dw-explorer-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  margin-left: auto;
+}
+.dw-explorer-tools .dw-download-all {
+  margin-left: 0;
+}
+.dw-explorer-tools .dw-link,
+.dw-crumb-tools .dw-link,
+.dw-select-bar .dw-link,
+.dw-folder-ask .dw-link,
+.dw-new-folder {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.dw-explorer-tools .dw-link:disabled,
+.dw-crumb-tools .dw-link:disabled,
+.dw-select-bar .dw-link:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+.dw-new-folder {
+  align-self: center;
+}
+/* Grid or list: two words, the one in use underlined in yellow. */
+.dw-seg {
+  display: inline-flex;
+  gap: 10px;
+}
+.dw-seg-btn {
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dw-seg-btn[aria-pressed="true"] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--signal);
+}
+/* Where this is. Each name is a way back; the last is where we are. */
+.dw-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  align-self: stretch;
+  min-width: 0;
+}
+.dw-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-crumbs li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.dw-crumb {
+  max-width: 28ch;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dw-crumb:hover {
+  color: var(--ink);
+}
+.dw-crumb[aria-current] {
+  color: var(--ink);
+  cursor: default;
+}
+.dw-crumb[data-over],
+.dw-folder[data-over],
+.dw-row[data-over] {
+  box-shadow: inset 0 0 0 2px var(--signal);
+}
+.dw-crumb-sep {
+  color: var(--muted);
+}
+.dw-crumb-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+.dw-crumb-tools .dw-download-all {
+  margin-left: 0;
+}
+/* A folder, among the documents of the same grid: its name, how much it holds. */
+.dw-folder {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--r-tag);
+  background: var(--wash);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+.dw-folder:hover,
+.dw-folder:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--graphite);
+  outline: none;
+}
+.dw-folder-glyph {
+  flex: none;
+  margin-bottom: auto;
+  color: var(--graphite);
+}
+.dw-folder-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.dw-folder-n {
+  font-family: var(--font-fig);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+/* Ticked, while selecting: the yellow stroke all round. */
+.dw-file[aria-pressed="true"],
+.dw-folder[aria-pressed="true"],
+.dw-row[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--signal);
+}
+.dw-file[data-kind="image"][aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 3px var(--signal);
+}
+.dw-select-bar,
+.dw-folder-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  align-self: stretch;
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--wash);
+  font-size: var(--text-sm);
+}
+.dw-select-bar .dw-download-all {
+  margin-left: 0;
+}
+.dw-select-n {
+  font-weight: 600;
+}
+.dw-folder-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  align-self: stretch;
+}
+.dw-folder-form .dw-field {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+.dw-folder-form .dw-link {
+  align-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.dw-folder-form .dw-error {
+  flex-basis: 100%;
+}
+/* The same documents as a list: names first. */
+.dw-list {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--sand);
+  list-style: none;
+}
+.dw-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 40px 88px minmax(0, 150px) 76px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--sand);
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.dw-row:hover,
+.dw-row:focus-visible {
+  background: var(--wash);
+  outline: none;
+}
+.dw-row-ext {
+  display: inline-flex;
+  font-family: var(--font-fig);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dw-row-ext .dw-folder-glyph {
+  margin: 0;
+}
+.dw-row-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dw-row-v,
+.dw-row-size,
+.dw-row-when {
+  font-family: var(--font-fig);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dw-row-who {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .dw-row {
+    grid-template-columns: 36px minmax(0, 1fr) 92px;
+  }
+  .dw-row-v,
+  .dw-row-who,
+  .dw-row-when {
+    display: none;
+  }
+  /* The path line goes sideways on a phone rather than pile up. */
+  .dw-crumbs ol {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}
+/* "Move to…": the places of the drawer, one under the other. */
+.dw-pick {
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-top: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  overflow: auto;
+}
+.dw-pick::backdrop {
+  background: rgba(43, 42, 42, 0.55);
+}
+.dw-pick-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.dw-pick-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dw-pick-head .dw-link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.dw-pick-title {
+  margin: 0;
+  font-size: var(--text-md, 1rem);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dw-pick-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--sand);
+  list-style: none;
+}
+.dw-pick-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--sand);
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.dw-pick-row:hover:not(:disabled),
+.dw-pick-row:focus-visible {
+  background: var(--wash);
+  box-shadow: inset 3px 0 0 var(--signal);
+  outline: none;
+}
+.dw-pick-row:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.dw-pick-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dw-pick-note {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+/* A read-only list whose documents are in folders: each folder's path over its own. */
+.dw-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+}
+.dw-group-path {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 /* One button a drawer; what is going up, and what failed, listed under it. */
 .dw-upload {
   display: flex;

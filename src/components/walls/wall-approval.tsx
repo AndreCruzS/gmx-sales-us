@@ -19,29 +19,41 @@ import {
   approvedView,
   lastRound,
   roundAnswerLabel,
+  roundGroups,
   roundView,
   changesStanding,
   waitingRound,
 } from "@/lib/walls/approval";
 import { personName } from "@/lib/walls/events";
 import { documents, type WallDocument } from "@/lib/walls/files";
+import { groupByFolder, zipItems, type FolderGroup } from "@/lib/walls/folders";
 import { shortDate } from "@/lib/walls/format";
+import { sentName } from "@/lib/walls/step-mail";
 import { takeoffStatusLabel } from "@/lib/walls/takeoff";
 import type { WallDetail, WallFile, WallInfo, WallRound, WallStep } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
+import { useWallFolders } from "./wall-explorer";
 import { WallDownloadAll } from "./wall-download-all";
 import { WallFileGrid } from "./wall-file-grid";
 
 const nothing = async () => undefined;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** Documents to look at and take away, never to change: a name, how many, "Download all", the grid. */
+/**
+ * Documents to look at and take away, never to change: a name, how many,
+ * "Download all", the grid. These lists are not walked: where the documents
+ * are in folders they are shown in one pass, GROUPED under each folder's
+ * path, and the zip has the same folders. `groups`, given, says the grouping
+ * (a round's, by where each file was when it was sent); else it is by where
+ * each document is today.
+ */
 function Shown({
   wall,
   title,
   docs,
   zip,
   count = true,
+  groups,
 }: {
   wall: WallInfo;
   title: string;
@@ -49,16 +61,29 @@ function Shown({
   zip: string;
   /** Left out where the name ends in a number of its own ("round 2 3" reads as one figure). */
   count?: boolean;
+  groups?: FolderGroup[];
 }) {
+  const folders = useWallFolders();
   if (docs.length === 0) return null;
+  const shown = (groups ?? groupByFolder(docs, folders)).filter((g) => g.docs.length > 0);
+  // The zip's folders, in the order the documents are handed to it.
+  const items = groups
+    ? shown.flatMap((g) => g.docs.map((d) => ({ folders: g.path ? g.path.split(" › ") : [], name: d.current.file_name })))
+    : zipItems(docs, folders, null);
+  const ordered = groups ? shown.flatMap((g) => g.docs) : docs;
   return (
     <section className="dw-drawer">
       <header className="dw-drawer-head">
         <h3 className="dw-label">{title}</h3>
         {count && <span className="dw-drawer-n">{docs.length}</span>}
-        <WallDownloadAll docs={docs} name={`${wall.code} ${zip}`} />
+        <WallDownloadAll docs={ordered} name={`${wall.code} ${zip}`} items={items} />
       </header>
-      <WallFileGrid wallId={wall.id} docs={docs} canWrite={false} canManage={false} locked onChanged={nothing} />
+      {shown.map((g) => (
+        <div key={g.path || "top"} className="dw-group">
+          {g.path && <p className="dw-group-path">{g.path}</p>}
+          <WallFileGrid wallId={wall.id} docs={g.docs} canWrite={false} canManage={false} locked onChanged={nothing} />
+        </div>
+      ))}
     </section>
   );
 }
@@ -133,6 +158,7 @@ export function WallSent({
             docs={view.docs}
             zip={`renderings round ${round.round_no}`}
             count={false}
+            groups={roundGroups(round, view.docs)}
           />
           {view.docs.length === 0 && <p className="t-hint">This round has no rendering on record.</p>}
           {view.gone.length > 0 && (
@@ -176,7 +202,7 @@ export function WallRounds({ rounds, files }: { rounds: WallRound[]; files: Wall
               {r.words && <blockquote className="dw-asked-words">{r.words}</blockquote>}
               <p className="dw-round-files">
                 {r.files.length
-                  ? r.files.map((f) => `${f.file_name}${f.version_no > 1 ? ` (V${f.version_no})` : ""}`).join(" · ")
+                  ? r.files.map((f) => `${sentName(f)}${f.version_no > 1 ? ` (V${f.version_no})` : ""}`).join(" · ")
                   : "No rendering on record"}
               </p>
               {gone.length > 0 && <p className="t-hint">Removed since: {gone.join(", ")}.</p>}

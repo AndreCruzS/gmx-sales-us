@@ -42,6 +42,7 @@ import { WallProduction } from "./wall-production";
 import { WallShippingAlert } from "./wall-shipping-alert";
 import { WallRail } from "./wall-rail";
 import { WallSignage } from "./wall-signage";
+import { WallFoldersProvider } from "./wall-explorer";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
 import { WallPrintOrder } from "./wall-print-order";
@@ -124,6 +125,7 @@ export function WallProject({ id }: { id: string }) {
   }
 
   const { wall, steps } = data.detail;
+  const folders = data.detail.folders ?? [];
   // A wall read by an older database answer has neither list yet.
   const surfaces = data.detail.surfaces ?? [];
   const files = data.detail.files ?? [];
@@ -191,6 +193,8 @@ export function WallProject({ id }: { id: string }) {
   return (
     // Inside the project, "who I am" also says which of its steps I am with.
     <WallOnProject steps={steps}>
+    {/* Every drawer on the page reads the project's folders from here. */}
+    <WallFoldersProvider folders={folders}>
     <div className="dw-page dw-project">
       <Link href="/walls" className="dw-link dw-back">
         ‹ Projects
@@ -430,6 +434,7 @@ export function WallProject({ id }: { id: string }) {
 
       <WallHistory events={data.events} />
     </div>
+    </WallFoldersProvider>
     </WallOnProject>
   );
 }

@@ -6,12 +6,26 @@
 // anything else as a named tile. A photograph fills its square; a page and a
 // sign's artwork are shown whole (files.ts, shownWhole). A document with more than one version carries
 // its number. A tap opens the document.
+//
+// In a drawer that has FOLDERS (wall-explorer.tsx) the same component also
+// shows the documents as a LIST (name, size, version, who, when), takes the
+// folders of the place ahead of the documents (`before`), lets a tap TICK a
+// document instead of opening it (`picking`), and lets a tile be dragged.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { signedUrls } from "@/lib/walls/data";
+import { personName } from "@/lib/walls/events";
 import { extOf, neighbours, shownWhole, sizeLabel, type WallDocument } from "@/lib/walls/files";
+import { shortDate } from "@/lib/walls/format";
 import { isPdf } from "@/lib/walls/pdf";
+import { useWallShell } from "./wall-context";
 import { WallDocumentView } from "./wall-document";
+
+/** Ticking documents: which are ticked, and what a tap does. */
+export interface Picking {
+  has: (docId: string) => boolean;
+  toggle: (docId: string) => void;
+}
 
 export function WallFileGrid({
   wallId,
@@ -20,9 +34,24 @@ export function WallFileGrid({
   canManage,
   locked,
   onChanged,
+  view = "grid",
+  before,
+  picking,
+  onDragDoc,
+  onMoveDoc,
 }: {
   wallId: string;
   docs: WallDocument[];
+  /** The grid of thumbnails (as always), or a list of names. */
+  view?: "grid" | "list";
+  /** The folders of the place, as tiles or rows of the same list, ahead of the documents. */
+  before?: ReactNode;
+  /** Given, a tap ticks the document instead of opening it. */
+  picking?: Picking | null;
+  /** Given, a document can be dragged (onto a folder); it says what is being dragged. */
+  onDragDoc?: (e: DragEvent<HTMLElement>, docId: string) => void;
+  /** Given, the opened document offers "Move to a folder…". */
+  onMoveDoc?: (docId: string) => void;
   /** May add to this drawer, a new version included. */
   canWrite: boolean;
   /** May remove any file of it; everyone may remove what they added themselves. */
@@ -31,12 +60,14 @@ export function WallFileGrid({
   locked: boolean;
   onChanged: () => Promise<void>;
 }) {
+  const { people } = useWallShell();
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
 
+  // A list shows names, not pictures: no thumbnail is fetched for it.
   const thumbs = useMemo(
-    () => docs.map((d) => d.current.thumb_path).filter((p): p is string => p !== null),
-    [docs],
+    () => (view === "list" ? [] : docs.map((d) => d.current.thumb_path).filter((p): p is string => p !== null)),
+    [docs, view],
   );
   const wanted = thumbs.join("|");
   useEffect(() => {
@@ -54,8 +85,9 @@ export function WallFileGrid({
     };
   }, [wanted]);
 
-  if (docs.length === 0) return null;
+  if (docs.length === 0 && !before) return null;
   const open = docs.find((d) => d.docId === openId) ?? null;
+  const tap = (docId: string) => (picking ? picking.toggle(docId) : setOpenId(docId));
   const near = neighbours(docs, openId ?? "");
   const beside = [near.prev, near.next]
     .map((id) => docs.find((d) => d.docId === id)?.current.view_path)
@@ -63,7 +95,40 @@ export function WallFileGrid({
 
   return (
     <>
+      {view === "list" && (
+        <ul className="dw-list">
+          {before}
+          {docs.map((d) => {
+            const f = d.current;
+            const versioned = d.versions.length > 1 || f.version_no > 1;
+            const picked = picking?.has(d.docId) ?? false;
+            return (
+              <li key={d.docId}>
+                <button
+                  type="button"
+                  className="dw-row"
+                  aria-pressed={picking ? picked : undefined}
+                  draggable={!!onDragDoc}
+                  onDragStart={onDragDoc ? (e) => onDragDoc(e, d.docId) : undefined}
+                  onClick={() => tap(d.docId)}
+                >
+                  <span className="dw-row-ext">{extOf(f.file_name, f.mime_type)}</span>
+                  <span className="dw-row-name">{f.file_name}</span>
+                  <span className="dw-row-v">{versioned ? `v${f.version_no}` : ""}</span>
+                  <span className="dw-row-size">{sizeLabel(f.size_bytes)}</span>
+                  <span className="dw-row-who">{personName(f.created_by, people)}</span>
+                  <time className="dw-row-when" dateTime={f.created_at}>
+                    {shortDate(f.created_at)}
+                  </time>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {view === "grid" && (
       <ul className="dw-files">
+        {before}
         {docs.map((d) => {
           const f = d.current;
           const src = f.thumb_path ? urls[f.thumb_path] : undefined;
@@ -76,7 +141,10 @@ export function WallFileGrid({
                 data-kind={f.thumb_path ? "image" : "tile"}
                 data-whole={(f.thumb_path && shownWhole(f)) || undefined}
                 title={f.file_name}
-                onClick={() => setOpenId(d.docId)}
+                aria-pressed={picking ? (picking.has(d.docId) ?? false) : undefined}
+                draggable={!!onDragDoc}
+                onDragStart={onDragDoc ? (e) => onDragDoc(e, d.docId) : undefined}
+                onClick={() => tap(d.docId)}
               >
                 {f.thumb_path ? (
                   src ? (
@@ -101,6 +169,7 @@ export function WallFileGrid({
           );
         })}
       </ul>
+      )}
       {open && (
         <WallDocumentView
           wallId={wallId}
@@ -113,6 +182,7 @@ export function WallFileGrid({
           locked={locked}
           onClose={() => setOpenId(null)}
           onChanged={onChanged}
+          onMoveTo={onMoveDoc ? () => onMoveDoc(open.docId) : undefined}
         />
       )}
     </>

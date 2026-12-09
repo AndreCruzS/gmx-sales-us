@@ -76,8 +76,9 @@ export function roundAnswerLabel(round: Pick<WallRound, "answer">): string {
 /**
  * A round's renderings GROUPED by the folder each was in when it was sent
  * (the round keeps that; where the file is today does not matter): the ones
- * at the top of the drawer first, with no path, then each folder in the order
- * the round lists it. A round sent before folders is one group.
+ * at the top of the drawer first, with no path, then each folder by its path,
+ * so a folder comes before the folders inside it. A round sent before folders
+ * is one group.
  */
 export function roundGroups(
   round: Pick<WallRound, "files">,
@@ -92,7 +93,8 @@ export function roundGroups(
     if (g) g.docs.push(d);
     else groups.push({ path, docs: [d] });
   }
-  return groups.sort((a, b) => (a.path === "" ? -1 : b.path === "" ? 1 : 0));
+  const byPath = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+  return groups.sort((a, b) => (a.path === "" ? -1 : b.path === "" ? 1 : byPath.compare(a.path, b.path)));
 }
 
 export function roundView(round: Pick<WallRound, "files">, files: readonly WallFile[]): { docs: WallDocument[]; gone: string[] } {

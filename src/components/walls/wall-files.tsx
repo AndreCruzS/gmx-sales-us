@@ -9,6 +9,8 @@
 //                  additional documents that belong to no step (WallFiles)
 //
 // A drawer shows who may add to it one button; everyone else just reads.
+// Since 9 Dec a drawer has FOLDERS and is walked (wall-explorer.tsx); one with
+// no folder looks as it always did.
 
 import { useMemo } from "react";
 import { stepLabel } from "@/lib/walls/events";
@@ -16,9 +18,7 @@ import { FILE_KINDS, canManageKind, canWriteKind, documents, type WallDocument }
 import { lockedFor } from "@/lib/walls/steps";
 import type { WallFile, WallFileKind, WallInfo } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
-import { WallDownloadAll } from "./wall-download-all";
-import { WallFileGrid } from "./wall-file-grid";
-import { WallUpload } from "./wall-upload";
+import { WallExplorer } from "./wall-explorer";
 
 const KINDS = Object.keys(FILE_KINDS) as WallFileKind[];
 
@@ -51,25 +51,19 @@ export function WallDrawer({
   // By the drawer's step: a finished project still takes Installation's photos (9 Dec).
   const locked = lockedFor(wall, FILE_KINDS[kind].stepKey);
   const canWrite = !locked && canWriteKind(access, defs, kind);
-  if (docs.length === 0 && (!canWrite || noUpload)) return null;
   return (
-    <section className="dw-drawer" data-empty={(compact && docs.length === 0) || undefined}>
-      <header className="dw-drawer-head">
-        <h3 className="dw-label">{title ?? FILE_KINDS[kind].label}</h3>
-        {docs.length > 0 && <span className="dw-drawer-n">{docs.length}</span>}
-        <WallDownloadAll docs={docs} name={`${wall.code} ${FILE_KINDS[kind].label}`} />
-      </header>
-      {docs.length === 0 && !compact && <p className="t-hint">Nothing here yet.</p>}
-      <WallFileGrid
-        wallId={wall.id}
-        docs={docs}
-        canWrite={canWrite}
-        canManage={!locked && canManageKind(access, defs, kind)}
-        locked={locked}
-        onChanged={onChanged}
-      />
-      {canWrite && !noUpload && <WallUpload wallId={wall.id} kind={kind} onDone={onChanged} />}
-    </section>
+    <WallExplorer
+      wall={wall}
+      kind={kind}
+      docs={docs}
+      title={title ?? FILE_KINDS[kind].label}
+      canWrite={canWrite}
+      canManage={!locked && canManageKind(access, defs, kind)}
+      locked={locked}
+      noUpload={noUpload}
+      compact={compact}
+      onChanged={onChanged}
+    />
   );
 }
 

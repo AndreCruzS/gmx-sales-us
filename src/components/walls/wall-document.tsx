@@ -40,6 +40,7 @@ export function WallDocumentView({
   onGo,
   onClose,
   onChanged,
+  onMoveTo,
 }: {
   wallId: string;
   doc: WallDocument;
@@ -53,6 +54,8 @@ export function WallDocumentView({
   locked: boolean;
   onClose: () => void;
   onChanged: () => Promise<void>;
+  /** In a drawer that has folders: opens the list of places this document may go to. */
+  onMoveTo?: () => void;
 }) {
   const { access, people } = useWallShell();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -349,6 +352,13 @@ export function WallDocumentView({
                 }}
               />
               <p className="t-hint">The versions before it stay here, each with its own file.</p>
+            </div>
+          )}
+          {onMoveTo && canWrite && !locked && (
+            <div className="dw-doc-move">
+              <button type="button" className="dw-upload-btn" disabled={busy} onClick={onMoveTo}>
+                Move to a folder…
+              </button>
             </div>
           )}
           {target && canManage && !locked && (

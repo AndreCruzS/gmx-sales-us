@@ -175,7 +175,7 @@ describe("roundGroups — a round's renderings under the folders they were sent 
     }) as const;
   const doc = (id: string) => ({ docId: id, current: f(id), versions: [f(id)] });
 
-  it("puts the top first, then each folder as the round lists it, by where each file was THEN", () => {
+  it("puts the top first, then each folder by its path, by where each file was THEN", () => {
     const round = {
       files: [
         { file_id: "a", doc_id: "a", version_no: 1, file_name: "a.png", path: "Lobby / Option A" },
@@ -187,8 +187,8 @@ describe("roundGroups — a round's renderings under the folders they were sent 
     const got = roundGroups(round, [doc("a"), doc("b"), doc("c"), doc("d")]);
     expect(got.map((g) => [g.path, g.docs.map((d) => d.docId)])).toEqual([
       ["", ["b"]],
-      ["Lobby › Option A", ["a", "c"]],
       ["Kitchen", ["d"]],
+      ["Lobby › Option A", ["a", "c"]],
     ]);
   });
 

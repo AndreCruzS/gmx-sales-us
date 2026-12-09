@@ -119,7 +119,6 @@ export function folderNameError(raw: string, siblings: readonly string[]): strin
   const name = folderName(raw);
   if (!name) return "A folder needs a name";
   if (name.length > FOLDER_NAME_MAX) return "A folder's name has eighty characters at most";
-  // eslint-disable-next-line no-control-regex
   if (name === "." || name === ".." || /[/\\\x00-\x1f\x7f]/.test(name)) {
     return "A folder's name cannot be dots, or have a slash in it";
   }
