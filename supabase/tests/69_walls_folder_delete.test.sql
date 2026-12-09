@@ -9,9 +9,11 @@
 --   * Whoever may remove each of those files may remove the folder: the
 --     drawer's people and admins any, anybody else only a folder holding
 --     nothing but what they added themselves.
---   * The screen says HOW MUCH it showed (documents, folders inside). If the
---     folder holds something else by now — a colleague added to it — nothing
---     is removed: nobody removes what they were not told about.
+--   * The screen says HOW MUCH it showed (documents, folders inside, and
+--     files, so a version added since counts). If the folder holds something
+--     else by now — a colleague added to it — nothing is removed: nobody
+--     removes what they were not told about. A page from before the count of
+--     files still calls with three numbers, and is checked on those.
 --
 -- People: Alex and Gabriela (module admins), Kelcy (wall-only, Design), David
 -- (wall-only, Installation), TJ (rep, not in the module), the other
@@ -19,7 +21,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(47);
 
 create temp table _f (k text primary key, id uuid);
 grant select, insert on _f to authenticated;
@@ -146,8 +148,13 @@ select is(
 -- ── The folder and everything in it ──────────────────────────────────────────
 
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
+-- The folder holds two documents, one of them in two versions: three files.
+select throws_ok(
+  $$ select wall_folder_delete((select id from _f where k = 'lobby'), 2, 2, 2) $$,
+  '23514', 'This folder changed since the page was read: look at it again',
+  'a folder whose document gained a version since the page was read is not removed');
 select lives_ok(
-  $$ insert into _p select 'lobby', wall_folder_delete((select id from _f where k = 'lobby'), 2, 2) $$,
+  $$ insert into _p select 'lobby', wall_folder_delete((select id from _f where k = 'lobby'), 2, 2, 3) $$,
   'the drawer''s people remove a folder with what is in it');
 reset role;
 select is(
@@ -300,13 +307,13 @@ select is(
 reset role;
 select tests.clear_auth();
 select is(
-  has_function_privilege('anon', 'public.wall_folder_delete(uuid, int, int)', 'execute'),
+  has_function_privilege('anon', 'public.wall_folder_delete(uuid, int, int, int)', 'execute'),
   false, 'a visitor who is not signed in cannot call it');
 select is(
-  has_function_privilege('authenticated', 'public.wall_folder_delete(uuid, int, int)', 'execute'),
+  has_function_privilege('authenticated', 'public.wall_folder_delete(uuid, int, int, int)', 'execute'),
   true, 'a signed-in person can');
 select is(
-  (select prosecdef from pg_proc where oid = 'public.wall_folder_delete(uuid, int, int)'::regprocedure),
+  (select prosecdef from pg_proc where oid = 'public.wall_folder_delete(uuid, int, int, int)'::regprocedure),
   true, 'it runs with the database''s own hand, checking the caller itself');
 select is(
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace

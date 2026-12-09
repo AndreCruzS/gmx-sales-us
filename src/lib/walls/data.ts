@@ -665,11 +665,17 @@ export async function moveToWallFolder(
  * document in them, every version (Alex, 9 Dec). Their objects leave the
  * bucket after their rows; one that stays behind is an orphan nothing points at.
  */
-export async function deleteWallFolder(folderId: string, docs: number, folders: number): Promise<void> {
-  // `docs` and `folders` are what the screen counted in it when it asked: if
-  // the folder holds something else by now, the database removes nothing.
+export async function deleteWallFolder(folderId: string, docs: number, folders: number, files: number): Promise<void> {
+  // `docs`, `folders` and `files` (versions) are what the screen counted in it
+  // when it asked: if the folder holds something else by now, the database
+  // removes nothing.
   const paths = must(
-    await db().rpc("wall_folder_delete", { p_folder_id: folderId, p_docs: docs, p_folders: folders }),
+    await db().rpc("wall_folder_delete", {
+      p_folder_id: folderId,
+      p_docs: docs,
+      p_folders: folders,
+      p_files: files,
+    }),
   ) as string[];
   await dropObjects(paths ?? []).catch(() => undefined);
 }
@@ -688,9 +694,9 @@ export async function unapproveChecklist(fileId: string): Promise<void> {
 
 /**
  * Removes what is ticked in a drawer: the documents (every version) and the
- * folders, each with what is in it. `docs` and `folders` are how many of each
- * go in all, as the screen counted them: if what is ticked is something else
- * by now, the database removes nothing.
+ * folders, each with what is in it. `docs`, `folders` and `files` (versions)
+ * are how many of each go in all, as the screen counted them: if what is
+ * ticked is something else by now, the database removes nothing.
  */
 export async function deleteWallSelection(
   wallId: string,
@@ -699,6 +705,7 @@ export async function deleteWallSelection(
   folderIds: string[],
   docs: number,
   folders: number,
+  files: number,
 ): Promise<void> {
   const paths = must(
     await db().rpc("wall_selection_delete", {
@@ -708,6 +715,7 @@ export async function deleteWallSelection(
       p_folder_ids: folderIds,
       p_docs: docs,
       p_folders: folders,
+      p_files: files,
     }),
   ) as string[];
   await dropObjects(paths ?? []).catch(() => undefined);

@@ -7,11 +7,13 @@
 --
 --   * Whoever may remove each of the files may remove the selection (the
 --     drawer's people and admins any; anybody else only what they added).
---   * ONLY WHAT THE SCREEN SHOWED: the call says how many documents and
---     folders go in all. If what is ticked is not that by now — something was
---     added, or one of them is gone — nothing is removed.
+--   * ONLY WHAT THE SCREEN SHOWED: the call says how many documents, folders
+--     and files (versions) go in all. If what is ticked is not that by now —
+--     something was added, a version was added, or one of them is gone —
+--     nothing is removed.
 --   * Everything ticked must be of the drawer named: a document of another
---     drawer, on a surface or on a sign piece is never removed this way.
+--     drawer or project, on a surface or on a sign piece stops the removal,
+--     whatever the counts say.
 --
 -- People: Alex and Gabriela (module admins), Kelcy (wall-only, Design), David
 -- (wall-only, Installation), TJ (rep, not in the module), the other
@@ -19,7 +21,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(43);
 
 create temp table _f (k text primary key, id uuid);
 grant select, insert on _f to authenticated;
@@ -29,6 +31,7 @@ grant select, insert on _p to authenticated;
 delete from wall_events
  where wall_id = 'fb000000-0000-0000-0000-0000000000a1'
    and (kind like 'file\_%' or kind like 'folder\_%' or kind = 'selection_removed');
+delete from wall_signage_items where wall_id = 'fb000000-0000-0000-0000-0000000000a1';
 
 insert into storage.objects (bucket_id, name)
 select 'walls', '11111111-1111-1111-1111-111111111111/fb000000-0000-0000-0000-0000000000a1/' || v.id || '/original.png'
@@ -37,7 +40,8 @@ from (values
   ('fd700000-0000-0000-0000-000000000003'), ('fd700000-0000-0000-0000-000000000004'),
   ('fd700000-0000-0000-0000-000000000005'), ('fd700000-0000-0000-0000-000000000006'),
   ('fd700000-0000-0000-0000-000000000007'), ('fd700000-0000-0000-0000-000000000008'),
-  ('fd700000-0000-0000-0000-000000000009'), ('fd700000-0000-0000-0000-00000000000a')
+  ('fd700000-0000-0000-0000-000000000009'), ('fd700000-0000-0000-0000-00000000000a'),
+  ('fd700000-0000-0000-0000-00000000000b'), ('fd700000-0000-0000-0000-00000000000c')
 ) as v(id);
 
 -- A rendering on the FINISHED wall.
@@ -82,63 +86,71 @@ reset role;
 select tests.authenticate_as('david@installer.test', 'gmx-us');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-000000000001']::uuid[], '{}'::uuid[], 1, 0) $$,
+       array['fd700000-0000-0000-0000-000000000001']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   '42501', null, 'another team removes nothing ticked in the drawer');
 
 reset role;
 select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-000000000001']::uuid[], '{}'::uuid[], 1, 0) $$,
+       array['fd700000-0000-0000-0000-000000000001']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   '42501', null, 'nor does a rep who is not in the module');
 
 reset role;
 select tests.authenticate_as('alex@acme.test', 'acme-test');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-000000000001']::uuid[], '{}'::uuid[], 1, 0) $$,
+       array['fd700000-0000-0000-0000-000000000001']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   '42501', null, 'nor the other organisation''s admin');
 
 -- ── Only what the screen showed, and only of this drawer ─────────────────────
+-- Where an id must not count, the numbers given are the ones that WOULD match
+-- if it were quietly left out: the removal must stop all the same.
 
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select throws_ok(
-  $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering', '{}'::uuid[], '{}'::uuid[], 0, 0) $$,
+  $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering', '{}'::uuid[], '{}'::uuid[], 0, 0, 0) $$,
   '23514', 'Nothing is ticked', 'nothing ticked removes nothing');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering', '{}'::uuid[],
-       array[(select id from _f where k = 'f')], 1, 2) $$,
+       array[(select id from _f where k = 'f')], 1, 2, 2) $$,
   '23514', 'What is ticked changed since the page was read: look at it again',
   'a ticked folder holding more documents than the screen showed is not removed');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering', '{}'::uuid[],
-       array[(select id from _f where k = 'f')], 2, 1) $$,
+       array[(select id from _f where k = 'f')], 2, 1, 2) $$,
   '23514', 'What is ticked changed since the page was read: look at it again',
   'nor one holding more folders');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-000000000001', 'fd700000-0000-0000-0000-0000000000ff']::uuid[], '{}'::uuid[], 2, 0) $$,
+       array['fd700000-0000-0000-0000-000000000002']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
+  '23514', 'What is ticked changed since the page was read: look at it again',
+  'a ticked document that gained a version since the page was read is not removed');
+select throws_ok(
+  $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
+       array['fd700000-0000-0000-0000-000000000001', 'fd700000-0000-0000-0000-0000000000ff']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   '23514', 'What is ticked changed since the page was read: look at it again',
   'a ticked document that is gone stops the whole removal');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-000000000001', 'fd700000-0000-0000-0000-000000000008']::uuid[], '{}'::uuid[], 2, 0) $$,
+       array['fd700000-0000-0000-0000-000000000001', 'fd700000-0000-0000-0000-000000000008']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   '23514', 'What is ticked changed since the page was read: look at it again',
-  'a document of another drawer is not removed as a rendering');
+  'a document of another drawer is not removed as a rendering, nor passed over');
 select throws_ok(
-  $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering', '{}'::uuid[],
-       array[(select id from _f where k = 'dfolder')], 0, 1) $$,
+  $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
+       array['fd700000-0000-0000-0000-000000000001']::uuid[],
+       array[(select id from _f where k = 'dfolder')], 1, 0, 1) $$,
   '23514', 'What is ticked changed since the page was read: look at it again',
   'nor a folder of another drawer');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-0000000000a3']::uuid[], '{}'::uuid[], 1, 0) $$,
+       array['fd700000-0000-0000-0000-000000000001', 'fd700000-0000-0000-0000-0000000000a3']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   '23514', 'What is ticked changed since the page was read: look at it again',
   'nor a document of another project');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-000000000001']::uuid[], '{}'::uuid[], null, null) $$,
+       array['fd700000-0000-0000-0000-000000000001']::uuid[], '{}'::uuid[], null, null, null) $$,
   '23514', null, 'and a call that says nothing of what it saw removes nothing');
 reset role;
 select is(
@@ -149,14 +161,18 @@ select is(
   (select count(*) from wall_folders where id in (select id from _f)),
   4::bigint, 'and every folder');
 
--- ── Documents and a folder, together ─────────────────────────────────────────
+-- ── Documents and folders, together ──────────────────────────────────────────
+-- Ticked: One, Two (named twice, and once as nothing), In F (which is also in
+-- a ticked folder), the folder F and the folder G inside it (named twice).
 
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select lives_ok(
   $$ insert into _p select 'sel', wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-000000000001', 'fd700000-0000-0000-0000-000000000002']::uuid[],
-       array[(select id from _f where k = 'f')], 4, 2) $$,
-  'the drawer''s people remove what is ticked: two documents and a folder');
+       array['fd700000-0000-0000-0000-000000000001', 'fd700000-0000-0000-0000-000000000002',
+             'fd700000-0000-0000-0000-000000000002', null, 'fd700000-0000-0000-0000-000000000005']::uuid[],
+       array[(select id from _f where k = 'f'), (select id from _f where k = 'g'), (select id from _f where k = 'f')],
+       4, 2, 5) $$,
+  'the drawer''s people remove what is ticked, each thing counted once however it was named');
 reset role;
 select is(
   (select array_agg(id::text order by id) from wall_files
@@ -187,7 +203,11 @@ select is(
 select is(
   (select array(select jsonb_array_elements_text(params -> 'names') order by 1) from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'selection_removed'),
-  array['In F.png', 'In G.png', 'One.png', 'Two rev.png'], 'and keeps the names, as they stood');
+  array['In F.png', 'In G.png', 'One.png', 'Two rev.png'], 'and keeps the documents'' names, as they stood');
+select is(
+  (select array(select jsonb_array_elements_text(params -> 'folder_names') order by 1) from wall_events
+    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'selection_removed'),
+  array['F', 'G'], 'and the names of the folders that were ticked');
 select is(
   (select count(*) from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind in ('file_removed', 'folder_deleted')),
@@ -197,7 +217,7 @@ select is(
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select lives_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'rendering',
-       array['fd700000-0000-0000-0000-000000000007']::uuid[], '{}'::uuid[], 1, 0) $$,
+       array['fd700000-0000-0000-0000-000000000007']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   'one ticked document inside a folder is removed');
 reset role;
 select is(
@@ -209,43 +229,70 @@ select is(
 -- ── What others added ────────────────────────────────────────────────────────
 
 select tests.authenticate_as('david@installer.test', 'gmx-us');
+insert into _f select 'box', wall_folder_create('fb000000-0000-0000-0000-0000000000a1', 'additional', null, 'Box');
 select wall_file_add('fd700000-0000-0000-0000-000000000009', 'fb000000-0000-0000-0000-0000000000a1',
   'additional', null, 'His.png', 'image/png', 10, 'png', false, null, null);
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select wall_file_add('fd700000-0000-0000-0000-00000000000a', 'fb000000-0000-0000-0000-0000000000a1',
   'additional', null, 'Hers.png', 'image/png', 10, 'png', false, null, null);
+-- Hers, inside the folder David made.
+select wall_file_add('fd700000-0000-0000-0000-00000000000b', 'fb000000-0000-0000-0000-0000000000a1',
+  'additional', null, 'Hers in his box.png', 'image/png', 10, 'png', false, null, null, null,
+  (select id from _f where k = 'box'));
 reset role;
 select tests.authenticate_as('david@installer.test', 'gmx-us');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'additional',
-       array['fd700000-0000-0000-0000-000000000009', 'fd700000-0000-0000-0000-00000000000a']::uuid[], '{}'::uuid[], 2, 0) $$,
+       array['fd700000-0000-0000-0000-000000000009', 'fd700000-0000-0000-0000-00000000000a']::uuid[], '{}'::uuid[], 2, 0, 2) $$,
   '42501', 'Some of what is ticked was added by others: only the drawer''s team or an admin removes it',
   'a member with no hand in the drawer does not remove what somebody else added');
+select throws_ok(
+  $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'additional', '{}'::uuid[],
+       array[(select id from _f where k = 'box')], 1, 1, 1) $$,
+  '42501', 'Some of what is ticked was added by others: only the drawer''s team or an admin removes it',
+  'nor a folder of his own making that holds somebody else''s file');
 select lives_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'additional',
-       array['fd700000-0000-0000-0000-000000000009']::uuid[], '{}'::uuid[], 1, 0) $$,
+       array['fd700000-0000-0000-0000-000000000009']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   'and removes what they added themselves');
 reset role;
 select is(
   (select array_agg(id::text order by id) from wall_files
-    where id in ('fd700000-0000-0000-0000-000000000009', 'fd700000-0000-0000-0000-00000000000a')),
-  array['fd700000-0000-0000-0000-00000000000a'], 'the other person''s file is still there');
+    where id in ('fd700000-0000-0000-0000-000000000009', 'fd700000-0000-0000-0000-00000000000a',
+                 'fd700000-0000-0000-0000-00000000000b')),
+  array['fd700000-0000-0000-0000-00000000000a', 'fd700000-0000-0000-0000-00000000000b'],
+  'the other person''s files are still there');
 select tests.authenticate_as('alexm@maximowood.com', 'gmx-us');
 select lives_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'additional',
-       array['fd700000-0000-0000-0000-00000000000a']::uuid[], '{}'::uuid[], 1, 0) $$,
-  'an admin of the module removes it');
+       array['fd700000-0000-0000-0000-00000000000a']::uuid[],
+       array[(select id from _f where k = 'box')], 2, 1, 2) $$,
+  'an admin of the module removes them, the folder with them');
 
--- ── A finished wall, and a drawer with no Select ─────────────────────────────
+-- ── On a sign piece; a finished wall; a drawer with no Select ───────────────
 
+insert into _f select 'piece', wall_signage_save('fb000000-0000-0000-0000-0000000000a1', null, '{}');
+select wall_file_add('fd700000-0000-0000-0000-00000000000c', 'fb000000-0000-0000-0000-0000000000a1',
+  'signage_art', null, 'Logo.png', 'image/png', 10, 'png', false, null, null);
+select wall_signage_file_link('fd700000-0000-0000-0000-00000000000c', (select id from _f where k = 'piece'));
+select throws_ok(
+  $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'signage_art',
+       array['fd700000-0000-0000-0000-00000000000c']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
+  '23514', 'What is ticked changed since the page was read: look at it again',
+  'an artwork that is on a sign piece is not removed this way');
+select throws_ok(
+  $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'signage_art',
+       array['fd700000-0000-0000-0000-00000000000c']::uuid[], '{}'::uuid[], 0, 0, 0) $$,
+  '23514', 'What is ticked changed since the page was read: look at it again',
+  'whatever the numbers say');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a3', 'rendering',
-       array['fd700000-0000-0000-0000-0000000000a3']::uuid[], '{}'::uuid[], 1, 0) $$,
+       array['fd700000-0000-0000-0000-0000000000a3']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   '23514', null, 'a finished wall loses nothing this way');
 select throws_ok(
   $$ select wall_selection_delete('fb000000-0000-0000-0000-0000000000a1', 'surface_photo',
-       array['fd700000-0000-0000-0000-000000000004']::uuid[], '{}'::uuid[], 1, 0) $$,
+       array['fd700000-0000-0000-0000-000000000004']::uuid[], '{}'::uuid[], 1, 0, 1) $$,
   '23514', null, 'the photos of a surface are not removed this way');
 
 -- ── Who may call what, and what is left ──────────────────────────────────────
@@ -253,16 +300,21 @@ select throws_ok(
 reset role;
 select tests.clear_auth();
 select is(
-  has_function_privilege('anon', 'public.wall_selection_delete(uuid, text, uuid[], uuid[], int, int)', 'execute'),
+  has_function_privilege('anon', 'public.wall_selection_delete(uuid, text, uuid[], uuid[], int, int, int)', 'execute'),
   false, 'a visitor who is not signed in cannot call it');
 select is(
-  has_function_privilege('authenticated', 'public.wall_selection_delete(uuid, text, uuid[], uuid[], int, int)', 'execute'),
+  has_function_privilege('authenticated', 'public.wall_selection_delete(uuid, text, uuid[], uuid[], int, int, int)', 'execute'),
   true, 'a signed-in person can');
+select is(
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'wall_selection_delete'),
+  1::bigint, 'there is one way to remove what is ticked: the one that is told how much');
 select is(
   (select array_agg(id::text order by id) from wall_files
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and id::text like 'fd700000-%'),
-  array['fd700000-0000-0000-0000-000000000004', 'fd700000-0000-0000-0000-000000000008'],
-  'the rendering that was never ticked and the drawing are untouched');
+  array['fd700000-0000-0000-0000-000000000004', 'fd700000-0000-0000-0000-000000000008',
+        'fd700000-0000-0000-0000-00000000000c'],
+  'the rendering that was never ticked, the drawing and the artwork on its piece are untouched');
 select is(
   (select count(*) from wall_files where id = 'fd700000-0000-0000-0000-0000000000a3'),
   1::bigint, 'and so is the finished wall''s rendering');
@@ -275,6 +327,10 @@ select is(
   (select count(*) from wall_documents d
     where d.folder_id is not null and not exists (select 1 from wall_folders f where f.id = d.folder_id)),
   0::bigint, 'and none points at a folder that is gone');
+select is(
+  (select count(*) from wall_events
+    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'selection_removed'),
+  4::bigint, 'and the history has one line for each removal that went through');
 
 select * from finish();
 rollback;

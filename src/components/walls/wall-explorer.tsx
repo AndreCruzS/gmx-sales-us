@@ -57,6 +57,7 @@ import {
   zipItems,
 } from "@/lib/walls/folders";
 import type { WallFileKind, WallFolder, WallInfo } from "@/lib/walls/types";
+import { useWallShell } from "./wall-context";
 import { WallDownloadAll } from "./wall-download-all";
 import { WallFileGrid } from "./wall-file-grid";
 import { WallFolderPick } from "./wall-folder-pick";
@@ -139,6 +140,7 @@ export function WallExplorer({
   compact?: boolean;
   onChanged: () => Promise<void>;
 }) {
+  const { access } = useWallShell();
   const all = useWallFolders();
   const folders = useMemo(() => all.filter((f) => f.kind === kind), [all, kind]);
   const has = folders.length > 0;
@@ -169,18 +171,22 @@ export function WallExplorer({
 
   const go = (id: string | null) => {
     setOpen(id);
+    setRemoving(false);
     setPicked(new Set());
     setAsking(false);
     setForm(null);
     setError(null);
   };
-  const toggle = (key: string) =>
+  const toggle = (key: string) => {
+    // The question was about what was ticked then: it does not come back by itself.
+    setRemoving(false);
     setPicked((was) => {
       const next = new Set(was);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+  };
   const stopSelecting = () => {
     setRemoving(false);
     setSelecting(false);
@@ -277,8 +283,18 @@ export function WallExplorer({
   ]
     .filter(Boolean)
     .join(" and ");
-  // Select: where there is a folder; in a drawer without one, once there are several documents to act on.
-  const canSelect = has || (organise && docs.length >= 2);
+  // How many files that is: a document counts once for each version, so a
+  // version added on another screen since is not removed unseen.
+  const versionsOf = (list: readonly WallDocument[]) => list.reduce((n, d) => n + d.versions.length, 0);
+  const pickedFiles = versionsOf(pickedAll);
+  // What others added is removed by the drawer's team or an admin only.
+  const pickedMine = pickedAll.every((d) =>
+    d.versions.every((v) => v.created_by !== null && v.created_by === access.membershipId),
+  );
+  const mayRemovePicked = canManage || pickedMine;
+  // Select: where there is a folder; in a drawer without one, once there are
+  // several documents that can be ticked, for whoever may add to it.
+  const canSelect = has || (organise && docs.filter(canFile).length >= 2);
 
   const folderTile = (f: WallFolder) => {
     const key = `f:${f.id}`;
@@ -325,6 +341,7 @@ export function WallExplorer({
   // What goes with the open folder if it is removed: everything under it, at any depth.
   const goneDocs = current ? countUnder(folders, docs, current.id) : 0;
   const goneFolders = current ? subtreeIds(folders, current.id).size - 1 : 0;
+  const goneFiles = versionsOf(underOpen);
   const inside = goneDocs + goneFolders;
   const goneWords = [goneDocs ? counted(goneDocs, "document") : "", goneFolders ? counted(goneFolders, "folder") : ""]
     .filter(Boolean)
@@ -346,7 +363,7 @@ export function WallExplorer({
               </button>
             </span>
           )}
-          {canSelect && (
+          {(canSelect || selecting) && (
             <button
               type="button"
               className="dw-link"
@@ -435,7 +452,7 @@ export function WallExplorer({
                       // An empty folder goes at once; one with something in it asks first.
                       if (inside === 0) {
                         void run(async () => {
-                          await deleteWallFolder(current.id, goneDocs, goneFolders);
+                          await deleteWallFolder(current.id, goneDocs, goneFolders, goneFiles);
                           go(current.parent_id);
                         });
                       } else setAsking(true);
@@ -469,8 +486,14 @@ export function WallExplorer({
             disabled={busy}
             onClick={() =>
               run(async () => {
-                await deleteWallFolder(current.id, goneDocs, goneFolders);
-                go(current.parent_id);
+                try {
+                  await deleteWallFolder(current.id, goneDocs, goneFolders, goneFiles);
+                  go(current.parent_id);
+                } catch (e) {
+                  // Refused: the page is read again, and the person asks again once they have looked.
+                  setAsking(false);
+                  throw e;
+                }
               })
             }
           >
@@ -505,7 +528,8 @@ export function WallExplorer({
             <button
               type="button"
               className="dw-link"
-              disabled={busy || pickedCount === 0}
+              disabled={busy || pickedCount === 0 || !mayRemovePicked}
+              title={mayRemovePicked ? undefined : "Some of this was added by others: the drawer's team or an admin removes it"}
               onClick={() => {
                 setError(null);
                 setRemoving(true);
@@ -542,15 +566,22 @@ export function WallExplorer({
             disabled={busy}
             onClick={() =>
               run(async () => {
-                await deleteWallSelection(
-                  wall.id,
-                  kind,
-                  pickedDocs,
-                  pickedFolders,
-                  pickedAll.length,
-                  pickedGo.folderCount,
-                );
-                stopSelecting();
+                try {
+                  await deleteWallSelection(
+                    wall.id,
+                    kind,
+                    pickedDocs,
+                    pickedFolders,
+                    pickedAll.length,
+                    pickedGo.folderCount,
+                    pickedFiles,
+                  );
+                  stopSelecting();
+                } catch (e) {
+                  // Refused: the page is read again, and the person asks again once they have looked.
+                  setRemoving(false);
+                  throw e;
+                }
               })
             }
           >
