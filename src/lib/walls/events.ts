@@ -303,6 +303,13 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
         : docsAndFolders(p.docs, p.folders) || "nothing";
       return `${who} moved ${what} to ${place(p.kind, p.to)}`;
     }
+    case "selection_removed": {
+      // Several things ticked and removed at once (Select, since 9 Dec): one line.
+      const names = Array.isArray(p.names) ? p.names : [];
+      const one = Number(p.docs ?? 0) === 1 && Number(p.folders ?? 0) === 0 && typeof names[0] === "string";
+      const what = one ? `“${String(names[0])}”` : docsAndFolders(p.docs, p.folders) || "nothing";
+      return `${who} removed ${what} from ${place(p.kind, p.path)}`;
+    }
     case "folder_deleted": {
       // The folder went with what was in it (since Alex's word of 9 Dec).
       const gone = docsAndFolders(p.docs, p.folders);

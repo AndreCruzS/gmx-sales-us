@@ -755,3 +755,22 @@ describe("a folder removed with what is in it", () => {
   });
 });
 
+describe("what was ticked and removed", () => {
+  const says = (params: Record<string, unknown>) => renderWallEvent(ev("selection_removed", { params }), ctx);
+
+  it("counts several, and says where they were", () => {
+    expect(says({ kind: "drawing", path: null, docs: 5, folders: 0, names: ["a", "b"] })).toBe(
+      "Alex Mattos removed 5 documents from Technical drawings & sketches",
+    );
+    expect(says({ kind: "rendering", path: "Lobby", docs: 4, folders: 2, names: [] })).toBe(
+      "Alex Mattos removed 4 documents and 2 folders from Renderings › Lobby",
+    );
+  });
+
+  it("names the one document when there was one", () => {
+    expect(says({ kind: "rendering", path: "H", docs: 1, folders: 0, names: ["In H.png"] })).toBe(
+      "Alex Mattos removed “In H.png” from Renderings › H",
+    );
+  });
+});
+

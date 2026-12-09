@@ -11451,7 +11451,12 @@ export type Database = {
         Returns: string
       }
       wall_folder_delete: {
-        Args: { p_docs: number; p_folder_id: string; p_folders: number }
+        Args: {
+          p_docs: number
+          p_files?: number
+          p_folder_id: string
+          p_folders: number
+        }
         Returns: string[]
       }
       wall_folder_ensure: {
@@ -11529,6 +11534,18 @@ export type Database = {
       wall_service_set: {
         Args: { p_patch: Json; p_service: string; p_wall_id: string }
         Returns: undefined
+      }
+      wall_selection_delete: {
+        Args: {
+          p_doc_ids: string[]
+          p_docs: number
+          p_files: number
+          p_folder_ids: string[]
+          p_folders: number
+          p_kind: string
+          p_wall_id: string
+        }
+        Returns: string[]
       }
       wall_signage_file_link: {
         Args: { p_file_id: string; p_item_id: string }

@@ -92,6 +92,48 @@ export function keyedOnce<T>(work: (key: string) => Promise<T>): (key: string) =
   };
 }
 
+/**
+ * What goes with what is ticked: the ticked documents and every document
+ * under the ticked folders (each once), and how many folders that is — the
+ * ticked ones and the ones inside them.
+ */
+export function pickedContents(
+  folders: readonly WallFolder[],
+  docs: readonly WallDocument[],
+  docIds: readonly string[],
+  folderIds: readonly string[],
+): { docs: WallDocument[]; folderCount: number } {
+  const under = new Set<string>();
+  for (const id of folderIds) for (const x of subtreeIds(folders, id)) under.add(x);
+  const ticked = new Set(docIds);
+  return {
+    docs: docs.filter((d) => ticked.has(d.docId) || (!!d.current.folder_id && under.has(d.current.folder_id))),
+    folderCount: under.size,
+  };
+}
+
+/**
+ * The ticks that still point at something. A page is read when it opens: a
+ * document or a folder ticked a moment ago may have been removed on another
+ * screen since, and its tick must not be counted, moved or removed. `picked`
+ * holds "d:<document>" and "f:<folder>".
+ */
+export function livePicks(
+  picked: Iterable<string>,
+  docs: readonly WallDocument[],
+  folders: readonly WallFolder[],
+): { docs: string[]; folders: string[] } {
+  const docIds = new Set(docs.filter(canFile).map((d) => d.docId));
+  const folderIds = new Set(folders.map((f) => f.id));
+  const out = { docs: [] as string[], folders: [] as string[] };
+  for (const key of picked) {
+    const id = key.slice(2);
+    if (key.startsWith("d:") && docIds.has(id)) out.docs.push(id);
+    else if (key.startsWith("f:") && folderIds.has(id)) out.folders.push(id);
+  }
+  return out;
+}
+
 /** A folder and every folder under it. */
 export function subtreeIds(folders: readonly WallFolder[], id: string): Set<string> {
   const ids = new Set<string>([id]);
