@@ -175,8 +175,10 @@ Renderings › Lobby › Option A
 - **The path line** shows only when the drawer has a folder. Each name in it
   is a way back; the first is the drawer.
 - **A folder** is a tile with its name and how many documents it holds, at any
-  depth. One tap opens it. Its own actions (Rename, Move to…, Download, Remove)
-  are behind a small "more" control on the tile.
+  depth. One tap opens it. Its own actions (Rename, Move to…, Remove,
+  Download folder) are on the path line of the folder that is OPEN, not behind
+  a control on the tile: no floating menu to be cut off on a phone, at the
+  cost of one tap to open the folder first (a call made while building).
 - **The drawer's number** stays the count of every document in the drawer, at
   any depth. "Download all" stays the whole drawer.
 - **Two ways of seeing**, chosen per person and remembered in the browser:
@@ -240,7 +242,7 @@ One line for each thing a person did, on the drawer's step:
 A folder handed over still writes one line a file, as today. These lines count
 as a change for the list's "last change".
 
-## Kinds of file — OPEN, Andre's call
+## Kinds of file — built in (Andre, 9 Dec: "do we have a solution for the working files?")
 
 The bucket takes pictures (JPEG, PNG, WebP, HEIC), PDF, Excel and CSV, and
 nothing else; a drawer of photos takes pictures only. So a folder from Design
@@ -248,8 +250,8 @@ holding `.dwg`, `.skp`, `.ai` or `.psd` arrives without them, and the screen
 names what was left out. With folders that gap shows more: the folder in the
 module is not the folder on the disk.
 
-**This design does not change it.** Proposed as a small piece of its own, if
-Andre wants it: the working formats (`.dwg .dxf .skp .ai .psd .eps .indd
+**Built into this delivery**, to be taken out before publishing if Andre says
+no: the working formats (`.dwg .dxf .skp .ai .psd .eps .indd
 .docx .pptx .zip`) go into the document drawers as files with no preview: a
 tile with the extension and the name, Download only, 50 MB each as now. The
 guard becomes the list of extensions, held by the database, because a browser
