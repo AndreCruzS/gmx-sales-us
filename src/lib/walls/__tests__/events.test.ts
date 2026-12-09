@@ -702,3 +702,37 @@ describe("folders in a drawer", () => {
   });
 });
 
+describe("Marketing's checklist", () => {
+  const says = (kind: string, params: Record<string, unknown>) => renderWallEvent(ev(kind, { params }), ctx);
+
+  it("says who approved, and who recorded it when that is somebody else", () => {
+    expect(says("checklist_approved", { name: "Checklist.xlsx", version: 1, by: "Alexandra" })).toBe(
+      "Alex Mattos recorded “Checklist.xlsx” as approved by Alexandra",
+    );
+    expect(says("checklist_approved", { name: "Checklist.xlsx", version: 1, by: "alex mattos" })).toBe(
+      "Alex Mattos approved “Checklist.xlsx”",
+    );
+  });
+
+  it("names the version when it is not the first", () => {
+    expect(says("checklist_approved", { name: "Checklist.xlsx", version: 2, by: "Keicyane" })).toBe(
+      "Alex Mattos recorded version 2 of “Checklist.xlsx” as approved by Keicyane",
+    );
+  });
+
+  it("says an approval was taken back, and whose", () => {
+    expect(says("checklist_approval_removed", { name: "Checklist.xlsx", version: 1, by: "Alexandra" })).toBe(
+      "Alex Mattos took back Alexandra’s approval of “Checklist.xlsx”",
+    );
+    expect(says("checklist_approval_removed", { name: "Checklist.xlsx", version: 3, by: "Alex Mattos" })).toBe(
+      "Alex Mattos took back the approval of version 3 of “Checklist.xlsx”",
+    );
+  });
+
+  it("names the drawer in the lines of a file", () => {
+    expect(says("file_added", { kind: "checklist", name: "Checklist.xlsx" })).toBe(
+      "Alex Mattos added “Checklist.xlsx” to Checklist",
+    );
+  });
+});
+

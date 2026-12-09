@@ -18,6 +18,7 @@ import { FILE_KINDS, canManageKind, canWriteKind, documents, type WallDocument }
 import { lockedFor } from "@/lib/walls/steps";
 import type { WallFile, WallFileKind, WallInfo } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
+import { WallChecklistApprovals } from "./wall-checklist";
 import { WallExplorer } from "./wall-explorer";
 
 const KINDS = Object.keys(FILE_KINDS) as WallFileKind[];
@@ -79,9 +80,11 @@ export function WallStepFiles({
   files: WallFile[];
   onChanged: () => Promise<void>;
 }) {
+  const { access, defs } = useWallShell();
   const docs = useMemo(() => documents(files), [files]);
   const kinds = KINDS.filter((k) => FILE_KINDS[k].stepKey === stepKey && k !== "surface_photo");
   if (kinds.length === 0) return null;
+  const checklists = docs.filter((d) => d.current.kind === "checklist");
   return (
     <div className="dw-drawers">
       {kinds.map((k) => (
@@ -96,6 +99,14 @@ export function WallStepFiles({
           onChanged={onChanged}
         />
       ))}
+      {/* Beside Marketing's checklist: who said yes to it (Alex, 9 Dec). */}
+      {kinds.includes("checklist") && (
+        <WallChecklistApprovals
+          docs={checklists}
+          canWrite={!lockedFor(wall, "marketing") && canWriteKind(access, defs, "checklist")}
+          onChanged={onChanged}
+        />
+      )}
     </div>
   );
 }

@@ -11400,6 +11400,14 @@ export type Database = {
           label: string
         }[]
       }
+      wall_checklist_approve: {
+        Args: { p_file_id: string; p_name: string }
+        Returns: undefined
+      }
+      wall_checklist_unapprove: {
+        Args: { p_file_id: string }
+        Returns: undefined
+      }
       wall_file_add: {
         Args: {
           p_ext: string

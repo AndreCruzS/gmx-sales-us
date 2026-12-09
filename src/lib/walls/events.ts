@@ -274,6 +274,21 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
     }
     case "file_added":
       return `${who} added “${String(p.name ?? "")}” to ${place(p.kind, p.path)}`;
+    case "checklist_approved": {
+      // Recorded by one person, approved by another: the people who approve are not all in the module.
+      const by = String(p.by ?? "").trim();
+      const what = `${Number(p.version ?? 1) > 1 ? `version ${String(p.version)} of ` : ""}“${String(p.name ?? "")}”`;
+      return by && by.toLowerCase() !== who.toLowerCase()
+        ? `${who} recorded ${what} as approved by ${by}`
+        : `${who} approved ${what}`;
+    }
+    case "checklist_approval_removed": {
+      const by = String(p.by ?? "").trim();
+      const what = `${Number(p.version ?? 1) > 1 ? `version ${String(p.version)} of ` : ""}“${String(p.name ?? "")}”`;
+      return by && by.toLowerCase() !== who.toLowerCase()
+        ? `${who} took back ${by}’s approval of ${what}`
+        : `${who} took back the approval of ${what}`;
+    }
     case "folder_created":
       return `${who} created the folder “${String(p.name ?? "")}” in ${place(p.kind, p.path)}`;
     case "folder_renamed":

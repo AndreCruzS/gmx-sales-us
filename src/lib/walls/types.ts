@@ -111,6 +111,7 @@ export type WallFileKind =
   | "before_photo"
   | "marketing"
   | "final_marketing"
+  | "checklist"
   | "takeoff"
   | "signage_art"
   | "print_order"
@@ -141,6 +142,13 @@ export interface WallFile {
   created_at: string;
   /** The folder its document is in; null or absent at the top of the drawer. */
   folder_id?: string | null;
+  /**
+   * A checklist's approval, of THIS version: when it was recorded, by which
+   * member, and the name of who approved (not always somebody of the module).
+   */
+  approved_at?: string | null;
+  approved_by?: string | null;
+  approved_name?: string | null;
 }
 
 /** A folder of one drawer of one project. `parent_id` null is the top of the drawer. */

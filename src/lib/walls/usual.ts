@@ -8,6 +8,7 @@
 // What each step usually has is THIS ONE LIST, by the step's key. To change
 // what a step is asked for, change it here and nowhere else.
 
+import { checklistApproved } from "./checklist";
 import type { WallDetail } from "./types";
 
 type Usual = { what: string; has: (d: WallDetail) => boolean };
@@ -32,7 +33,11 @@ export const USUAL: Record<string, Usual[]> = {
     },
   ],
   renderings: [{ what: "a technical drawing or sketch", has: (d) => hasFile(d, "drawing") }],
-  marketing: [{ what: "marketing material", has: (d) => hasFile(d, "marketing", "final_marketing") }],
+  marketing: [
+    { what: "marketing material", has: (d) => hasFile(d, "marketing", "final_marketing") },
+    // Marketing's last check, written down and said yes to (Alex, 9 Dec).
+    { what: "the checklist approved", has: (d) => checklistApproved(d.files) },
+  ],
   takeoff: [
     { what: "a take-off file", has: (d) => hasFile(d, "takeoff") },
     { what: "the take-off approved", has: (d) => d.takeoff?.status === "approved" },

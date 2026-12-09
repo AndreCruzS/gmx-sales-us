@@ -10759,6 +10759,76 @@ textarea.pkd-select {
   font-weight: 600;
 }
 
+/* ── MARKETING'S CHECKLIST: who said yes to it (9 Dec 2026) ────────────────── */
+.dw-checklist-list {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--sand);
+  list-style: none;
+}
+.dw-checklist-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--sand);
+}
+.dw-checklist-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dw-checklist-says {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+/* The highlighter under the word, never yellow as text. */
+.dw-checklist-yes {
+  font-weight: 600;
+  box-shadow: inset 0 -0.45em 0 var(--signal);
+}
+.dw-checklist-when {
+  font-family: var(--font-fig);
+  font-size: var(--text-xs);
+}
+.dw-checklist-says .dw-link,
+.dw-checklist-do .dw-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.dw-checklist-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 520px;
+}
+.dw-checklist-form .dw-field {
+  align-self: stretch;
+  max-width: 360px;
+}
+.dw-checklist-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
 /* One button a drawer; what is going up, and what failed, listed under it. */
 .dw-upload {
   display: flex;

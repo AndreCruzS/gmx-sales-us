@@ -665,6 +665,18 @@ export async function removeWallFolder(folderId: string): Promise<void> {
   must(await db().rpc("wall_folder_remove", { p_folder_id: folderId }));
 }
 
+// ── Marketing's checklist ────────────────────────────────────────────────────
+
+/** Records that this version of a checklist was approved, and by whom (a name). */
+export async function approveChecklist(fileId: string, name: string): Promise<void> {
+  must(await db().rpc("wall_checklist_approve", { p_file_id: fileId, p_name: name }));
+}
+
+/** Takes the approval of this version back. */
+export async function unapproveChecklist(fileId: string): Promise<void> {
+  must(await db().rpc("wall_checklist_unapprove", { p_file_id: fileId }));
+}
+
 /** Takes ONE version away; the document's other versions stay. */
 export async function removeWallFile(fileId: string): Promise<void> {
   const paths = must(await db().rpc("wall_file_remove", { p_file_id: fileId })) as string[];

@@ -112,8 +112,9 @@ describe("sizeLabel", () => {
 });
 
 describe("the drawers", () => {
-  it("are thirteen, each with its step and its words", () => {
-    expect(Object.keys(FILE_KINDS)).toHaveLength(13);
+  it("are fourteen, each with its step and its words", () => {
+    expect(Object.keys(FILE_KINDS)).toHaveLength(14);
+    expect(FILE_KINDS.checklist).toEqual({ stepKey: "marketing", label: "Checklist", images: false });
     expect(FILE_KINDS.print_order).toEqual({ stepKey: "signage", label: "Print order", images: false });
     expect(FILE_KINDS.marketing).toEqual({ stepKey: "marketing", label: "Initial marketing material", images: false });
     expect(FILE_KINDS.final_marketing).toEqual({ stepKey: "marketing", label: "Final marketing material", images: false });
@@ -232,9 +233,9 @@ describe("the renderings", () => {
     expect(step1).toEqual(["surface_photo", "before_photo"]);
   });
 
-  it("have their like in Marketing: the initial material, then the final", () => {
+  it("have their like in Marketing: the initial material, then the final, then the checklist", () => {
     const step4 = (Object.keys(FILE_KINDS) as WallFileKind[]).filter((k) => FILE_KINDS[k].stepKey === "marketing");
-    expect(step4).toEqual(["marketing", "final_marketing"]);
+    expect(step4).toEqual(["marketing", "final_marketing", "checklist"]);
   });
 
   it("only Marketing's two drawers trade documents; a rendering stays where it is", () => {
@@ -243,6 +244,7 @@ describe("the renderings", () => {
     expect(moveTarget("final_marketing")).toBe("marketing");
     expect(moveTarget("before_photo")).toBeNull();
     expect(moveTarget("takeoff")).toBeNull();
+    expect(moveTarget("checklist")).toBeNull();
     expect(moveTarget("additional")).toBeNull();
   });
 });
