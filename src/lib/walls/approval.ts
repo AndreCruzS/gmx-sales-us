@@ -73,6 +73,28 @@ export function roundAnswerLabel(round: Pick<WallRound, "answer">): string {
  * VERSION THAT WAS SENT (a newer one is not what the dealer saw), and by name
  * what was sent and has been removed since.
  */
+/**
+ * A round's renderings GROUPED by the folder each was in when it was sent
+ * (the round keeps that; where the file is today does not matter): the ones
+ * at the top of the drawer first, with no path, then each folder in the order
+ * the round lists it. A round sent before folders is one group.
+ */
+export function roundGroups(
+  round: Pick<WallRound, "files">,
+  docs: readonly WallDocument[],
+  sep = " › ",
+): { path: string; docs: WallDocument[] }[] {
+  const pathOf = new Map(round.files.map((f) => [f.file_id, f.path ? f.path.split(" / ").join(sep) : ""]));
+  const groups: { path: string; docs: WallDocument[] }[] = [];
+  for (const d of docs) {
+    const path = pathOf.get(d.current.id) ?? "";
+    const g = groups.find((x) => x.path === path);
+    if (g) g.docs.push(d);
+    else groups.push({ path, docs: [d] });
+  }
+  return groups.sort((a, b) => (a.path === "" ? -1 : b.path === "" ? 1 : 0));
+}
+
 export function roundView(round: Pick<WallRound, "files">, files: readonly WallFile[]): { docs: WallDocument[]; gone: string[] } {
   const docs: WallDocument[] = [];
   const gone: string[] = [];

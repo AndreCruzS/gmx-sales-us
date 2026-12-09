@@ -14,7 +14,7 @@
 import { mailTemplate, type MailRow } from "@/lib/mail/template";
 import { personName, stepLabel } from "./events";
 import { fullDate } from "./format";
-import type { WallEvent, WallInfo, WallPerson, WallRound, WallStepDef } from "./types";
+import type { WallEvent, WallInfo, WallPerson, WallRound, WallRoundFile, WallStepDef } from "./types";
 
 type Mail = { subject: string; text: string; html: string };
 
@@ -162,6 +162,11 @@ const CLOSING = new Set(["step_completed", "step_skipped", "approval_sent", "app
  * What Design & Rendering hands Dealer Approval: the round and the renderings
  * it holds, by name. Null when no round waits.
  */
+/** A rendering as a round names it: with the folder it was in when it was sent. */
+export function sentName(f: Pick<WallRoundFile, "file_name" | "path">): string {
+  return f.path ? `${f.path} / ${f.file_name}` : f.file_name;
+}
+
 export function renderingsHanded(
   round: Pick<WallRound, "round_no" | "files"> | null,
 ): { heading: string; rows: MailRow[] } | null {
@@ -170,7 +175,7 @@ export function renderingsHanded(
     heading: "Sent for approval",
     rows: [
       { label: "Round", value: String(round.round_no), data: true },
-      { label: "Renderings", value: round.files.map((f) => f.file_name).join(", ") },
+      { label: "Renderings", value: round.files.map(sentName).join(", ") },
     ],
   };
 }

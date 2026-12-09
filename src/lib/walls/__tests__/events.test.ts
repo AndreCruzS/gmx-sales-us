@@ -646,3 +646,59 @@ describe("the flow of 8 Dec in the history", () => {
     );
   });
 });
+
+describe("folders in a drawer", () => {
+  const says = (kind: string, params: Record<string, unknown>) => renderWallEvent(ev(kind, { params }), ctx);
+
+  it("says where a file was added when it went into a folder", () => {
+    expect(says("file_added", { kind: "rendering", name: "View 1.png", path: "Lobby / Option A" })).toBe(
+      "Alex Mattos added “View 1.png” to Renderings › Lobby › Option A",
+    );
+    expect(says("file_added", { kind: "rendering", name: "View 1.png", path: null })).toBe(
+      "Alex Mattos added “View 1.png” to Renderings",
+    );
+  });
+
+  it("says a folder was made, and where", () => {
+    expect(says("folder_created", { kind: "rendering", name: "Option A", path: "Lobby" })).toBe(
+      "Alex Mattos created the folder “Option A” in Renderings › Lobby",
+    );
+    expect(says("folder_created", { kind: "takeoff", name: "Rev 2", path: null })).toBe(
+      "Alex Mattos created the folder “Rev 2” in Take-off files",
+    );
+  });
+
+  it("says a folder's old name and its new one", () => {
+    expect(says("folder_renamed", { kind: "rendering", from: "Opt A", to: "Option A", path: null })).toBe(
+      "Alex Mattos renamed the folder “Opt A” to “Option A” in Renderings",
+    );
+  });
+
+  it("names the one thing that moved, and counts several", () => {
+    expect(says("filed", { kind: "rendering", docs: 1, folders: 0, name: "View 1.png", to: "Lobby" })).toBe(
+      "Alex Mattos moved “View 1.png” to Renderings › Lobby",
+    );
+    expect(says("filed", { kind: "rendering", docs: 0, folders: 1, name: "Night", to: null })).toBe(
+      "Alex Mattos moved the folder “Night” to Renderings",
+    );
+    expect(says("filed", { kind: "rendering", docs: 6, folders: 1, name: null, to: "Lobby / Option A" })).toBe(
+      "Alex Mattos moved 6 documents and 1 folder to Renderings › Lobby › Option A",
+    );
+    expect(says("filed", { kind: "rendering", docs: 0, folders: 2, name: null, to: null })).toBe(
+      "Alex Mattos moved 2 folders to Renderings",
+    );
+  });
+
+  it("says a folder went and what moved up", () => {
+    expect(says("folder_removed", { kind: "rendering", name: "Old", path: null, docs: 3, folders: 0 })).toBe(
+      "Alex Mattos removed the folder “Old” from Renderings; its 3 documents moved up",
+    );
+    expect(says("folder_removed", { kind: "rendering", name: "Old", path: "Lobby", docs: 1, folders: 2 })).toBe(
+      "Alex Mattos removed the folder “Old” from Renderings › Lobby; its 1 document and 2 folders moved up",
+    );
+    expect(says("folder_removed", { kind: "rendering", name: "Empty", path: null, docs: 0, folders: 0 })).toBe(
+      "Alex Mattos removed the folder “Empty” from Renderings",
+    );
+  });
+});
+

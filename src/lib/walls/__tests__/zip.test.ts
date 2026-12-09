@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crc32, zipNames, zipStored } from "../zip";
+import { crc32, zipEntryNames, zipNames, zipStored } from "../zip";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const u16 = (b: Uint8Array, at: number) => new DataView(b.buffer).getUint16(at, true);
@@ -28,6 +28,32 @@ describe("zipNames", () => {
 
   it("takes out what a folder path or a Windows file name cannot hold", () => {
     expect(zipNames(["a/b\\c:d*e?.png", "  ", ""])).toEqual(["a_b_c_d_e_.png", "file", "file (2)"]);
+  });
+});
+
+describe("zipEntryNames", () => {
+  it("puts each file under its folders", () => {
+    expect(
+      zipEntryNames([
+        { folders: [], name: "Top.png" },
+        { folders: ["Lobby", "Option A"], name: "View 1.png" },
+      ]),
+    ).toEqual(["Top.png", "Lobby/Option A/View 1.png"]);
+  });
+
+  it("numbers a name that comes twice in ONE folder, not across folders", () => {
+    expect(
+      zipEntryNames([
+        { folders: ["A"], name: "View 1.png" },
+        { folders: ["B"], name: "View 1.png" },
+        { folders: ["a"], name: "view 1.png" },
+        { folders: [], name: "View 1.png" },
+      ]),
+    ).toEqual(["A/View 1.png", "B/View 1.png", "a/view 1 (2).png", "View 1.png"]);
+  });
+
+  it("cleans a folder's name like a file's", () => {
+    expect(zipEntryNames([{ folders: ["Round: 2?", "  "], name: "a*b.png" }])).toEqual(["Round_ 2_/folder/a_b.png"]);
   });
 });
 

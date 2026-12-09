@@ -52,10 +52,20 @@ export const MAX_BYTES = 52_428_800;
 
 // Extensions beside the types: Windows hands a .heic over with no type at all.
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+/**
+ * THE WORKING FORMATS (Andre, 9 Dec): what Design and Marketing actually work
+ * in. A drawer of documents takes them as they are — no preview, a named tile,
+ * Download — so a folder handed over arrives whole. Known by the extension:
+ * the computer gives most of them no type at all. The database holds the same
+ * list (private.wall_work_exts).
+ */
+export const WORK_EXTS = ["dwg", "dxf", "skp", "ai", "psd", "eps", "indd", "docx", "pptx", "zip"] as const;
+const WORK = new Set<string>(WORK_EXTS);
 const DOC_ACCEPT =
   `${IMAGE_ACCEPT},application/pdf,.pdf,` +
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx," +
-  "application/vnd.ms-excel,.xls,text/csv,.csv";
+  "application/vnd.ms-excel,.xls,text/csv,.csv," +
+  WORK_EXTS.map((e) => `.${e}`).join(",");
 
 export const ACCEPT = Object.fromEntries(
   (Object.keys(FILE_KINDS) as WallFileKind[]).map((k) => [k, FILE_KINDS[k].images ? IMAGE_ACCEPT : DOC_ACCEPT]),
@@ -85,8 +95,18 @@ export function extOf(fileName: string, mime: string): string {
   return EXT_BY_MIME[mime] ?? "bin";
 }
 
-/** The type the bucket is told: the browser's, or the extension's when the browser has none. */
+/** Is this one of the working formats, by its name? */
+export function isWorkFile(fileName: string): boolean {
+  return WORK.has(extOf(fileName, ""));
+}
+
+/**
+ * The type the bucket is told: the browser's, or the extension's when the
+ * browser has none. A working format is stored with NO type of its own,
+ * whatever the browser calls it: it is handed back as a download, never shown.
+ */
 export function contentTypeOf(fileName: string, mime: string): string {
+  if (isWorkFile(fileName)) return "application/octet-stream";
   return mime || MIME_BY_EXT[extOf(fileName, mime)] || "application/octet-stream";
 }
 
@@ -122,17 +142,62 @@ function byPath(a: string, b: string): number {
  * the folder are gone through too; the drawer itself has no folders.
  */
 export function pickUploads<T extends Picked>(files: T[], kind: WallFileKind): { take: T[]; skipped: string[] } {
-  const accepted = new Set(ACCEPT[kind].split(","));
   const path = (f: T) => f.webkitRelativePath || f.name;
   const take: T[] = [];
   const skipped: string[] = [];
   for (const f of [...files].sort((a, b) => byPath(path(a), path(b)))) {
-    const lower = f.name.toLowerCase();
-    if (lower.startsWith(".") || lower.startsWith("~$") || LITTER.has(lower)) continue;
-    if (accepted.has(f.type) || accepted.has(contentTypeOf(f.name, ""))) take.push(f);
+    if (isLitter(f.name)) continue;
+    if (takesFile(kind, f)) take.push(f);
     else skipped.push(f.name);
   }
   return { take, skipped };
+}
+
+function isLitter(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower.startsWith(".") || lower.startsWith("~$") || LITTER.has(lower);
+}
+
+/** Does the drawer take this file? By its type, or by its extension when the computer gives none (or a wrong one). */
+export function takesFile(kind: WallFileKind, f: Picked): boolean {
+  const accepted = new Set(ACCEPT[kind].split(","));
+  // A working format is known by its extension alone: a .psd calls itself a picture.
+  if (isWorkFile(f.name)) return accepted.has(`.${extOf(f.name, "")}`);
+  return accepted.has(f.type) || accepted.has(contentTypeOf(f.name, ""));
+}
+
+/**
+ * A whole folder was chosen, and its FOLDERS ARE KEPT: each file the drawer
+ * takes with the folders it sat in (the chosen folder first, names trimmed as
+ * the module keeps them), in the order a person reads the folder. What the
+ * drawer does not take is named with its folder, and no folder is made for
+ * it. `tooDeep` is how many levels the deepest file would sit at, counted from
+ * `baseDepth` (how deep the place it is put already is), when that passes ten.
+ */
+export function planFolderUpload<T extends Picked>(
+  files: T[],
+  kind: WallFileKind,
+  baseDepth = 0,
+): { take: { file: T; path: string[] }[]; skipped: string[]; tooDeep: number | null } {
+  const whole = (f: T) => f.webkitRelativePath || f.name;
+  const take: { file: T; path: string[] }[] = [];
+  const skipped: string[] = [];
+  let deepest = 0;
+  for (const f of [...files].sort((a, b) => byPath(whole(a), whole(b)))) {
+    if (isLitter(f.name)) continue;
+    const parts = whole(f).split("/");
+    const path = parts
+      .slice(0, -1)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (!takesFile(kind, f)) {
+      skipped.push([...path, f.name].join("/"));
+      continue;
+    }
+    take.push({ file: f, path });
+    deepest = Math.max(deepest, path.length);
+  }
+  return { take, skipped, tooDeep: baseDepth + deepest > 10 ? baseDepth + deepest : null };
 }
 
 /**

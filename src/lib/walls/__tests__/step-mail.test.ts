@@ -236,6 +236,13 @@ describe("the flow of 8 Dec in the e-mails", () => {
     });
     expect(renderingsHanded(null)).toBeNull();
   });
+  it("renderingsHanded says the folder each rendering was in when it was sent", () => {
+    const files = [
+      { file_id: "a", doc_id: "a", version_no: 1, file_name: "View 1.png", path: "Lobby / Option A" },
+      { file_id: "b", doc_id: "b", version_no: 1, file_name: "Cover.png", path: null },
+    ];
+    expect(renderingsHanded({ round_no: 1, files })?.rows[1].value).toBe("Lobby / Option A / View 1.png, Cover.png");
+  });
   it("turnMail carries it", () => {
     const m = turnMail({
       wall: wall(),

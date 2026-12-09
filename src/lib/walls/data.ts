@@ -520,6 +520,8 @@ export async function uploadWallFile(input: {
   signageItemId?: string | null;
   file: File;
   replacesId?: string | null;
+  /** The folder a NEW document goes into; a new version stays where its document is. */
+  folderId?: string | null;
 }): Promise<string> {
   const { orgId, wallId, kind, file } = input;
   if (file.size > MAX_BYTES) throw new Error("That file is over 50 MB");
@@ -561,6 +563,7 @@ export async function uploadWallFile(input: {
         p_width_px: (picture?.pixelWidth ?? null) as number,
         p_height_px: (picture?.pixelHeight ?? null) as number,
         p_replaces_id: (input.replacesId ?? null) as string,
+        p_folder_id: (input.folderId ?? null) as string,
       }),
     );
   } catch (err) {
@@ -589,6 +592,76 @@ export async function moveWallFile(fileId: string, kind: WallFileKind): Promise<
 export async function deleteWall(wallId: string, code: string): Promise<void> {
   const paths = must(await db().rpc("wall_delete", { p_wall_id: wallId, p_code: code })) as string[];
   await dropObjects(paths).catch(() => undefined);
+}
+
+// ── Folders in a drawer ──────────────────────────────────────────────────────
+
+/** A new, empty folder in a place of a drawer (`parentId` null is the top). Hands back its id. */
+export async function createWallFolder(
+  wallId: string,
+  kind: WallFileKind,
+  parentId: string | null,
+  name: string,
+): Promise<string> {
+  return must(
+    await db().rpc("wall_folder_create", {
+      p_wall_id: wallId,
+      p_kind: kind,
+      p_parent_id: parentId as string,
+      p_name: name,
+    }),
+  ) as string;
+}
+
+/**
+ * The folders of a path, made where they are missing and used where they are
+ * there (a folder handed over from a computer). Hands back the last one: where
+ * the files go.
+ */
+export async function ensureWallFolders(
+  wallId: string,
+  kind: WallFileKind,
+  parentId: string | null,
+  path: string[],
+): Promise<string | null> {
+  return (
+    (must(
+      await db().rpc("wall_folder_ensure", {
+        p_wall_id: wallId,
+        p_kind: kind,
+        p_parent_id: parentId as string,
+        p_path: path,
+      }),
+    ) as string | null) ?? null
+  );
+}
+
+export async function renameWallFolder(folderId: string, name: string): Promise<void> {
+  must(await db().rpc("wall_folder_rename", { p_folder_id: folderId, p_name: name }));
+}
+
+/** Documents and folders of one drawer, to another place in it (`to` null is the top). How many changed place. */
+export async function moveToWallFolder(
+  wallId: string,
+  kind: WallFileKind,
+  docIds: string[],
+  folderIds: string[],
+  to: string | null,
+): Promise<number> {
+  return must(
+    await db().rpc("wall_folder_move", {
+      p_wall_id: wallId,
+      p_kind: kind,
+      p_doc_ids: docIds,
+      p_folder_ids: folderIds,
+      p_to: to as string,
+    }),
+  ) as number;
+}
+
+/** Takes the folder away; what is in it moves up one level. */
+export async function removeWallFolder(folderId: string): Promise<void> {
+  must(await db().rpc("wall_folder_remove", { p_folder_id: folderId }));
 }
 
 /** Takes ONE version away; the document's other versions stay. */

@@ -14,6 +14,7 @@ import {
   moveTarget,
   neighbours,
   pickUploads,
+  planFolderUpload,
   shownWhole,
   sizeLabel,
   storagePaths,
@@ -250,11 +251,11 @@ describe("pickUploads", () => {
 
   it("takes what the drawer accepts and names what it leaves out", () => {
     const got = pickUploads(
-      [f("a.png", "image/png"), f("notes.txt", "text/plain"), f("b.pdf", "application/pdf"), f("model.skp")],
+      [f("a.png", "image/png"), f("notes.txt", "text/plain"), f("b.pdf", "application/pdf"), f("model.blend")],
       "rendering",
     );
     expect(got.take.map((x) => x.name)).toEqual(["a.png", "b.pdf"]);
-    expect(got.skipped).toEqual(["model.skp", "notes.txt"]);
+    expect(got.skipped).toEqual(["model.blend", "notes.txt"]);
   });
 
   it("knows a file by its extension when the computer gives no type", () => {
@@ -398,5 +399,83 @@ describe("a thumbnail shown whole", () => {
     expect(shownWhole(file({ kind: "surface_photo", mime_type: "image/jpeg" }))).toBe(false);
     expect(shownWhole(file({ kind: "completed_photo", mime_type: "image/heic" }))).toBe(false);
     expect(shownWhole(file({ kind: "rendering", mime_type: "image/png" }))).toBe(false);
+  });
+});
+
+describe("the working formats", () => {
+  const f = (name: string, type = "", webkitRelativePath = "") => ({ name, type, webkitRelativePath });
+
+  it("go into a drawer of documents, whatever type the computer gives them", () => {
+    const got = pickUploads(
+      [f("Plan.DWG"), f("Model.skp"), f("Logo.ai", "application/postscript"), f("Wall.psd", "image/vnd.adobe.photoshop"),
+       f("Brief.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), f("All.zip", "application/x-zip-compressed"),
+       f("Setup.exe", "application/x-msdownload")],
+      "drawing",
+    );
+    expect(got.take.map((x) => x.name)).toEqual(["All.zip", "Brief.docx", "Logo.ai", "Model.skp", "Plan.DWG", "Wall.psd"]);
+    expect(got.skipped).toEqual(["Setup.exe"]);
+  });
+
+  it("do not go into a drawer of photos", () => {
+    const got = pickUploads([f("Wall.psd", "image/vnd.adobe.photoshop"), f("Wall.jpg", "image/jpeg")], "before_photo");
+    expect(got.take.map((x) => x.name)).toEqual(["Wall.jpg"]);
+    expect(got.skipped).toEqual(["Wall.psd"]);
+  });
+
+  it("are stored with no type of their own, so they are handed back as a download", () => {
+    expect(contentTypeOf("Plan.dwg", "")).toBe("application/octet-stream");
+    expect(contentTypeOf("Wall.PSD", "image/vnd.adobe.photoshop")).toBe("application/octet-stream");
+    expect(contentTypeOf("Brief.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(
+      "application/octet-stream",
+    );
+    expect(contentTypeOf("Sheet.xlsx", "")).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    expect(isImage(contentTypeOf("Wall.psd", "image/vnd.adobe.photoshop"))).toBe(false);
+  });
+
+  it("are asked for by the file dialog of a document drawer only", () => {
+    expect(ACCEPT.drawing).toContain(".dwg");
+    expect(ACCEPT.additional).toContain(".zip");
+    expect(ACCEPT.before_photo).not.toContain(".psd");
+  });
+});
+
+describe("planFolderUpload", () => {
+  const f = (path: string, type = "") => ({ name: path.split("/").pop() ?? path, type, webkitRelativePath: path });
+
+  it("keeps each file with the folders it sat in, the chosen folder first", () => {
+    const got = planFolderUpload(
+      [f("Lobby/Option A/View 2.png", "image/png"), f("Lobby/Cover.png", "image/png"), f("Lobby/Option A/View 10.png", "image/png"),
+       f("Lobby/Option A/Night/Dark.png", "image/png")],
+      "rendering",
+    );
+    expect(got.take.map((x) => [x.path.join("/"), x.file.name])).toEqual([
+      ["Lobby", "Cover.png"],
+      ["Lobby/Option A", "View 2.png"],
+      ["Lobby/Option A", "View 10.png"],
+      ["Lobby/Option A/Night", "Dark.png"],
+    ]);
+    expect(got.skipped).toEqual([]);
+    expect(got.tooDeep).toBeNull();
+  });
+
+  it("names what the drawer does not take with the folder it was in, and makes no folder for it", () => {
+    const got = planFolderUpload(
+      [f("Lobby/Cover.png", "image/png"), f("Lobby/Notes/readme.txt", "text/plain"), f("Lobby/.DS_Store"), f("Lobby/Thumbs.db")],
+      "rendering",
+    );
+    expect(got.take.map((x) => x.path.join("/"))).toEqual(["Lobby"]);
+    expect(got.skipped).toEqual(["Lobby/Notes/readme.txt"]);
+  });
+
+  it("says how deep the folder goes when it passes ten levels from where it is put", () => {
+    const deep = "a/b/c/d/e/f/g/h/i/j/k/file.png";
+    expect(planFolderUpload([f(deep, "image/png")], "rendering").tooDeep).toBe(11);
+    expect(planFolderUpload([f("a/b/c/file.png", "image/png")], "rendering", 8).tooDeep).toBe(11);
+    expect(planFolderUpload([f("a/b/file.png", "image/png")], "rendering", 8).tooDeep).toBeNull();
+  });
+
+  it("trims a folder's name the way the module keeps it", () => {
+    const got = planFolderUpload([f(" Lobby /Cover.png", "image/png")], "rendering");
+    expect(got.take[0].path).toEqual(["Lobby"]);
   });
 });
