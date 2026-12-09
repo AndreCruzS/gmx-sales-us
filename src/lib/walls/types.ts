@@ -20,11 +20,17 @@ export interface WallBoardRow {
   /** The banner the yard belongs to (Ganahl Lumber), when it has one. */
   parent_name: string | null;
   region: string | null;
-  sales_rep_id: string | null;
+  /** The person the project is coordinated by; null on projects brought over. */
+  owner_id: string | null;
   /** Lowest step in progress; with none, lowest pending; null once all closed. */
   current_step_no: number | null;
   current_step_started_at: string | null;
-  current_assignee_id: string | null;
+  /** Everybody with the current step, oldest first. */
+  current_people: string[];
+  /** The signed-in person is with a step of it that is not closed. */
+  with_me: boolean;
+  /** The newest of its history and its comments. */
+  last_change_at: string;
   /** The date the current step's team promised to deliver by, when it said one. */
   current_step_due: string | null;
   steps: { no: number; status: StepStatus; due?: string | null }[];
@@ -33,7 +39,10 @@ export interface WallBoardRow {
 export interface WallStep {
   step_no: number;
   status: StepStatus;
-  assignee_id: string | null;
+  /** Who the step is with, oldest first, and whether each got the e-mail saying so. */
+  people: { id: string; told: boolean }[];
+  /** Off the step now, told when they were on it: put back, they are not told again. */
+  told_before?: string[];
   started_at: string | null;
   finished_at: string | null;
   finished_by: string | null;
@@ -55,14 +64,22 @@ export interface WallInfo {
   display_type: string | null;
   /** Step 1: what the dealer asked for, in the rep's words. */
   request_notes: string | null;
-  /** Step 3: what the dealer said of the renderings, who recorded it and when. */
-  rendering_status: "not_sent" | "sent" | "approved" | "changes_requested";
-  rendering_status_at: string | null;
-  rendering_status_by: string | null;
+  /** Step 6: the print shop's own order number and the day it promised the pieces. */
+  print_order_no: string | null;
+  print_expected_on: string | null;
+  /** Step 7: what happened in Production, in the team's words. */
+  production_notes: string | null;
   created_at: string;
   created_by: string | null;
-  sales_rep_id: string | null;
   owner_id: string | null;
+  /** The store's point of contact: who to talk to there, and where the wall will stand. */
+  contact_name: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  store_street: string | null;
+  store_city: string | null;
+  store_state: string | null;
+  store_zip: string | null;
   account_id: string;
   account_name: string;
   account_address: string | null;
@@ -72,7 +89,7 @@ export interface WallInfo {
   region: string | null;
 }
 
-/** What step 2 measures. Measures are INCHES. */
+/** What step 1 measures (the surfaces were a step of their own until 8 Dec). Measures are INCHES. */
 export interface WallSurface {
   id: string;
   position: number;
@@ -91,12 +108,12 @@ export type WallFileKind =
   | "surface_photo"
   | "drawing"
   | "rendering"
-  | "final_rendering"
   | "before_photo"
   | "marketing"
   | "final_marketing"
   | "takeoff"
   | "signage_art"
+  | "print_order"
   | "shipping"
   | "during_photo"
   | "completed_photo"
@@ -200,6 +217,10 @@ export interface WallDelivery {
   carrier: string | null;
   bol_number: string | null;
   tracking_number: string | null;
+  /** A web address to follow the shipment; a button in the shipment e-mail. */
+  tracking_url: string | null;
+  /** What the freight cost, in dollars. Shown on the page, never e-mailed. */
+  freight_cost: number | string | null;
   shipped_on: string | null;
   delivery_on: string | null;
   instructions: string | null;
@@ -214,13 +235,44 @@ export interface WallDelivery {
 export interface WallInstallation {
   installed_on: string | null;
   installed_by: string | null;
+  /** "The store installed it", "Jorge in January": what is known of it. */
+  notes: string | null;
   updated_by: string | null;
   updated_at: string;
+}
+
+/** A rendering as a round sent it: the very file, its document, its version and its name that day. */
+export interface WallRoundFile {
+  file_id: string;
+  doc_id: string;
+  version_no: number;
+  file_name: string;
+}
+
+/** One round of Dealer Approval: what was sent, and what the dealer answered. */
+export interface WallRound {
+  id: string;
+  round_no: number;
+  sent_at: string;
+  /** Null on a round brought over whose sender nobody recorded. */
+  sent_by: string | null;
+  files: WallRoundFile[];
+  /** Null while the dealer has not answered; "replaced" when it was sent again
+   *  first; "withdrawn" when Dealer Approval was skipped while it waited. */
+  answer: "approved" | "changes" | "replaced" | "withdrawn" | null;
+  answered_at: string | null;
+  answered_by: string | null;
+  /** The dealer's words: always there for "changes" said in the module. */
+  words: string | null;
+  /** Made from the four-state dealer response the module had before 8 Dec. */
+  brought_over: boolean;
 }
 
 export interface WallDetail {
   wall: WallInfo;
   steps: WallStep[];
+  /** The rounds of Dealer Approval, oldest first. */
+  rounds: WallRound[];
   surfaces: WallSurface[];
   files: WallFile[];
   /** Only the services something has been said about. */
@@ -270,6 +322,8 @@ export interface WallAccess {
   wallOnly: boolean;
   membershipId: string | null;
   teamIds: string[];
+  /** The steps OF THE PROJECT IN VIEW the person is with (with.ts accessOnWall). */
+  stepNos?: number[];
 }
 
 export interface WallEvent {
@@ -299,6 +353,8 @@ export interface WallAccountHit {
   parent_name: string | null;
   region: string | null;
   owner_id: string | null;
+  /** The account's own street, for the store's address to start from. */
+  address?: string | null;
 }
 
 export type StepAction = "complete" | "skip" | "reopen" | "start" | "assign";

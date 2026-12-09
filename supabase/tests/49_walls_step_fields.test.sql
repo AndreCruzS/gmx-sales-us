@@ -1,8 +1,9 @@
 -- Display Walls · tests 49 (20261205120000_wall_step_fields.sql).
 --
--- Three steps stop being a status and a clock: step 1 keeps the REQUEST NOTES,
--- step 3 the DEALER'S RESPONSE to the renderings, Installation its DATE and
--- who installed. Each is written by the step's team (or a module admin), on an
+-- Steps stop being a status and a clock: step 1 keeps the REQUEST NOTES and
+-- Installation its DATE and who installed. (The DEALER'S RESPONSE, a four-state
+-- field of step 3 at first, became a step of its own with rounds on 8 Dec:
+-- file 66.) Each is written by the step's team (or a module admin), on an
 -- open wall, and every change is a line in the history with the person.
 --
 -- People: Deon (rep, module Sales team), Kelcy (wall-only, Design), David
@@ -11,14 +12,13 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(27);
 
 delete from wall_events
  where wall_id = 'fb000000-0000-0000-0000-0000000000a1'
-   and kind in ('field_changed', 'rendering_status_set', 'installation_changed');
+   and kind in ('field_changed', 'installation_changed');
 delete from wall_installations where wall_id = 'fb000000-0000-0000-0000-0000000000a1';
-update walls set request_notes = null, rendering_status = 'not_sent',
-       rendering_status_at = null, rendering_status_by = null
+update walls set request_notes = null
  where id = 'fb000000-0000-0000-0000-0000000000a1';
 
 -- ── Step 1: the request notes ────────────────────────────────────────────────
@@ -52,53 +52,19 @@ select throws_ok(
   $$ select wall_update('fb000000-0000-0000-0000-0000000000a1', '{"request_notes": "mine"}') $$,
   '42501', null, 'another team does not write the request notes');
 
--- ── Step 3: the dealer's response ────────────────────────────────────────────
+-- ── The dealer's response is a step of its own now ───────────────────────────
+-- (the flow of 8 Dec: Dealer Approval and its rounds; file 66 has them)
 
-select is(
-  (select wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'wall' ->> 'rendering_status'),
-  'not_sent', 'a wall starts with nothing sent to the dealer');
-select lives_ok(
-  $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a1', 'sent') $$,
-  'Design says the renderings went to the dealer');
-select is(
-  (select rendering_status from walls where id = 'fb000000-0000-0000-0000-0000000000a1'),
-  'sent', 'the wall says so');
-select is(
-  (select rendering_status_by from walls where id = 'fb000000-0000-0000-0000-0000000000a1'),
-  (select (wall_me() ->> 'membership_id')::uuid), 'with who said it');
-select isnt(
-  (select rendering_status_at from walls where id = 'fb000000-0000-0000-0000-0000000000a1'),
-  null, 'and when');
-select is(
-  (select array[step_no::text, params ->> 'from', params ->> 'to'] from wall_events
-    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'rendering_status_set'),
-  array['3', 'not_sent', 'sent'], 'the history has it on step 3, from what to what');
-select lives_ok(
-  $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a1', 'sent') $$,
-  'saying the same again is taken');
-select is(
-  (select count(*) from wall_events
-    where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'rendering_status_set'),
-  1::bigint, 'and writes nothing');
-select lives_ok(
-  $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a1', 'approved') $$,
-  'the dealer approved');
-select throws_ok(
-  $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a1', 'loved') $$,
-  '23514', null, 'a response that is not one of the four is refused');
-select throws_ok(
-  $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a1', null) $$,
-  '23514', null, 'and so is none at all');
 select ok(
-  (select (wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'wall')
-     ?& array['rendering_status', 'rendering_status_at', 'rendering_status_by']),
-  'the wall comes back with the response, its moment and its person');
+  not ((wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'wall')
+        ?| array['rendering_status', 'rendering_status_at', 'rendering_status_by']),
+  'the wall no longer carries a four-state dealer response');
+select is(
+  jsonb_typeof(wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'rounds'), 'array',
+  'it carries the rounds of Dealer Approval instead');
 
 reset role;
 select tests.authenticate_as('david@installer.test', 'gmx-us');
-select throws_ok(
-  $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a1', 'sent') $$,
-  '42501', null, 'another team does not answer for the dealer');
 
 -- ── Installation: the date and who installed ─────────────────────────────────
 
@@ -158,25 +124,24 @@ select throws_ok(
 reset role;
 select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
 select throws_ok(
-  $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a1', 'sent') $$,
-  '42501', null, 'a rep who is not in the module answers nothing');
-select is((select count(*) from wall_installations), 0::bigint, 'and reads no installation');
+  $$ select wall_installation_set('fb000000-0000-0000-0000-0000000000a1', '{"installed_by": "Me"}') $$,
+  '42501', null, 'a rep who is not in the module says nothing of the installation');
+select is((select count(*) from wall_installations), 0::bigint, 'and reads none');
 
 reset role;
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select throws_ok(
-  $$ select wall_rendering_status('fb000000-0000-0000-0000-0000000000a3', 'sent') $$,
-  '23514', null, 'a finished wall takes no response');
-select throws_ok(
+  $$ select wall_update('fb000000-0000-0000-0000-0000000000a3', '{"request_notes": "late"}') $$,
+  '23514', null, 'a finished wall takes no request notes');
+select lives_ok(
   $$ select wall_installation_set('fb000000-0000-0000-0000-0000000000a3', '{"installed_by": "Late"}') $$,
-  '23514', null, 'and no installation');
+  'but Installation is still said on it: it happens when it happens (9 Dec)');
 
 reset role;
 select tests.clear_auth();
 select is(
-  has_function_privilege('anon', 'public.wall_rendering_status(uuid, text)', 'execute')
-    or has_function_privilege('anon', 'public.wall_installation_set(uuid, jsonb)', 'execute'),
-  false, 'a visitor who is not signed in calls neither');
+  has_function_privilege('anon', 'public.wall_installation_set(uuid, jsonb)', 'execute'),
+  false, 'a visitor who is not signed in does not call it');
 
 select * from finish();
 rollback;

@@ -39,8 +39,28 @@ const FIELD_LABELS: Record<string, string> = {
   display_type: "Display type",
   sales_rep_id: "Sales rep",
   owner_id: "Project owner",
+  contact_name: "Contact name",
+  contact_phone: "Contact phone",
+  contact_email: "Contact e-mail",
+  store_street: "Store street",
+  store_city: "Store city",
+  store_state: "Store state",
+  store_zip: "Store ZIP",
 };
 const PERSON_FIELDS = new Set(["sales_rep_id", "owner_id"]);
+
+/** The ids a history line carries in a list; nothing else is let through. */
+function ids(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** "Alex Mattos", "Alex Mattos and Gabriela Traya", "A, B and C". */
+export function nameList(list: readonly string[], people: WallPerson[]): string {
+  const names = list.map((id) => personName(id, people));
+  if (names.length === 0) return "Nobody";
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
 
 function took(days: unknown): string {
   const n = typeof days === "number" ? days : Number(days);
@@ -49,8 +69,18 @@ function took(days: unknown): string {
   return whole === 1 ? "1 day" : `${whole} days`;
 }
 
+// A drawer that is gone still has to be read in the lines written while it
+// was there: renderings had an initial and a final drawer until 8 Dec 2026.
+const RETIRED_DRAWERS: Record<string, string> = { final_rendering: "Final renderings" };
+
 function drawer(kind: unknown): string {
-  return FILE_KINDS[kind as WallFileKind]?.label ?? "the documents";
+  return FILE_KINDS[kind as WallFileKind]?.label ?? RETIRED_DRAWERS[String(kind)] ?? "the documents";
+}
+
+/** The two ends of a move, as they were called when the move was made. */
+function drawerThen(kind: unknown, other: unknown): string {
+  if (kind === "rendering" && other === "final_rendering") return "Initial renderings";
+  return drawer(kind);
 }
 
 const SURFACE_FIELDS: [string, string][] = [
@@ -98,8 +128,11 @@ function serviceChange(service: unknown, fields: unknown): string {
 
 export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
   const who = personName(e.actor_id, ctx.people);
-  const step = stepLabel(e.step_no, ctx.defs);
   const p = e.params ?? {};
+  // A line written before the steps were reorganised (8 Dec 2026) carries the
+  // name its step had THEN: it still says what happened.
+  const step =
+    typeof p.step_label === "string" && p.step_label.trim() ? p.step_label : stepLabel(e.step_no, ctx.defs);
   switch (e.kind) {
     case "wall_created":
       return `${who} started this wall`;
@@ -150,13 +183,50 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
     case "step_skipped":
       return `${who} skipped ${step} — “${String(p.reason ?? "")}”`;
     case "step_reopened":
-      return `${who} reopened ${step}`;
+      // Opened again by the rule, when the dealer asked for changes: no admin did it.
+      return p.auto === true ? `${step} opened again for the dealer’s changes` : `${who} reopened ${step}`;
+    case "approval_sent": {
+      const n = Number(p.files ?? 0);
+      return `${who} sent ${n} rendering${n === 1 ? "" : "s"} for approval (round ${String(p.round ?? "?")})`;
+    }
+    case "approval_approved":
+      return `${who} recorded the dealer’s approval (round ${String(p.round ?? "?")})`;
+    case "approval_changes":
+      return `${who} recorded that the dealer asked for changes (round ${String(p.round ?? "?")}): “${String(p.words ?? "")}”`;
+    case "changes_mail":
+      return `${nameList(ids(p.to), ctx.people)} ${ids(p.to).length === 1 ? "was" : "were"} told by e-mail what the dealer asked to change`;
+    case "steps_reorganised":
+      return "The steps were reorganised: the surfaces are part of step 1, and Dealer Approval is a step of its own";
+    case "step_people_set": {
+      const added = ids(p.added);
+      const removed = ids(p.removed);
+      const gave = added.length ? `gave ${step} to ${nameList(added, ctx.people)}` : "";
+      const took = removed.length ? `took ${nameList(removed, ctx.people)} off ${added.length ? "it" : step}` : "";
+      return `${who} ${[gave, took].filter(Boolean).join(" and ") || `changed who has ${step}`}`;
+    }
+    case "step_given_mail":
+      return `${nameList(ids(p.to), ctx.people)} ${ids(p.to).length === 1 ? "was" : "were"} told by e-mail that ${step} is with them`;
+    case "step_turn_mail":
+      return `${nameList(ids(p.to), ctx.people)} ${ids(p.to).length === 1 ? "was" : "were"} told by e-mail that ${step} started`;
+    case "owner_mail":
+      return `${nameList(ids(p.to), ctx.people)} was told by e-mail that the project is theirs`;
     case "step_assigned":
       return p.assignee_id
         ? `${who} gave ${step} to ${personName(String(p.assignee_id), ctx.people)}`
         : `${who} cleared who has ${step}`;
     case "wall_completed":
-      return `${who} finished the wall`;
+      return `${who} finished the wall${p.installation_open === true ? ", with Installation still open" : ""}`;
+    case "print_order_set": {
+      const f = (p.fields ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
+      const clauses: string[] = [];
+      if (f.print_order_no) clauses.push(`number ${f.print_order_no.to ? `“${String(f.print_order_no.to)}”` : "—"}`);
+      if (f.print_expected_on) {
+        clauses.push(`expected ${f.print_expected_on.to ? fullDate(String(f.print_expected_on.to)) : "—"}`);
+      }
+      return `${who} said the print order: ${clauses.join(", ") || "nothing"}`;
+    }
+    case "production_note_set":
+      return `${who} ${p.cleared === true ? "cleared" : "wrote"} Production’s note`;
     case "wall_reopened":
       return "The wall is open again";
     case "wall_archived":
@@ -199,7 +269,7 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return `${who} removed ${what}“${String(p.name ?? "")}” from ${drawer(p.kind)}`;
     }
     case "file_moved":
-      return `${who} moved “${String(p.name ?? "")}” from ${drawer(p.from)} to ${drawer(p.to)}`;
+      return `${who} moved “${String(p.name ?? "")}” from ${drawerThen(p.from, p.to)} to ${drawerThen(p.to, p.from)}`;
     case "shipping_alert": {
       const to = Array.isArray(p.to) ? p.to.map((id) => personName(String(id), ctx.people)) : [];
       const names =
@@ -215,6 +285,7 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       const name = (v: unknown) => (v ? `“${String(v)}”` : "—");
       if (f.installed_on) clauses.push(`date ${day(f.installed_on.from)} → ${day(f.installed_on.to)}`);
       if (f.installed_by) clauses.push(`installed by ${name(f.installed_by.from)} → ${name(f.installed_by.to)}`);
+      if (f.notes) clauses.push(`note ${name(f.notes.from)} → ${name(f.notes.to)}`);
       return `${who} changed the installation: ${clauses.join(", ") || "nothing"}`;
     }
     case "takeoff_status_set": {

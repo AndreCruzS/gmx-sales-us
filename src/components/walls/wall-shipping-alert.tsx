@@ -12,6 +12,7 @@ import { shippingAlertRecipients, shippingAlertState } from "@/lib/walls/alerts"
 import { personName } from "@/lib/walls/events";
 import { shortDateTime } from "@/lib/walls/format";
 import type { WallEvent, WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
+import { mineStep } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
 
 const list = (names: string[]) =>
@@ -38,7 +39,7 @@ export function WallShippingAlert({
 
   const state = shippingAlertState(events, defs);
   const names = shippingAlertRecipients(wall, steps, defs).map((id) => personName(id, people));
-  const canSend = access.member && (access.admin || access.teamIds.includes(def.team_id));
+  const canSend = mineStep(access, def);
   const skipped = step.status === "skipped";
   if (skipped || wall.archived_at) return null;
 
@@ -66,7 +67,7 @@ export function WallShippingAlert({
         </p>
       ) : names.length === 0 ? (
         <p className="dw-alert-line">
-          Nobody to tell yet. Set the sales rep, the project owner or who has Installation.
+          Nobody to tell yet. Say who the project owner is, or who Installation is with.
         </p>
       ) : state.due ? (
         <p className="dw-alert-line" data-owed>

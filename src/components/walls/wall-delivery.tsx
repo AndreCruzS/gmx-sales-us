@@ -12,7 +12,14 @@
 import { useEffect, useState } from "react";
 import { ChipSelect } from "@/components/chip-select";
 import { fetchDistributorBranches, setDelivery } from "@/lib/walls/data";
-import { DELIVERY_FIELDS, deliveryPlace, yardAddress, type DeliveryField } from "@/lib/walls/delivery";
+import {
+  DELIVERY_FIELDS,
+  deliveryPlace,
+  money,
+  storeAddress,
+  trackingLink,
+  type DeliveryField,
+} from "@/lib/walls/delivery";
 import { fullDate } from "@/lib/walls/format";
 import { canWriteStep } from "@/lib/walls/steps";
 import type { WallDelivery, WallInfo } from "@/lib/walls/types";
@@ -65,8 +72,14 @@ export function WallDeliveryFields({
     }
   }
 
-  const value = (f: DeliveryField) => delivery?.[f.key] ?? null;
-  const yard = yardAddress(wall, delivery);
+  // As text, whatever the column holds (the freight's cost comes back a number).
+  const value = (f: DeliveryField): string | null => {
+    const v = delivery?.[f.key] ?? null;
+    return v === null ? null : String(v);
+  };
+  // The store's point of contact, to start from: most pallets go to the store.
+  const store = storeAddress(wall, delivery);
+  const track = trackingLink(delivery?.tracking_url);
 
   if (!canWrite) {
     const said = DELIVERY_FIELDS.filter((f) => value(f) && f.group !== "to");
@@ -92,8 +105,18 @@ export function WallDeliveryFields({
           {said.map((f) => (
             <div key={f.key} className={f.kind === "long" ? "dw-fact-wide" : undefined}>
               <dt>{f.label}</dt>
-              <dd className={f.kind === "long" ? "dw-notes-read" : undefined}>
-                {f.kind === "date" ? fullDate(value(f)) : value(f)}
+              <dd className={f.kind === "long" ? "dw-notes-read" : f.kind === "money" ? "dw-measure-fact" : undefined}>
+                {f.kind === "date" ? (
+                  fullDate(value(f))
+                ) : f.kind === "money" ? (
+                  money(value(f))
+                ) : f.kind === "link" && track ? (
+                  <a href={track} target="_blank" rel="noopener noreferrer" className="dw-link">
+                    Track the shipment
+                  </a>
+                ) : (
+                  value(f)
+                )}
               </dd>
             </div>
           ))}
@@ -115,14 +138,9 @@ export function WallDeliveryFields({
         <div key={g.key} className="dw-delivery-group">
           <div className="dw-delivery-head">
             <h4 className="dw-label">{g.label}</h4>
-            {g.key === "to" && yard && (
-              <button
-                type="button"
-                className="dw-link"
-                disabled={saving}
-                onClick={() => void save(yard)}
-              >
-                Use the yard’s address
+            {g.key === "to" && store && (
+              <button type="button" className="dw-link" disabled={saving} onClick={() => void save(store)}>
+                Use the store’s address
               </button>
             )}
           </div>
@@ -146,14 +164,22 @@ export function WallDeliveryFields({
                     />
                   ) : (
                     <input
-                      type={f.kind === "date" ? "date" : "text"}
-                      className="field"
+                      type={f.kind === "date" ? "date" : f.kind === "link" ? "url" : "text"}
+                      inputMode={f.kind === "money" ? "decimal" : undefined}
+                      className={`field${f.kind === "money" ? " dw-fig-field" : ""}`}
                       key={`${f.key}-${now ?? ""}`}
                       defaultValue={now ?? ""}
                       placeholder={f.placeholder}
                       onBlur={onBlur}
                     />
                   )}
+                  {/* Once saved, the link is there to try: it is what the e-mail's button opens. */}
+                  {f.kind === "link" && track && (
+                    <a href={track} target="_blank" rel="noopener noreferrer" className="dw-link">
+                      Open the tracking page
+                    </a>
+                  )}
+                  {f.kind === "money" && now && <span className="dw-measure-read">{money(now)}</span>}
                 </label>
               );
             })}

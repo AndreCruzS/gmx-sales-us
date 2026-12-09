@@ -8333,9 +8333,128 @@ export type Database = {
           },
         ]
       }
+      wall_approval_rounds: {
+        Row: {
+          answer: string | null
+          answered_at: string | null
+          answered_by: string | null
+          brought_over: boolean
+          created_at: string
+          files: Json
+          id: string
+          org_id: string
+          round_no: number
+          sent_at: string
+          sent_by: string | null
+          updated_at: string
+          wall_id: string
+          words: string | null
+        }
+        Insert: {
+          answer?: string | null
+          answered_at?: string | null
+          answered_by?: string | null
+          brought_over?: boolean
+          created_at?: string
+          files?: Json
+          id?: string
+          org_id: string
+          round_no: number
+          sent_at?: string
+          sent_by?: string | null
+          updated_at?: string
+          wall_id: string
+          words?: string | null
+        }
+        Update: {
+          answer?: string | null
+          answered_at?: string | null
+          answered_by?: string | null
+          brought_over?: boolean
+          created_at?: string
+          files?: Json
+          id?: string
+          org_id?: string
+          round_no?: number
+          sent_at?: string
+          sent_by?: string | null
+          updated_at?: string
+          wall_id?: string
+          words?: string | null
+        }
+        Relationships: []
+      }
+      wall_flow_backup: {
+        Row: {
+          created_at: string
+          data: Json
+          id: number
+          org_id: string
+          updated_at: string
+          what: string
+        }
+        Insert: {
+          created_at?: string
+          data: Json
+          id?: never
+          org_id: string
+          updated_at?: string
+          what: string
+        }
+        Update: {
+          created_at?: string
+          data?: Json
+          id?: never
+          org_id?: string
+          updated_at?: string
+          what?: string
+        }
+        Relationships: []
+      }
+      wall_step_people: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          created_at: string
+          id: string
+          membership_id: string
+          org_id: string
+          removed_at: string | null
+          step_no: number
+          told_at: string | null
+          updated_at: string
+          wall_id: string
+        }
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          created_at?: string
+          id?: string
+          membership_id: string
+          org_id: string
+          removed_at?: string | null
+          step_no: number
+          told_at?: string | null
+          updated_at?: string
+          wall_id: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          created_at?: string
+          id?: string
+          membership_id?: string
+          org_id?: string
+          removed_at?: string | null
+          step_no?: number
+          told_at?: string | null
+          updated_at?: string
+          wall_id?: string
+        }
+        Relationships: []
+      }
       wall_steps: {
         Row: {
-          assignee_id: string | null
           created_at: string
           due_date: string | null
           finished_at: string | null
@@ -8350,7 +8469,6 @@ export type Database = {
           wall_id: string
         }
         Insert: {
-          assignee_id?: string | null
           created_at?: string
           due_date?: string | null
           finished_at?: string | null
@@ -8365,7 +8483,6 @@ export type Database = {
           wall_id: string
         }
         Update: {
-          assignee_id?: string | null
           created_at?: string
           due_date?: string | null
           finished_at?: string | null
@@ -8380,41 +8497,6 @@ export type Database = {
           wall_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "wall_steps_assignee_id_fkey"
-            columns: ["assignee_id"]
-            isOneToOne: false
-            referencedRelation: "dashboard_rep_scorecard"
-            referencedColumns: ["membership_id"]
-          },
-          {
-            foreignKeyName: "wall_steps_assignee_id_fkey"
-            columns: ["assignee_id"]
-            isOneToOne: false
-            referencedRelation: "exception_next_week_not_planned"
-            referencedColumns: ["owner_membership_id"]
-          },
-          {
-            foreignKeyName: "wall_steps_assignee_id_fkey"
-            columns: ["assignee_id"]
-            isOneToOne: false
-            referencedRelation: "exception_next_week_not_planned"
-            referencedColumns: ["subject_id"]
-          },
-          {
-            foreignKeyName: "wall_steps_assignee_id_fkey"
-            columns: ["assignee_id"]
-            isOneToOne: false
-            referencedRelation: "memberships"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "wall_steps_assignee_id_fkey"
-            columns: ["assignee_id"]
-            isOneToOne: false
-            referencedRelation: "sell_through_rows"
-            referencedColumns: ["market_owner_id"]
-          },
           {
             foreignKeyName: "wall_steps_finished_by_fkey"
             columns: ["finished_by"]
@@ -8810,6 +8892,13 @@ export type Database = {
       }
       walls: {
         Row: {
+          contact_email: string | null
+          contact_name: string | null
+          contact_phone: string | null
+          store_city: string | null
+          store_state: string | null
+          store_street: string | null
+          store_zip: string | null
           account_id: string
           archived_at: string | null
           archived_by: string | null
@@ -8840,6 +8929,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          contact_email?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          store_city?: string | null
+          store_state?: string | null
+          store_street?: string | null
+          store_zip?: string | null
           account_id: string
           archived_at?: string | null
           archived_by?: string | null
@@ -8870,6 +8966,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          contact_email?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          store_city?: string | null
+          store_state?: string | null
+          store_street?: string | null
+          store_zip?: string | null
           account_id?: string
           archived_at?: string | null
           archived_by?: string | null
@@ -11196,6 +11299,7 @@ export type Database = {
       wall_account_search: {
         Args: { p_q: string }
         Returns: {
+          address: string
           city: string
           id: string
           name: string
@@ -11216,26 +11320,29 @@ export type Database = {
           code: string
           completed_at: string
           created_at: string
-          current_assignee_id: string
+          current_people: Json
           current_step_due: string
           current_step_no: number
           current_step_started_at: string
           id: string
+          last_change_at: string
           legacy_label: string
+          owner_id: string
           parent_name: string
           priority: boolean
           region: string
-          sales_rep_id: string
           steps: Json
           target_deadline: string
+          with_me: boolean
         }[]
       }
       wall_create: {
         Args: {
           p_account_id: string
+          p_contact?: Json
           p_display_type?: string
+          p_owner_id?: string
           p_priority?: boolean
-          p_sales_rep_id?: string
           p_target_deadline?: string
         }
         Returns: string
@@ -11322,10 +11429,11 @@ export type Database = {
         }[]
       }
       wall_roster: { Args: never; Returns: Json }
-      wall_rendering_status: {
-        Args: { p_status: string; p_wall_id: string }
+      wall_approval_answer: {
+        Args: { p_answer: string; p_wall_id: string; p_words?: string }
         Returns: undefined
       }
+      wall_approval_send: { Args: { p_wall_id: string }; Returns: number }
       wall_service_set: {
         Args: { p_patch: Json; p_service: string; p_wall_id: string }
         Returns: undefined
@@ -11348,8 +11456,16 @@ export type Database = {
         }
         Returns: undefined
       }
-      wall_step_assign: {
-        Args: { p_assignee_id: string; p_step_no: number; p_wall_id: string }
+      wall_print_order_set: {
+        Args: { p_patch: Json; p_wall_id: string }
+        Returns: undefined
+      }
+      wall_production_note: {
+        Args: { p_note: string; p_wall_id: string }
+        Returns: undefined
+      }
+      wall_step_people_set: {
+        Args: { p_people: string[]; p_step_no: number; p_wall_id: string }
         Returns: undefined
       }
       wall_step_due: {

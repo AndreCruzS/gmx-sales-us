@@ -5,6 +5,7 @@
 // the database would refuse is a button that should not be drawn. Keep the two
 // in step — 20261202130000_display_walls_functions.sql has the table.
 
+import { mineStep } from "./with";
 import type {
   StepAction,
   StepStatus,
@@ -135,7 +136,9 @@ export function dealerOf(w: Pick<WallBoardRow, "parent_name" | "account_name">):
 export interface WallFilter {
   region?: string;
   dealer?: string;
-  repId?: string;
+  ownerId?: string;
+  /** Only the projects where the signed-in person is with an open step. */
+  withMe?: boolean;
   stepNo?: number;
   q?: string;
   priorityOnly?: boolean;
@@ -147,7 +150,8 @@ export function filterWalls(rows: WallBoardRow[], f: WallFilter): WallBoardRow[]
     if (f.priorityOnly && !r.priority) return false;
     if (f.region && r.region !== f.region) return false;
     if (f.dealer && dealerOf(r) !== f.dealer) return false;
-    if (f.repId && r.sales_rep_id !== f.repId) return false;
+    if (f.ownerId && r.owner_id !== f.ownerId) return false;
+    if (f.withMe && !r.with_me) return false;
     if (f.stepNo !== undefined && r.current_step_no !== f.stepNo) return false;
     if (!q) return true;
     return [r.account_name, r.parent_name, r.account_city, r.code, r.legacy_label].some((v) =>
@@ -156,14 +160,53 @@ export function filterWalls(rows: WallBoardRow[], f: WallFilter): WallBoardRow[]
   });
 }
 
-/** Priority first, then the wall that has waited longest; finished ones last. */
-export function sortWalls(rows: WallBoardRow[], now: Date): WallBoardRow[] {
-  const rank = (r: WallBoardRow) => (r.completed_at ? 2 : r.priority ? 0 : 1);
+/** The orders the list can be put in (Andre, 8 Dec: by number, by last change, "and others"). */
+export type WallSort = "priority" | "newest" | "oldest" | "changed" | "deadline" | "dealer" | "onStep";
+
+export const WALL_SORTS: readonly { key: WallSort; label: string }[] = [
+  { key: "priority", label: "Priority first" },
+  { key: "newest", label: "Newest number" },
+  { key: "oldest", label: "Oldest number" },
+  { key: "changed", label: "Last change" },
+  { key: "deadline", label: "Deadline" },
+  { key: "dealer", label: "Dealer A–Z" },
+  { key: "onStep", label: "Longest on the step" },
+];
+
+export function isWallSort(v: unknown): v is WallSort {
+  return WALL_SORTS.some((s) => s.key === v);
+}
+
+/** "DW-024" is 24: codes are compared by their number, so DW-101 comes after DW-020. */
+function codeNo(code: string): number {
+  const n = Number(code.replace(/\D+/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * The list in the order asked. "priority" is the order it always had: priority
+ * first, then the wall that has waited longest. In every order the finished
+ * projects come last (newest finished first), and outside "priority" the
+ * priority lifts nothing — its tag still shows. Ties fall to the older number.
+ */
+export function sortWalls(rows: WallBoardRow[], now: Date, sort: WallSort = "priority"): WallBoardRow[] {
+  const onStep = (a: WallBoardRow, b: WallBoardRow) => (daysInStep(b, now) ?? -1) - (daysInStep(a, now) ?? -1);
+  const byCode = (a: WallBoardRow, b: WallBoardRow) => codeNo(a.code) - codeNo(b.code);
+  const open: Record<WallSort, (a: WallBoardRow, b: WallBoardRow) => number> = {
+    priority: (a, b) => Number(b.priority) - Number(a.priority) || onStep(a, b),
+    newest: (a, b) => byCode(b, a),
+    oldest: byCode,
+    changed: (a, b) => b.last_change_at.localeCompare(a.last_change_at),
+    deadline: (a, b) => (a.target_deadline ?? "9999").localeCompare(b.target_deadline ?? "9999"),
+    dealer: (a, b) => a.account_name.localeCompare(b.account_name, "en", { sensitivity: "base" }),
+    onStep,
+  };
   return [...rows].sort((a, b) => {
-    const byRank = rank(a) - rank(b);
-    if (byRank !== 0) return byRank;
-    if (a.completed_at && b.completed_at) return b.completed_at.localeCompare(a.completed_at);
-    return (daysInStep(b, now) ?? -1) - (daysInStep(a, now) ?? -1);
+    if (a.completed_at || b.completed_at) {
+      if (a.completed_at && b.completed_at) return b.completed_at.localeCompare(a.completed_at);
+      return a.completed_at ? 1 : -1;
+    }
+    return open[sort](a, b) || byCode(a, b);
   });
 }
 
@@ -176,8 +219,18 @@ export function stepActions(
 ): StepAction[] {
   if (!access.member || wall.archived_at) return [];
   const closed = step.status === "completed" || step.status === "skipped";
-  if (wall.completed_at) return access.admin && closed ? ["reopen"] : [];
-  const mine = access.admin || access.teamIds.includes(def.team_id);
+  // Its team, an admin, or whoever is with it on this project (with.ts).
+  const mine = mineStep(access, def);
+  if (wall.completed_at) {
+    // A finished project is open for Installation alone (9 Dec): it is
+    // completed, and passed on, when it happens.
+    // It happens out of sight, so it is completed straight from waiting too;
+    // and an admin may say there will be none by us.
+    if (def.key === "installation" && !closed && mine) {
+      return access.admin ? ["complete", "assign", "skip"] : ["complete", "assign"];
+    }
+    return access.admin && closed ? ["reopen"] : [];
+  }
   if (closed) return access.admin ? ["reopen"] : [];
   const out: StepAction[] = [];
   if (step.status === "in_progress" && mine) out.push("complete");
@@ -187,21 +240,92 @@ export function stepActions(
   return out;
 }
 
-/** Only an admin finishes a wall, and only with every step closed. */
-export function canFinish(wall: Lifecycle, steps: WallStep[], access: WallAccess): boolean {
+/**
+ * The step that starts by itself when this one is closed, or null: the first
+ * step after it that is not closed, when it is waiting and no step before it is
+ * still open. The database's own rule (private.wall_advance), read here to say
+ * beforehand who will be told.
+ */
+export function nextToStart(
+  steps: readonly Pick<WallStep, "step_no" | "status">[],
+  closing: number,
+): number | null {
+  const isClosed = (s: Pick<WallStep, "status">) => s.status === "completed" || s.status === "skipped";
+  const next = steps
+    .filter((s) => s.step_no > closing && !isClosed(s))
+    .sort((a, b) => a.step_no - b.step_no)[0];
+  if (!next || next.status !== "pending") return null;
+  const openBefore = steps.some(
+    (s) => s.step_no < next.step_no && s.step_no !== closing && s.status === "in_progress",
+  );
+  return openBefore ? null : next.step_no;
+}
+
+/** How a step is closed by whoever works it. */
+export type ClosingAct = "complete" | "send" | "answer";
+
+/**
+ * THE FLOW OF 8 DEC: Dealer Approval closes by the dealer's ANSWER, and while
+ * it is not closed Design & Rendering closes by being SENT for approval. Once
+ * the dealer answered, or an admin skipped the asking, step 2 is completed
+ * like any step (wall_step_action agrees, and refuses the rest).
+ */
+export function closingAct(
+  def: Pick<WallStepDef, "key">,
+  steps: readonly Pick<WallStep, "step_no" | "status">[],
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[],
+): ClosingAct {
+  if (def.key === "approval") return "answer";
+  if (def.key === "renderings") {
+    const no = defs.find((d) => d.key === "approval")?.step_no;
+    const approval = steps.find((s) => s.step_no === no);
+    if (approval && approval.status !== "completed" && approval.status !== "skipped") return "send";
+  }
+  return "complete";
+}
+
+/** Is Installation still to be done (waiting or under way)? False where there is no such step. */
+export function installationOpen(
+  steps: readonly { step_no?: number; no?: number; status: StepStatus }[],
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[],
+): boolean {
+  const no = defs.find((d) => d.key === "installation")?.step_no;
+  const s = steps.find((x) => (x.step_no ?? x.no) === no);
+  return !!s && s.status !== "completed" && s.status !== "skipped";
+}
+
+/**
+ * Only an admin finishes a wall, once every step BUT INSTALLATION is closed
+ * (9 Dec): Installation is optional — it may be waiting or under way, and is
+ * said when it is known (wall_finish agrees).
+ */
+export function canFinish(
+  wall: Lifecycle,
+  steps: WallStep[],
+  access: WallAccess,
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[] = [],
+): boolean {
+  return access.admin && !wall.archived_at && !wall.completed_at && readyToFinish(steps, defs);
+}
+
+/** Every step but Installation is closed: the project can be finished. The same for the page and the list. */
+export function readyToFinish(
+  steps: readonly { step_no?: number; no?: number; status: StepStatus }[],
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[],
+): boolean {
+  const installNo = defs.find((d) => d.key === "installation")?.step_no;
   return (
-    access.admin &&
-    !wall.archived_at &&
-    !wall.completed_at &&
     steps.length > 0 &&
-    steps.every((s) => s.status === "completed" || s.status === "skipped")
+    steps.every((s) => (s.step_no ?? s.no) === installNo || s.status === "completed" || s.status === "skipped")
   );
 }
 
-/** The general fields: whoever starts walls, while the wall is open. A finished
- *  or archived wall takes no edit (wall_update refuses it). */
+/** The general fields are step 1's: its team, an admin, or whoever is with step
+ *  1 of this project — while the wall is open. A finished or archived wall
+ *  takes no edit (wall_update refuses it). */
 export function canEditGeneral(access: WallAccess, defs: WallStepDef[], wall: Lifecycle): boolean {
-  return canStartWall(access, defs) && !wall.archived_at && !wall.completed_at;
+  const first = defs.find((d) => d.step_no === 1);
+  return first !== undefined && mineStep(access, first) && !wall.archived_at && !wall.completed_at;
 }
 
 /** Step 1 is the Sales team's, so starting a wall and its general fields are too. */

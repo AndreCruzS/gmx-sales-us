@@ -23,7 +23,6 @@ import {
 } from "./files";
 import { makeCopies } from "./image";
 import { isPdf, makePdfCopies } from "./pdf";
-import type { RenderingStatus } from "./steps";
 import type { InviteOutcome } from "./invite-link";
 import type { Roster } from "./people";
 import type { TakeoffStatus } from "./takeoff";
@@ -212,18 +211,44 @@ export async function stepAction(
   );
 }
 
-export async function assignStep(
-  wallId: string,
-  stepNo: number,
-  assigneeId: string | null,
-): Promise<void> {
+/** Says who a step is with: the whole list, as it should stand. */
+export async function setStepPeople(wallId: string, stepNo: number, ids: string[]): Promise<void> {
   must(
-    await db().rpc("wall_step_assign", {
+    await db().rpc("wall_step_people_set", {
       p_wall_id: wallId,
       p_step_no: stepNo,
-      p_assignee_id: assigneeId,
+      p_people: ids,
     }),
   );
+}
+
+/** What the server did about an e-mail: who was told (names), or why nobody was. */
+export interface StepMailResult {
+  sent: string[];
+  /** Nothing was owed: everybody was told already, or there is nobody to tell. */
+  nobody?: boolean;
+}
+
+/**
+ * Asks the server to send what is owed for a step: "given" (the step is with
+ * you), "turn" (your step started), "owner" (the project is yours). The server
+ * decides who is owed, reads their addresses (none reaches the browser) and
+ * never tells anybody twice. Throws, in words a person can read, when
+ * something was owed and did not go.
+ */
+export async function sendStepMail(
+  wallId: string,
+  stepNo: number | null,
+  kind: "given" | "turn" | "owner" | "changes",
+): Promise<StepMailResult> {
+  const res = await fetch("/api/walls/step-mail", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ wallId, stepNo, kind }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { sent?: string[]; nobody?: boolean; error?: string | null };
+  if (!res.ok || body.error) throw new Error(body.error || "The e-mail was not sent");
+  return { sent: body.sent ?? [], nobody: body.nobody };
 }
 
 export async function finishWall(wallId: string): Promise<void> {
@@ -234,8 +259,14 @@ export async function finishWall(wallId: string): Promise<void> {
 export async function updateWall(
   wallId: string,
   patch: Partial<{
-    sales_rep_id: string | null;
     owner_id: string | null;
+    contact_name: string | null;
+    contact_phone: string | null;
+    contact_email: string | null;
+    store_street: string | null;
+    store_city: string | null;
+    store_state: string | null;
+    store_zip: string | null;
     display_type: string | null;
     target_deadline: string | null;
     next_action: string | null;
@@ -247,15 +278,46 @@ export async function updateWall(
   must(await db().rpc("wall_update", { p_wall_id: wallId, p_patch: patch }));
 }
 
-/** Step 3: what the dealer said of the renderings. */
-export async function setRenderingStatus(wallId: string, status: RenderingStatus): Promise<void> {
-  must(await db().rpc("wall_rendering_status", { p_wall_id: wallId, p_status: status }));
+/**
+ * Step 2's closing act while the dealer has not answered: the renderings there
+ * are, at their newest versions, go out as a round. Returns the round's number.
+ */
+export async function sendForApproval(wallId: string): Promise<number> {
+  return must(await db().rpc("wall_approval_send", { p_wall_id: wallId })) as number;
 }
 
-/** Installation: the day and the crew, either or both. */
+/** Step 3's closing act: what the dealer answered. "changes" needs the dealer's words. */
+export async function answerApproval(
+  wallId: string,
+  answer: "approved" | "changes",
+  words?: string | null,
+): Promise<void> {
+  must(
+    await db().rpc("wall_approval_answer", {
+      p_wall_id: wallId,
+      p_answer: answer,
+      p_words: words?.trim() || undefined,
+    }),
+  );
+}
+
+/** Step 6: the print shop's order number and the day it promised the pieces, either or both. */
+export async function setPrintOrder(
+  wallId: string,
+  patch: Partial<{ print_order_no: string | null; print_expected_on: string | null }>,
+): Promise<void> {
+  must(await db().rpc("wall_print_order_set", { p_wall_id: wallId, p_patch: patch }));
+}
+
+/** Step 7: what happened in Production. Empty clears it. */
+export async function setProductionNote(wallId: string, note: string | null): Promise<void> {
+  must(await db().rpc("wall_production_note", { p_wall_id: wallId, p_note: note ?? "" }));
+}
+
+/** Installation: the day, the crew, a note — any of them. */
 export async function setInstallation(
   wallId: string,
-  patch: Partial<{ installed_on: string | null; installed_by: string | null }>,
+  patch: Partial<{ installed_on: string | null; installed_by: string | null; notes: string | null }>,
 ): Promise<void> {
   must(await db().rpc("wall_installation_set", { p_wall_id: wallId, p_patch: patch }));
 }
@@ -333,20 +395,31 @@ export async function fetchSignageTypes(): Promise<{ id: string; label: string }
   return rows.map((r) => ({ id: r.id, label: r.name }));
 }
 
+/** The store's point of contact, as New project and step 1 write it. */
+export type WallContact = Partial<
+  Record<
+    "contact_name" | "contact_phone" | "contact_email" | "store_street" | "store_city" | "store_state" | "store_zip",
+    string
+  >
+>;
+
 export async function createWall(input: {
   accountId: string;
-  salesRepId?: string | null;
+  /** The project's owner; whoever is creating it when not said. */
+  ownerId?: string | null;
   priority?: boolean;
   targetDeadline?: string | null;
   displayType?: string | null;
+  contact?: WallContact;
 }): Promise<string> {
   return must(
     await db().rpc("wall_create", {
       p_account_id: input.accountId,
-      p_sales_rep_id: input.salesRepId ?? null,
+      p_owner_id: (input.ownerId || null) as string,
       p_priority: input.priority ?? false,
-      p_target_deadline: input.targetDeadline || null,
-      p_display_type: input.displayType || null,
+      p_target_deadline: (input.targetDeadline || null) as string,
+      p_display_type: (input.displayType || null) as string,
+      p_contact: input.contact ?? {},
     }),
   ) as string;
 }

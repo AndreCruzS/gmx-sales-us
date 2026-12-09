@@ -3,14 +3,18 @@ import {
   canEditGeneral,
   canFinish,
   canStartWall,
+  closingAct,
   daysInStep,
   deadlineStanding,
   filterWalls,
+  installationOpen,
   isNewWall,
   isOverdue,
   emptyListNote,
   kpis,
+  nextToStart,
   railFigure,
+  readyToFinish,
   sortWalls,
   stepActions,
   wallState,
@@ -46,12 +50,14 @@ function row(over: Partial<WallBoardRow>): WallBoardRow {
     account_state: "CA",
     parent_name: "Ganahl Lumber",
     region: "Southern California",
-    sales_rep_id: "m-deon",
+    owner_id: "m-deon",
     current_step_no: 3,
     current_step_started_at: daysAgo(4),
-    current_assignee_id: null,
+    current_people: [],
     current_step_due: null,
     steps: [],
+    with_me: false,
+    last_change_at: daysAgo(4),
     ...over,
   };
 }
@@ -68,7 +74,7 @@ const access = (over: Partial<WallAccess>): WallAccess => ({
 const step = (over: Partial<WallStep>): WallStep => ({
   step_no: 3,
   status: "in_progress",
-  assignee_id: null,
+  people: [],
   started_at: daysAgo(4),
   finished_at: null,
   finished_by: null,
@@ -163,9 +169,10 @@ describe("filterWalls", () => {
       account_city: "Brooklyn",
       parent_name: null,
       region: "Northeast",
-      sales_rep_id: "m-peca",
+      owner_id: "m-peca",
       current_step_no: 5,
       priority: true,
+      with_me: true,
     }),
   ];
   const ids = (r: WallBoardRow[]) => r.map((x) => x.id);
@@ -174,7 +181,11 @@ describe("filterWalls", () => {
     expect(ids(filterWalls(rows, { dealer: "Ganahl Lumber" }))).toEqual(["a"]);
     expect(ids(filterWalls(rows, { dealer: "Dykes Lumber Brooklyn" }))).toEqual(["b"]);
   });
-  it("by rep", () => expect(ids(filterWalls(rows, { repId: "m-deon" }))).toEqual(["a"]));
+  it("by owner", () => expect(ids(filterWalls(rows, { ownerId: "m-deon" }))).toEqual(["a"]));
+  it("with me: the projects where the person is with an open step", () => {
+    expect(ids(filterWalls(rows, { withMe: true }))).toEqual(["b"]);
+    expect(ids(filterWalls(rows, { withMe: false }))).toEqual(["a", "b"]);
+  });
   it("by step", () => expect(ids(filterWalls(rows, { stepNo: 5 }))).toEqual(["b"]));
   it("priority only", () => expect(ids(filterWalls(rows, { priorityOnly: true }))).toEqual(["b"]));
   it("by text over the yard, the town, the code and the old label, any case", () => {
@@ -194,6 +205,65 @@ describe("sortWalls", () => {
       row({ id: "prio", priority: true, current_step_started_at: daysAgo(2) }),
     ];
     expect(sortWalls(rows, NOW).map((r) => r.id)).toEqual(["prio", "stale", "fresh", "done"]);
+  });
+
+  // Six projects: two finished, one priority, a tie on the deadline, codes out of order.
+  const six = [
+    row({ id: "d1", code: "DW-003", completed_at: daysAgo(9), current_step_no: null, last_change_at: daysAgo(9), account_name: "Zed Lumber" }),
+    row({ id: "p", code: "DW-012", priority: true, target_deadline: "2026-12-20", current_step_started_at: daysAgo(2), last_change_at: daysAgo(2), account_name: "Meeks Vacaville" }),
+    row({ id: "a", code: "DW-101", target_deadline: "2026-12-15", current_step_started_at: daysAgo(30), last_change_at: daysAgo(1), account_name: "alpine Yard" }),
+    row({ id: "b", code: "DW-009", target_deadline: null, current_step_started_at: daysAgo(5), last_change_at: daysAgo(12), account_name: "Boise Yard" }),
+    row({ id: "c", code: "DW-020", target_deadline: "2026-12-15", current_step_started_at: null, last_change_at: daysAgo(3), account_name: "Castle Rock" }),
+    row({ id: "d2", code: "DW-050", completed_at: daysAgo(1), current_step_no: null, last_change_at: daysAgo(1), account_name: "Able Lumber" }),
+  ];
+  const order = (sort: Parameters<typeof sortWalls>[2]) => sortWalls(six, NOW, sort).map((r) => r.id);
+
+  it("priority first is the order when none is asked", () => {
+    expect(sortWalls(six, NOW).map((r) => r.id)).toEqual(order("priority"));
+    expect(order("priority")).toEqual(["p", "a", "b", "c", "d2", "d1"]);
+  });
+  it("newest number: the highest code first, by its number and not its letters", () => {
+    expect(order("newest")).toEqual(["a", "c", "p", "b", "d2", "d1"]);
+  });
+  it("oldest number: the order they arrived", () => {
+    expect(order("oldest")).toEqual(["b", "p", "c", "a", "d2", "d1"]);
+  });
+  it("last change: the most recent movement first", () => {
+    expect(order("changed")).toEqual(["a", "p", "c", "b", "d2", "d1"]);
+  });
+  it("deadline: the nearest first, a tie by the older number, none last", () => {
+    expect(order("deadline")).toEqual(["c", "a", "p", "b", "d2", "d1"]);
+  });
+  it("dealer: by the yard's name, whatever its capitals", () => {
+    expect(order("dealer")).toEqual(["a", "b", "c", "p", "d2", "d1"]);
+  });
+  it("longest on the step: most days first, a step not started last", () => {
+    expect(order("onStep")).toEqual(["a", "b", "p", "c", "d2", "d1"]);
+  });
+  it("finished projects are last in every order, the newest finished first, and the priority lifts nothing outside its own", () => {
+    for (const s of ["newest", "oldest", "changed", "deadline", "dealer", "onStep"] as const) {
+      expect(order(s).slice(4).sort()).toEqual(["d1", "d2"]);
+    }
+    expect(order("newest")[0]).not.toBe("p");
+  });
+  it("leaves the rows it was given as they were", () => {
+    const before = six.map((r) => r.id);
+    sortWalls(six, NOW, "dealer");
+    expect(six.map((r) => r.id)).toEqual(before);
+  });
+});
+
+describe("stepActions for somebody with the step", () => {
+  const def = DEFS[2];
+  const wall = { archived_at: null, completed_at: null };
+  it("completes it and passes it on, and does not skip, start or reopen", () => {
+    const mine = access({ stepNos: [3] });
+    expect(stepActions(step({}), def, mine, wall)).toEqual(["complete", "assign"]);
+    expect(stepActions(step({ status: "pending" }), def, mine, wall)).toEqual(["assign"]);
+    expect(stepActions(step({ status: "completed" }), def, mine, wall)).toEqual([]);
+  });
+  it("is nothing on a step the person is not with", () => {
+    expect(stepActions(step({}), def, access({ stepNos: [5] }), wall)).toEqual([]);
   });
 });
 
@@ -251,6 +321,9 @@ describe("canFinish / canStartWall", () => {
     expect(canEditGeneral(access({ teamIds: ["team-1"] }), DEFS, open)).toBe(true);
     expect(canEditGeneral(access({ admin: true }), DEFS, open)).toBe(true);
     expect(canEditGeneral(access({ teamIds: ["team-3"] }), DEFS, open)).toBe(false);
+    // … and whoever is with step 1 of this project, and nobody with another step.
+    expect(canEditGeneral(access({ stepNos: [1] }), DEFS, open)).toBe(true);
+    expect(canEditGeneral(access({ stepNos: [3] }), DEFS, open)).toBe(false);
     expect(canEditGeneral(access({ admin: true }), DEFS, { ...open, completed_at: daysAgo(1) })).toBe(false);
     expect(canEditGeneral(access({ admin: true }), DEFS, { ...open, archived_at: daysAgo(1) })).toBe(false);
   });
@@ -392,5 +465,113 @@ describe("the deadline set at the start", () => {
   });
   it("none was set", () => {
     expect(deadlineStanding(null, now, false)).toEqual({ state: "none", note: "" });
+  });
+});
+
+describe("nextToStart — the step that starts by itself when one is closed", () => {
+  const st = (plan: string) =>
+    plan.split("").map((c, i) => ({
+      step_no: i + 1,
+      status: ({ C: "completed", S: "skipped", I: "in_progress", P: "pending" } as const)[c as "C" | "S" | "I" | "P"],
+    }));
+  it("is the next one when it waits", () => expect(nextToStart(st("CIPPP"), 2)).toBe(3));
+  it("jumps the steps already closed", () => expect(nextToStart(st("CISSP"), 2)).toBe(5));
+  it("is nothing when the next unclosed step is already open", () => expect(nextToStart(st("CIIPP"), 2)).toBeNull());
+  it("is nothing while a step before it is still open", () => {
+    // 3 open, an admin skips 4 further on: 5 waits for 3.
+    expect(nextToStart(st("CCIPP"), 4)).toBeNull();
+    // 4 and 5 open: closing 5 first starts nothing, then closing 4 starts 6.
+    expect(nextToStart(st("CCCIIP"), 5)).toBeNull();
+    expect(nextToStart(st("CCCICP"), 4)).toBe(6);
+  });
+  it("is nothing after the last step", () => expect(nextToStart(st("CCI"), 3)).toBeNull());
+});
+
+describe("finishing with Installation still open (9 Dec)", () => {
+  const defs9: WallStepDef[] = [
+    ...DEFS,
+    { step_no: 9, key: "installation", name: "Installation", team_id: "team-9", sla_days: 14 },
+  ];
+  const plan = (s: string) =>
+    s.split("").map((c, i) =>
+      step({
+        step_no: i + 1,
+        status: ({ C: "completed", S: "skipped", I: "in_progress", P: "pending" } as const)[c as "C" | "S" | "I" | "P"],
+      }),
+    );
+  const open = { archived_at: null, completed_at: null };
+  const done = { archived_at: null, completed_at: daysAgo(1) };
+
+  it("an admin finishes once every step but Installation is closed", () => {
+    expect(canFinish(open, plan("CCCSCCCCI"), access({ admin: true }), defs9)).toBe(true);
+    expect(canFinish(open, plan("CCCSCCCCP"), access({ admin: true }), defs9)).toBe(true);
+    expect(canFinish(open, plan("CCCSCCCCC"), access({ admin: true }), defs9)).toBe(true);
+  });
+  it("not with another step open, and not somebody who is no admin", () => {
+    expect(canFinish(open, plan("CCCSCCCIP"), access({ admin: true }), defs9)).toBe(false);
+    expect(canFinish(open, plan("CCCSCCCCI"), access({ teamIds: ["team-9"] }), defs9)).toBe(false);
+  });
+  it("readyToFinish is the same for the page and the list, whoever looks", () => {
+    expect(readyToFinish(plan("CCCSCCCCI"), defs9)).toBe(true);
+    expect(readyToFinish(plan("CCCSCCCCC"), defs9)).toBe(true);
+    expect(readyToFinish(plan("CCCSCCCIP"), defs9)).toBe(false);
+    expect(readyToFinish([], defs9)).toBe(false);
+  });
+  it("installationOpen says whether it still is", () => {
+    expect(installationOpen(plan("CCCSCCCCI"), defs9)).toBe(true);
+    expect(installationOpen(plan("CCCSCCCCP"), defs9)).toBe(true);
+    expect(installationOpen(plan("CCCSCCCCC"), defs9)).toBe(false);
+    expect(installationOpen(plan("CCCSCCCCS"), defs9)).toBe(false);
+    expect(installationOpen(plan("CCC"), DEFS)).toBe(false);
+  });
+  it("on the finished project Installation is still completed and passed on by who may work it", () => {
+    const inst = defs9[8];
+    const s = step({ step_no: 9, status: "in_progress" });
+    expect(stepActions(s, inst, access({ teamIds: ["team-9"] }), done)).toEqual(["complete", "assign"]);
+    // It happened out of sight: nobody "started" it here, and it is completed all the same.
+    expect(stepActions(step({ step_no: 9, status: "pending" }), inst, access({ stepNos: [9] }), done)).toEqual([
+      "complete",
+      "assign",
+    ]);
+    // An admin may also say there will be none by us.
+    expect(stepActions(s, inst, access({ admin: true }), done)).toEqual(["complete", "assign", "skip"]);
+    expect(stepActions(s, inst, access({ teamIds: ["team-3"] }), done)).toEqual([]);
+    // Any other step of a finished project takes nothing but an admin's reopening.
+    expect(stepActions(step({ step_no: 3, status: "in_progress" }), DEFS[2], access({ admin: true }), done)).toEqual([]);
+    expect(stepActions(step({ step_no: 9, status: "completed" }), inst, access({ admin: true }), done)).toEqual(["reopen"]);
+  });
+});
+
+describe("closingAct — how each step is closed by whoever works it (the flow of 8 Dec)", () => {
+  const defs = [
+    { step_no: 1, key: "general" },
+    { step_no: 2, key: "renderings" },
+    { step_no: 3, key: "approval" },
+    { step_no: 4, key: "marketing" },
+  ];
+  const steps = (two: WallStep["status"], three: WallStep["status"]) => [
+    { step_no: 1, status: "completed" as const },
+    { step_no: 2, status: two },
+    { step_no: 3, status: three },
+    { step_no: 4, status: "pending" as const },
+  ];
+  it("Design & Rendering is sent for approval while the dealer has not answered", () => {
+    expect(closingAct(defs[1], steps("in_progress", "pending"), defs)).toBe("send");
+    expect(closingAct(defs[1], steps("in_progress", "in_progress"), defs)).toBe("send");
+  });
+  it("and is completed like any step once Dealer Approval is closed", () => {
+    expect(closingAct(defs[1], steps("in_progress", "completed"), defs)).toBe("complete");
+    expect(closingAct(defs[1], steps("in_progress", "skipped"), defs)).toBe("complete");
+  });
+  it("Dealer Approval closes by the dealer's answer", () => {
+    expect(closingAct(defs[2], steps("completed", "in_progress"), defs)).toBe("answer");
+  });
+  it("every other step is completed", () => {
+    expect(closingAct(defs[0], steps("pending", "pending"), defs)).toBe("complete");
+    expect(closingAct(defs[3], steps("completed", "completed"), defs)).toBe("complete");
+  });
+  it("an organisation with no approval step completes its renderings", () => {
+    const two = defs.filter((d) => d.key !== "approval");
+    expect(closingAct(two[1], steps("in_progress", "pending"), two)).toBe("complete");
   });
 });

@@ -132,7 +132,7 @@ reset role;
 select is(
   (select array[w.account_id::text, w.sales_rep_id::text] from walls w where w.id = pg_temp.k('wall_new')::uuid),
   array[pg_temp.k('aloha')::jsonb ->> 'id', pg_temp.k('tj')],
-  'a project starts on it, with the account''s owner as its rep');
+  'a project starts on it; the account''s keeper is still written down, unseen');
 
 -- ── A rep on the Sales team: as the app's own form does ──────────────────────
 
@@ -145,9 +145,9 @@ select is(
 select lives_ok(
   $$ select wall_create((pg_temp.k('reno')::jsonb ->> 'id')::uuid) $$,
   'and starts the project on it');
-select throws_ok(
-  $$ select wall_account_add('Island Yard One', 'Honolulu', 'HI') $$,
-  '42501', null, 'a yard that is another rep''s is not handed over by typing its name');
+select is(
+  (select wall_account_add('Island Yard One', 'Honolulu', 'HI') ->> 'status'),
+  'existing', 'a yard another rep keeps is that account for him too: step 1''s team starts on any (8 Dec)');
 reset role;
 
 -- ── Deleting: who, and how sure ──────────────────────────────────────────────

@@ -16,12 +16,12 @@ select has_table('public', 'wall_files', 'documents have their table');
 select has_function('private', 'wall_file_step_key', array['text'], 'a kind knows its step');
 select has_function('private', 'wall_step_no', array['uuid', 'text'], 'a step key knows its number');
 
-select is(private.wall_file_step_key('surface_photo'), 'measurements', 'surface photos belong to step 2');
+select is(private.wall_file_step_key('surface_photo'), 'general', 'surface photos belong to step 1 (the flow of 8 Dec)');
 select is(private.wall_file_step_key('completed_photo'), 'installation', 'the finished display belongs to installation');
 select is(private.wall_file_step_key('additional'), null, 'additional documents belong to no step');
 select is(
-  private.wall_step_no('11111111-1111-1111-1111-111111111111', 'measurements'), 2,
-  'measurements is step 2 here');
+  private.wall_step_no('11111111-1111-1111-1111-111111111111', 'renderings'), 2,
+  'Design & Rendering is step 2 here');
 
 -- The rules the tables keep by themselves.
 select throws_ok(

@@ -1,6 +1,6 @@
 "use client";
 
-// A WALL'S DOCUMENTS. Each one sits in a DRAWER (surface photos, initial and final
+// A WALL'S DOCUMENTS. Each one sits in a DRAWER (surface photos, technical drawings,
 // renderings, take-off files…) and the drawer belongs to a step. Two places
 // show them:
 //
@@ -13,6 +13,7 @@
 import { useMemo } from "react";
 import { stepLabel } from "@/lib/walls/events";
 import { FILE_KINDS, canManageKind, canWriteKind, documents, type WallDocument } from "@/lib/walls/files";
+import { lockedFor } from "@/lib/walls/steps";
 import type { WallFile, WallFileKind, WallInfo } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallDownloadAll } from "./wall-download-all";
@@ -47,7 +48,8 @@ export function WallDrawer({
   onChanged: () => Promise<void>;
 }) {
   const { access, defs } = useWallShell();
-  const locked = isLocked(wall);
+  // By the drawer's step: a finished project still takes Installation's photos (9 Dec).
+  const locked = lockedFor(wall, FILE_KINDS[kind].stepKey);
   const canWrite = !locked && canWriteKind(access, defs, kind);
   if (docs.length === 0 && (!canWrite || noUpload)) return null;
   return (
@@ -121,11 +123,11 @@ export function WallFiles({
 }) {
   const { access, defs } = useWallShell();
   const docs = useMemo(() => documents(files), [files]);
-  const locked = isLocked(wall);
   const of = (k: WallFileKind) => docs.filter((d) => d.current.kind === k);
   // A drawer is listed when it holds something, or when the reader may add to it.
   const shows = (k: WallFileKind) =>
-    of(k).length > 0 || (k !== "surface_photo" && !locked && canWriteKind(access, defs, k));
+    of(k).length > 0 ||
+    (k !== "surface_photo" && !lockedFor(wall, FILE_KINDS[k].stepKey) && canWriteKind(access, defs, k));
   const steps = [...defs]
     .sort((a, b) => a.step_no - b.step_no)
     .map((d) => ({ def: d, kinds: KINDS.filter((k) => FILE_KINDS[k].stepKey === d.key && shows(k)) }))

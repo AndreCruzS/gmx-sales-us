@@ -21,10 +21,12 @@ import {
 import { useOffline } from "@/components/offline-provider";
 import { fetchBoard, fetchPeople, fetchStepDefs, fetchTeams } from "@/lib/walls/data";
 import { useWallAccessState } from "@/lib/walls/use-wall-access";
+import { accessOnWall } from "@/lib/walls/with";
 import type {
   WallAccess,
   WallBoardRow,
   WallPerson,
+  WallStep,
   WallStepDef,
   WallTeam,
 } from "@/lib/walls/types";
@@ -46,6 +48,18 @@ export function useWallShell(): WallShell {
   const v = useContext(Ctx);
   if (!v) throw new Error("useWallShell is only for screens under /walls");
   return v;
+}
+
+/**
+ * INSIDE A PROJECT: the same shell, where "who I am" also says which steps of
+ * THIS project the person is with — being with a step is the right to work it
+ * (with.ts). Every part of the project page reads its rights from here, so a
+ * person given a step sees its buttons without each part knowing why.
+ */
+export function WallOnProject({ steps, children }: { steps: WallStep[]; children: ReactNode }) {
+  const shell = useWallShell();
+  const value = useMemo(() => ({ ...shell, access: accessOnWall(shell.access, steps) }), [shell, steps]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 /** The sidebar reads the counts, and renders before the shell is ready. */

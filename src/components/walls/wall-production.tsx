@@ -10,10 +10,11 @@
 // in the history; completing the step is never blocked by them.
 
 import { useState } from "react";
-import { setService } from "@/lib/walls/data";
+import { setService, setProductionNote } from "@/lib/walls/data";
 import { PROVIDERS, SERVICES, SERVICE_STATUSES, serviceOf, servicesLine } from "@/lib/walls/production";
 import { serialQueue } from "@/lib/walls/queue";
 import type { WallInfo, WallService } from "@/lib/walls/types";
+import { mineStep } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
 import { isLocked } from "./wall-files";
 
@@ -31,10 +32,9 @@ export function WallProduction({
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  // The step's team (the Warehouse) and admins, while the wall is open.
-  const team = defs.find((d) => d.key === "production")?.team_id;
-  const canWrite =
-    !isLocked(wall) && access.member && (access.admin || (team !== undefined && access.teamIds.includes(team)));
+  // The step's team (the Warehouse), admins and whoever is with the step, while the wall is open.
+  const stepDef = defs.find((d) => d.key === "production");
+  const canWrite = !isLocked(wall) && stepDef !== undefined && mineStep(access, stepDef);
 
   function run(fn: () => Promise<unknown>) {
     setPending((n) => n + 1);
@@ -54,6 +54,14 @@ export function WallProduction({
   if (!canWrite) {
     return (
       <section className="dw-production" aria-label="Production services">
+        {wall.production_notes && (
+          <dl className="dw-facts">
+            <div className="dw-fact-wide">
+              <dt>Notes</dt>
+              <dd className="dw-notes-read">{wall.production_notes}</dd>
+            </div>
+          </dl>
+        )}
         <p className="dw-production-line">{servicesLine(services)}</p>
       </section>
     );
@@ -61,6 +69,24 @@ export function WallProduction({
 
   return (
     <section className="dw-production" aria-label="Production services" aria-busy={pending > 0}>
+      {/* What happened, in Gabriela's words (8 Dec): where the wall wood came
+          from, what left Miami, what the store provides. The step's main field,
+          and nobody has to be called for it to be kept. */}
+      <label className="dw-field dw-production-notes">
+        <span className="dw-label">Notes</span>
+        <textarea
+          className="field dw-notes"
+          rows={4}
+          maxLength={4000}
+          key={`pn-${wall.production_notes ?? ""}`}
+          defaultValue={wall.production_notes ?? ""}
+          placeholder="Where the wall wood came from, what left Miami, what the store provides…"
+          onBlur={(e) => {
+            const next = e.target.value.trim() || null;
+            if (next !== (wall.production_notes ?? null)) void run(() => setProductionNote(wall.id, next));
+          }}
+        />
+      </label>
       {SERVICES.map(({ key, label }) => {
         const s = serviceOf(services, key);
         const active = s !== null && s.status !== "not_required";

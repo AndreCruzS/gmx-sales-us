@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { RENDERING_STATUSES, addedSince, canWriteStep, renderingStatusLabel } from "../steps";
+import {
+  RENDERING_STATUSES,
+  addedSince,
+  canWriteStep,
+  lockedFor,
+  printOrderMissing,
+  renderingStatusLabel,
+} from "../steps";
 import type { WallAccess, WallFile, WallStepDef } from "../types";
 
 const defs: WallStepDef[] = [
   { step_no: 1, key: "general", name: "General & Intake", team_id: "t-sales", sla_days: 14 },
-  { step_no: 3, key: "renderings", name: "Photos & Renderings", team_id: "t-design", sla_days: 14 },
+  { step_no: 2, key: "renderings", name: "Design & Rendering", team_id: "t-design", sla_days: 14 },
   { step_no: 9, key: "installation", name: "Installation", team_id: "t-inst", sla_days: 14 },
 ];
 const access = (over: Partial<WallAccess>): WallAccess => ({
@@ -78,9 +85,9 @@ describe("addedSince", () => {
     const files = [
       file({ id: "a", created_at: "2026-12-02T09:00:00Z" }),
       file({ id: "b", created_at: "2026-12-04T09:00:00Z" }),
-      file({ id: "c", kind: "final_rendering", created_at: "2026-12-05T09:00:00Z" }),
+      file({ id: "c", kind: "drawing", created_at: "2026-12-05T09:00:00Z" }),
     ];
-    expect(addedSince(files, ["rendering", "final_rendering"], at)).toBe(2);
+    expect(addedSince(files, ["rendering", "drawing"], at)).toBe(2);
     expect(addedSince(files, ["rendering"], at)).toBe(1);
   });
 
@@ -95,7 +102,41 @@ describe("addedSince", () => {
 
   it("leaves the other drawers out, and is nothing when no moment was recorded", () => {
     const files = [file({ kind: "takeoff", created_at: "2026-12-04T09:00:00Z" })];
-    expect(addedSince(files, ["rendering", "final_rendering"], at)).toBe(0);
+    expect(addedSince(files, ["rendering", "drawing"], at)).toBe(0);
     expect(addedSince([file({ created_at: "2026-12-04T09:00:00Z" })], ["rendering"], null)).toBe(0);
+  });
+});
+
+describe("a finished project is open for Installation alone (9 Dec)", () => {
+  const done = { archived_at: null, completed_at: "2026-12-09T10:00:00Z" };
+  it("lockedFor: every step's things but Installation's are locked once finished; all of them once archived", () => {
+    expect(lockedFor(open, "shipping")).toBe(false);
+    expect(lockedFor(done, "shipping")).toBe(true);
+    expect(lockedFor(done, "installation")).toBe(false);
+    expect(lockedFor(done, null)).toBe(true);
+    expect(lockedFor({ archived_at: "2026-12-09T10:00:00Z", completed_at: null }, "installation")).toBe(true);
+  });
+  it("canWriteStep follows it", () => {
+    expect(canWriteStep(access({ admin: true }), defs, "renderings", done)).toBe(false);
+    expect(canWriteStep(access({ admin: true }), defs, "installation", done)).toBe(true);
+    expect(canWriteStep(access({ teamIds: ["t-inst"] }), defs, "installation", done)).toBe(true);
+    expect(canWriteStep(access({ teamIds: ["t-design"] }), defs, "installation", done)).toBe(false);
+  });
+});
+
+describe("printOrderMissing — what step 6 still needs before it can be completed", () => {
+  it("names what is missing", () => {
+    expect(printOrderMissing({ print_order_no: null, print_expected_on: null })).toBe(
+      "Say the print order first: its number and its expected delivery.",
+    );
+    expect(printOrderMissing({ print_order_no: "1730", print_expected_on: null })).toBe(
+      "Say the print order first: its expected delivery.",
+    );
+    expect(printOrderMissing({ print_order_no: " ", print_expected_on: "2026-12-16" })).toBe(
+      "Say the print order first: its number.",
+    );
+  });
+  it("is nothing once both are said", () => {
+    expect(printOrderMissing({ print_order_no: "1730", print_expected_on: "2026-12-16" })).toBeNull();
   });
 });

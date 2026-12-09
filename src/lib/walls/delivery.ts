@@ -17,7 +17,7 @@ export type DeliveryKey = Exclude<
 export interface DeliveryField {
   key: DeliveryKey;
   label: string;
-  kind: "text" | "date" | "long";
+  kind: "text" | "date" | "long" | "money" | "link";
   /** Which block of the form it sits in. */
   group: "to" | "contact" | "freight";
   placeholder?: string;
@@ -35,7 +35,11 @@ export const DELIVERY_FIELDS: readonly DeliveryField[] = [
   { key: "receiving_hours", label: "Receiving hours", kind: "text", group: "contact", placeholder: "Mon–Fri 7:00–15:00" },
   { key: "carrier", label: "Carrier", kind: "text", group: "freight" },
   { key: "bol_number", label: "BOL number", kind: "text", group: "freight" },
-  { key: "tracking_number", label: "Tracking number", kind: "text", group: "freight" },
+  { key: "tracking_number", label: "PRO Tracking Number", kind: "text", group: "freight" },
+  // A link to follow it: a button in the shipment e-mail (Gabriela pastes the carrier's page).
+  { key: "tracking_url", label: "Tracking link", kind: "link", group: "freight", placeholder: "https://…" },
+  // What the freight cost: on the page, never in the e-mail.
+  { key: "freight_cost", label: "Freight cost", kind: "money", group: "freight", placeholder: "1000.00" },
   { key: "shipped_on", label: "Date shipped", kind: "date", group: "freight" },
   { key: "delivery_on", label: "Delivery date", kind: "date", group: "freight" },
   { key: "instructions", label: "Special instructions", kind: "long", group: "freight" },
@@ -54,20 +58,63 @@ export function deliveryPlace(d: WallDelivery | null): string {
 }
 
 /**
- * The yard's own address, to start the delivery from — most pallets go to the
- * yard the wall is for. Offered only while nobody has written where it goes,
- * and only for a yard with an address on file.
+ * The store's own address and its point of contact, to start the delivery from
+ * — most pallets go to the store the wall is for (Gabriela, 8 Dec: "if nobody
+ * tells me otherwise I ship to the address she gave me"). The point of contact
+ * written on the project comes first; where the project says no address, the
+ * account's own. Offered only while nobody has written where it goes, and only
+ * when there is an address somewhere.
  */
-export function yardAddress(
-  wall: Pick<WallInfo, "account_name" | "account_address" | "account_city" | "account_state">,
+export function storeAddress(
+  wall: Pick<
+    WallInfo,
+    | "account_name"
+    | "account_address"
+    | "account_city"
+    | "account_state"
+    | "contact_name"
+    | "contact_phone"
+    | "contact_email"
+    | "store_street"
+    | "store_city"
+    | "store_state"
+    | "store_zip"
+  >,
   d: WallDelivery | null,
-): { recipient: string; street: string | null; city: string | null; state: string | null } | null {
+): Partial<
+  Record<
+    "recipient" | "street" | "city" | "state" | "zip" | "contact_name" | "contact_phone" | "contact_email",
+    string
+  >
+> | null {
   if (d && (d.recipient || d.street || d.city)) return null;
-  if (!wall.account_address && !wall.account_city) return null;
-  return {
+  const own = !!(wall.store_street || wall.store_city);
+  if (!own && !wall.account_address && !wall.account_city) return null;
+  const all = {
     recipient: wall.account_name,
-    street: wall.account_address,
-    city: wall.account_city,
-    state: wall.account_state,
+    street: own ? wall.store_street : wall.account_address,
+    city: own ? wall.store_city : wall.account_city,
+    state: own ? wall.store_state : wall.account_state,
+    zip: own ? wall.store_zip : null,
+    contact_name: wall.contact_name,
+    contact_phone: wall.contact_phone,
+    contact_email: wall.contact_email,
   };
+  // Only what is known is written: a contact already typed on the delivery is
+  // not emptied by a project that says none.
+  return Object.fromEntries(Object.entries(all).filter((e): e is [string, string] => !!e[1]?.trim()));
+}
+
+/** A tracking link as it may be followed: a web address, or nothing. */
+export function trackingLink(url: string | null | undefined): string | null {
+  const t = url?.trim() ?? "";
+  return /^https?:\/\/\S+$/i.test(t) ? t : null;
+}
+
+/** "$1,000.50": an amount in dollars and cents; nothing for none. */
+export function money(v: number | string | null | undefined): string {
+  if (v === null || v === undefined || v === "") return "";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "";
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }

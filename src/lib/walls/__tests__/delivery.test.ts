@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DELIVERY_FIELDS, deliveryFieldLabel, deliveryPlace, yardAddress } from "../delivery";
+import { DELIVERY_FIELDS, deliveryFieldLabel, deliveryPlace, money, storeAddress, trackingLink } from "../delivery";
 import type { WallDelivery, WallInfo } from "../types";
 
 const delivery = (over: Partial<WallDelivery>): WallDelivery => ({
@@ -15,6 +15,8 @@ const delivery = (over: Partial<WallDelivery>): WallDelivery => ({
   carrier: null,
   bol_number: null,
   tracking_number: null,
+  tracking_url: null,
+  freight_cost: null,
   shipped_on: null,
   delivery_on: null,
   instructions: null,
@@ -26,7 +28,7 @@ const delivery = (over: Partial<WallDelivery>): WallDelivery => ({
 });
 
 describe("the delivery's fields", () => {
-  it("are the fifteen the prototype had, each with its words, in the order they are filled", () => {
+  it("are the fifteen the prototype had and the two of 9 Dec, each with its words, in the order they are filled", () => {
     expect(DELIVERY_FIELDS.map((f) => f.key)).toEqual([
       "recipient",
       "street",
@@ -40,6 +42,8 @@ describe("the delivery's fields", () => {
       "carrier",
       "bol_number",
       "tracking_number",
+      "tracking_url",
+      "freight_cost",
       "shipped_on",
       "delivery_on",
       "instructions",
@@ -74,30 +78,70 @@ describe("deliveryPlace", () => {
   });
 });
 
-describe("yardAddress", () => {
+
+describe("storeAddress — the store's point of contact, to start the delivery from (9 Dec)", () => {
   const wall = {
-    account_name: "Ganahl Anaheim",
-    account_address: "1220 E Ball Rd",
-    account_city: "Anaheim",
+    account_name: "Golden State Lumber Concord",
+    account_address: "1 Yard Rd",
+    account_city: "Concord",
     account_state: "CA",
+    contact_name: "Sam Hill",
+    contact_phone: "925 555 0100",
+    contact_email: "sam@gsl.test",
+    store_street: "3033 Willow Pass Rd",
+    store_city: "Concord",
+    store_state: "CA",
+    store_zip: "94519",
   } as WallInfo;
 
-  it("offers the yard's own address while the delivery has none", () => {
-    expect(yardAddress(wall, null)).toEqual({
-      recipient: "Ganahl Anaheim",
-      street: "1220 E Ball Rd",
-      city: "Anaheim",
+  it("is the point of contact written on the project: who, and where the wall will stand", () => {
+    expect(storeAddress(wall, null)).toEqual({
+      recipient: "Golden State Lumber Concord",
+      street: "3033 Willow Pass Rd",
+      city: "Concord",
+      state: "CA",
+      zip: "94519",
+      contact_name: "Sam Hill",
+      contact_phone: "925 555 0100",
+      contact_email: "sam@gsl.test",
+    });
+  });
+  it("falls back to the account's own address where the project says none", () => {
+    const bare = { ...wall, store_street: null, store_city: null, store_state: null, store_zip: null, contact_name: null, contact_phone: null, contact_email: null } as WallInfo;
+    // Only what is known is written: a contact already typed on the delivery is not emptied.
+    expect(storeAddress(bare, delivery({ contact_name: "Tony at the dock" }))).toEqual({
+      recipient: "Golden State Lumber Concord",
+      street: "1 Yard Rd",
+      city: "Concord",
       state: "CA",
     });
-    expect(yardAddress(wall, delivery({ carrier: "Estes" }))).not.toBeNull();
   });
-
-  it("offers nothing once somebody wrote where it goes", () => {
-    expect(yardAddress(wall, delivery({ street: "500 Dock St" }))).toBeNull();
-    expect(yardAddress(wall, delivery({ recipient: "Hardwoods Inc" }))).toBeNull();
+  it("offers nothing once somebody wrote where it goes, or when there is no address anywhere", () => {
+    expect(storeAddress(wall, delivery({ street: "500 Dock St" }))).toBeNull();
+    expect(storeAddress(wall, delivery({ recipient: "Hardwoods Inc" }))).toBeNull();
+    expect(storeAddress(wall, delivery({ carrier: "Estes" }))).not.toBeNull();
+    const nowhere = { ...wall, store_street: null, store_city: null, account_address: null, account_city: null } as WallInfo;
+    expect(storeAddress(nowhere, null)).toBeNull();
   });
+});
 
-  it("offers nothing for a yard with no address on file", () => {
-    expect(yardAddress({ ...wall, account_address: null, account_city: null } as WallInfo, null)).toBeNull();
+describe("the freight's cost and the tracking link", () => {
+  it("sit with the freight, after the tracking number", () => {
+    const freight = DELIVERY_FIELDS.filter((f) => f.group === "freight").map((f) => f.key);
+    expect(freight.slice(0, 5)).toEqual(["carrier", "bol_number", "tracking_number", "tracking_url", "freight_cost"]);
+    expect(deliveryFieldLabel("tracking_url")).toBe("Tracking link");
+    expect(deliveryFieldLabel("freight_cost")).toBe("Freight cost");
+  });
+  it("trackingLink lets through a web address and nothing else", () => {
+    expect(trackingLink("https://www.estes-express.com/track?pro=1")).toBe("https://www.estes-express.com/track?pro=1");
+    expect(trackingLink(" http://fedex.com/x ")).toBe("http://fedex.com/x");
+    expect(trackingLink("javascript:alert(1)")).toBeNull();
+    expect(trackingLink("estes-express.com/track")).toBeNull();
+    expect(trackingLink(null)).toBeNull();
+  });
+  it("money says dollars and cents", () => {
+    expect(money("1000.50")).toBe("$1,000.50");
+    expect(money(1000)).toBe("$1,000.00");
+    expect(money(null)).toBe("");
   });
 });

@@ -6,8 +6,9 @@
 // pick a step and its section is what the page shows; it opens on the step the
 // wall is on. Comments stay on the right whatever step is open; the history
 // closes the page. Each step shows what ITS team works with: step 1 the
-// general fields and the request notes, step 2 its surfaces and measures,
-// step 3 the dealer's response, step 5 the take-off's status and approvals,
+// general fields, the request notes and the surfaces with their measures,
+// step 2 the drawings and renderings it sends for approval, step 3 what the
+// dealer was sent and answered, step 5 the take-off's status and approvals,
 // step 6 the sign pieces, Production its two services, Shipping the delivery,
 // Installation its day and crew — and every step the documents of its
 // drawers. "Files" in the head lays every document of the wall out at once.
@@ -17,7 +18,7 @@
 // in words under the head, and done by typing the project's code.
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   deleteWall,
@@ -30,10 +31,10 @@ import {
 import { deleteTyped, deleteWarning } from "@/lib/walls/delete";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
-import { canFinish, deadlineStanding, isNewWall } from "@/lib/walls/logic";
+import { canFinish, deadlineStanding, installationOpen, isNewWall, readyToFinish } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
-import { useWallShell } from "./wall-context";
-import { WallDealerResponse } from "./wall-dealer-response";
+import { WallApproved, WallChangesAsked, WallRounds, WallSent } from "./wall-approval";
+import { useWallShell, WallOnProject } from "./wall-context";
 import { WallDeliveryFields } from "./wall-delivery";
 import { WallGeneral } from "./wall-general";
 import { WallInstallationFields } from "./wall-installation";
@@ -43,6 +44,7 @@ import { WallRail } from "./wall-rail";
 import { WallSignage } from "./wall-signage";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
+import { WallPrintOrder } from "./wall-print-order";
 import { WallStepPanel } from "./wall-step-panel";
 import { WallSurfaces } from "./wall-surfaces";
 import { WallTakeoffFields } from "./wall-takeoff";
@@ -69,6 +71,9 @@ export function WallProject({ id }: { id: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // New project could not tell the owner by e-mail: said here, where she can be
+  // told, for as long as she is still owed it.
+  const cameUntold = useSearchParams().get("untold") === "1";
 
   const load = useCallback(async () => {
     setData(await fetchAll(id));
@@ -123,6 +128,7 @@ export function WallProject({ id }: { id: string }) {
   const surfaces = data.detail.surfaces ?? [];
   const files = data.detail.files ?? [];
   const services = data.detail.services ?? [];
+  const rounds = data.detail.rounds ?? [];
   const fileCount = documentCount(files);
   // The step the wall is on: the lowest in progress, else the lowest pending,
   // else the last one (a finished wall opens on Installation).
@@ -135,6 +141,13 @@ export function WallProject({ id }: { id: string }) {
   const step = steps.find((s) => s.step_no === selected);
   const def = defs.find((d) => d.step_no === selected);
   const allClosed = steps.every((s) => s.status === "completed" || s.status === "skipped");
+  // Installation is optional (9 Dec): a project is ready to finish once every
+  // OTHER step is closed, and a finished one says so while Installation is open.
+  const installOpen = installationOpen(steps, defs);
+  const ready = readyToFinish(steps, defs);
+  const untold =
+    cameUntold &&
+    steps.some((s) => s.step_no === 1 && s.people.some((p) => p.id === wall.owner_id && !p.told));
 
   async function act(fn: () => Promise<void>) {
     if (busy) return;
@@ -169,13 +182,15 @@ export function WallProject({ id }: { id: string }) {
     wall.legacy_label ? `${wall.code} (${wall.legacy_label})` : wall.code,
     wall.parent_name,
     wall.region,
-    wall.sales_rep_id && `Rep ${personName(wall.sales_rep_id, people)}`,
+    wall.owner_id && `Owner ${personName(wall.owner_id, people)}`,
   ].filter(Boolean);
   // The deadline set at the start stays in sight on every step, with how far
   // it is: it used to be four quiet letters at the end of the line above.
   const due = deadlineStanding(wall.target_deadline, now, !!wall.completed_at || !!wall.archived_at);
 
   return (
+    // Inside the project, "who I am" also says which of its steps I am with.
+    <WallOnProject steps={steps}>
     <div className="dw-page dw-project">
       <Link href="/walls" className="dw-link dw-back">
         ‹ Projects
@@ -200,9 +215,12 @@ export function WallProject({ id }: { id: string }) {
         <div className="dw-head-actions">
           {wall.archived_at && <span className="tag">Archived</span>}
           {wall.completed_at && (
-            <span className="tag tag-solid">Finished {shortDate(wall.completed_at, now)}</span>
+            <span className="tag tag-solid">
+              Finished {shortDate(wall.completed_at, now)}
+              {installOpen ? " · installation open" : ""}
+            </span>
           )}
-          {!wall.completed_at && !wall.archived_at && allClosed && (
+          {!wall.completed_at && !wall.archived_at && ready && (
             <span className="tag dw-tag-act">Ready to finish</span>
           )}
           {isNewWall({ ...wall, current_step_no: allClosed ? null : current }, defs) && (
@@ -245,14 +263,14 @@ export function WallProject({ id }: { id: string }) {
               Delete
             </button>
           )}
-          {canFinish(wall, steps, access) && (
+          {canFinish(wall, steps, access, defs) && (
             <button
               type="button"
               className="btn-primary dw-btn"
               disabled={busy}
               onClick={() => act(() => finishWall(wall.id))}
             >
-              Finish wall
+              Finish project
             </button>
           )}
         </div>
@@ -305,6 +323,12 @@ export function WallProject({ id }: { id: string }) {
           {error}
         </p>
       )}
+      {untold && !error && (
+        <p className="dw-error" role="alert">
+          The project is started, but its owner was not told by e-mail. On step 1, under With, use “Change or send
+          the e-mail”.
+        </p>
+      )}
 
       <WallRail
         defs={defs}
@@ -328,19 +352,31 @@ export function WallProject({ id }: { id: string }) {
                 key={`${wall.id}-${step.step_no}`}
                 wall={wall}
                 step={step}
+                steps={steps}
                 def={def}
+                detail={data.detail}
+                // What the dealer asked to change stands at the top of step 2.
+                lead={def.key === "renderings" ? <WallChangesAsked rounds={rounds} /> : null}
                 now={now}
                 onChanged={refresh}
                 onError={setError}
               />
               {/* By the step's KEY, never its number: an organisation may reorder its steps. */}
               {def.key === "general" && <WallGeneral wall={wall} onChanged={refresh} />}
-              {def.key === "measurements" && (
+              {/* The surfaces are step 1's (8 Dec): whoever asks for a wall has the photos and the measures. */}
+              {def.key === "general" && (
                 <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
               )}
-              {def.key === "renderings" && <WallDealerResponse wall={wall} files={files} onChanged={refresh} />}
+              {def.key === "approval" && <WallSent wall={wall} step={step} rounds={rounds} files={files} />}
+              {/* Marketing's steps see what was approved, and the drawings, before their own things. */}
+              {(def.key === "marketing" || def.key === "takeoff" || def.key === "signage") && (
+                <WallApproved wall={wall} detail={data.detail} stepKey={def.key} />
+              )}
               {def.key === "signage" && (
-                <WallSignage wall={wall} items={data.detail.signage ?? []} files={files} onChanged={refresh} />
+                <>
+                  <WallPrintOrder wall={wall} onChanged={refresh} />
+                  <WallSignage wall={wall} items={data.detail.signage ?? []} files={files} onChanged={refresh} />
+                </>
               )}
               {def.key === "takeoff" && data.detail.takeoff && (
                 <WallTakeoffFields
@@ -372,6 +408,7 @@ export function WallProject({ id }: { id: string }) {
                 />
               )}
               <WallStepFiles wall={wall} stepKey={def.key} files={files} onChanged={refresh} />
+              {(def.key === "renderings" || def.key === "approval") && <WallRounds rounds={rounds} files={files} />}
               {def.key === "production" ? (
                 // Gabi, 3 Dec: a step there to be timed. Inside it, the two services the
                 // Warehouse runs, as the orders system names them (Andre, the same day).
@@ -393,5 +430,6 @@ export function WallProject({ id }: { id: string }) {
 
       <WallHistory events={data.events} />
     </div>
+    </WallOnProject>
   );
 }

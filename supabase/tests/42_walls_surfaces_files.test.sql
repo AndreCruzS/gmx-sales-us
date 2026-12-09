@@ -74,7 +74,7 @@ select is(
 select is(
   (select array[count(*)::int, max(step_no)] from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'surface_added'),
-  array[1, 2], 'and the history has the line, on step 2');
+  array[1, 1], 'and the history has the line, on step 1 (the surfaces are its own since 8 Dec)');
 select lives_ok(
   $$ select wall_surface_save('fb000000-0000-0000-0000-0000000000a1',
        (select id from _s where k = 'main'), '{"width_in": 115, "name": "Main Wall"}') $$,
@@ -115,14 +115,16 @@ insert into _s select 'counter', wall_surface_save(
 select is(
   (select position from wall_surfaces where id = (select id from _s where k = 'counter')),
   2, 'Sales adds a surface too, and it goes after the last');
-select throws_ok(
+-- Whoever may write step 1 writes every surface of the project: the split
+-- between Architecture's surfaces and Sales' own went with the old step 2.
+select lives_ok(
   $$ select wall_surface_save('fb000000-0000-0000-0000-0000000000a1',
-       (select id from _s where k = 'main'), '{"width_in": 99}') $$,
-  '42501', null, 'Sales does not correct Architecture''s surface');
+       (select id from _s where k = 'main'), '{"notes": "Checked on site"}') $$,
+  'step 1''s team writes a surface somebody else added');
 select lives_ok(
   $$ select wall_surface_save('fb000000-0000-0000-0000-0000000000a1',
        (select id from _s where k = 'counter'), '{"width_in": 42.5}') $$,
-  'and edits its own');
+  'and its own');
 
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
@@ -318,20 +320,22 @@ select lives_ok(
 select throws_ok(
   $$ select wall_file_add('fd000000-0000-0000-0000-00000000000c', 'fb000000-0000-0000-0000-0000000000a1',
        'drawing', null, 'd.png', 'image/png', 10, 'png', false, null, null) $$,
-  '42501', null, 'and no technical drawing');
+  '42501', null, 'and no technical drawing: that drawer is Design''s');
 
 reset role;
 select tests.authenticate_as('alexm@maximowood.com', 'gmx-us');
 select lives_ok(
   $$ select wall_file_add('fd000000-0000-0000-0000-000000000007', 'fb000000-0000-0000-0000-0000000000a1',
        'surface_photo', (select id from _s where k = 'counter'), 'IMG_2.jpg', 'image/jpeg', 10, 'jpg', false, null, null) $$,
-  'Architecture adds one to the same surface');
+  'an admin adds one to the same surface');
 
 reset role;
-select tests.authenticate_as('deon@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select throws_ok(
   $$ select wall_surface_remove((select id from _s where k = 'counter')) $$,
-  '42501', null, 'Sales cannot remove a surface that holds someone else''s photo');
+  '42501', null, 'somebody with no part in step 1 removes no surface');
+reset role;
+select tests.authenticate_as('deon@gmxgroup.com', 'gmx-us');
 select is(
   (select count(*) from wall_files where surface_id = (select id from _s where k = 'counter')),
   2::bigint, 'the surface and both photos stay');
@@ -351,7 +355,7 @@ select tests.authenticate_as('alexm@maximowood.com', 'gmx-us');
 select is(
   (select wall_surface_remove((select id from _s where k = 'counter'))),
   array['11111111-1111-1111-1111-111111111111/fb000000-0000-0000-0000-0000000000a1/fd000000-0000-0000-0000-000000000007/original.jpg'],
-  'Architecture removes the surface and gets its photos'' objects back');
+  'whoever may write step 1 removes the surface and gets its photos'' objects back');
 select is(
   (select count(*) from wall_files where id = 'fd000000-0000-0000-0000-000000000007'),
   0::bigint, 'the photo''s row went with it');

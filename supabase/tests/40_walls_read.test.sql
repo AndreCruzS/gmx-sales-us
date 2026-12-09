@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(39);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -63,10 +63,10 @@ select is(
   'a wall reads its yard, banner, region and town from the account');
 select is(
   (select current_step_no from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
-  3, 'the current step is the one in progress');
+  2, 'the current step is the one in progress');
 select is(
-  (select current_assignee_id from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
-  'c0000000-0000-0000-0000-000000000022'::uuid, 'with who has it');
+  (select current_people from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
+  '["c0000000-0000-0000-0000-000000000022"]'::jsonb, 'with who has it');
 select isnt(
   (select current_step_started_at from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a1'),
   null, 'and since when');
@@ -152,15 +152,18 @@ select tests.authenticate_as('deon@gmxgroup.com', 'gmx-us');
 select cmp_ok(
   (select count(*) from wall_account_search('ganahl')), '>', 0::bigint,
   'a rep on the Sales team finds his own accounts');
+select cmp_ok(
+  (select count(*) from wall_account_search('buffalo')), '>', 0::bigint,
+  'and somebody else''s: step 1''s team starts a wall on any account of the org (8 Dec)');
 select is(
-  (select count(*) from wall_account_search('buffalo')), 0::bigint, 'and not somebody else''s');
+  (select count(*) from wall_account_search('acme')), 0::bigint, 'still none of another org');
 
 reset role;
 select tests.clear_auth();
 select is(
   pg_get_function_result('public.wall_account_search(text)'::regprocedure),
-  'TABLE(id uuid, name text, city text, state text, parent_name text, region text, owner_id uuid)',
-  'the search hands out a name and a place — no lead source, no strategy, no money');
+  'TABLE(id uuid, name text, city text, state text, parent_name text, region text, owner_id uuid, address text)',
+  'the search hands out a name and a place (its street too, since 8 Dec) — no lead source, no strategy, no money');
 
 select is(
   pg_get_function_result('public.wall_people()'::regprocedure),

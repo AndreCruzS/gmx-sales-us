@@ -60,8 +60,8 @@ describe("canAddYard", () => {
   it("is a rep's on the Sales team, who keeps accounts in the app already", () => {
     expect(canAddYard(access({ teamIds: ["sales"] }), defs)).toBe(true);
   });
-  it("is not a wall-only person's on the Sales team", () => {
-    expect(canAddYard(access({ teamIds: ["sales"], wallOnly: true }), defs)).toBe(false);
+  it("is a wall-only person's on the Sales team too: whoever asks for walls starts her own (8 Dec)", () => {
+    expect(canAddYard(access({ teamIds: ["sales"], wallOnly: true }), defs)).toBe(true);
   });
   it("is nobody else's", () => {
     expect(canAddYard(access({ teamIds: ["arch"] }), defs)).toBe(false);

@@ -3,16 +3,21 @@ import { NextResponse } from "next/server";
 import { mailSettings, sendMail } from "@/lib/mail/smtp";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  MAIL_CARRY_BYTES,
+  pickAttachments,
   shippingAlertMail,
   shippingAlertRecipients,
   shippingAlertState,
   stepDocumentNames,
 } from "@/lib/walls/alerts";
+import { type MailAttachment } from "@/lib/mail/smtp";
+import { quietReason } from "@/lib/walls/step-mail";
 import type { WallDetail, WallEvent, WallStepDef } from "@/lib/walls/types";
 
 // THE SHIPPING ALERT (Gabi, 3 Dec). When the shipping step of a wall is
-// completed, the sales rep, the project owner and whoever has Installation are
-// told by e-mail, from the shared mailbox.
+// completed, the project owner and whoever is with Installation are told by
+// e-mail, from the shared mailbox. (The sales rep was told too until 8 Dec: a
+// display wall is not the rep's, said the team that runs the module.)
 //
 // Everything the caller is allowed to know is read AS THE CALLER (the wall, its
 // steps, its history: a module member of the organisation, or nothing). Two
@@ -57,9 +62,11 @@ export async function POST(req: Request) {
 
   const shipping = defs.find((d) => d.key === "shipping");
   if (!shipping || !me?.membership_id) return no(403, "This is not yours to send");
-  // Who completes the step sends its alert: the step's team, or an admin.
-  if (!(me.admin || (me.team_ids ?? []).includes(shipping.team_id))) {
-    return no(403, "Only the step's team or a Display Walls admin sends this alert");
+  // Who completes the step sends its alert: an admin, the step's team, or
+  // whoever is with the step on this project.
+  const withIt = detail.steps.find((s) => s.step_no === shipping.step_no)?.people.some((p) => p.id === me.membership_id);
+  if (!(me.admin || (me.team_ids ?? []).includes(shipping.team_id) || withIt)) {
+    return no(403, "Only the people the step is with or a Display Walls admin send this alert");
   }
 
   const state = shippingAlertState(events, defs);
@@ -72,7 +79,7 @@ export async function POST(req: Request) {
 
   const ids = shippingAlertRecipients(detail.wall, detail.steps, defs);
   if (ids.length === 0) {
-    return no(422, "Nobody to tell yet: set the sales rep, the project owner or who has Installation");
+    return no(422, "Nobody to tell yet: say who the project owner is, or who Installation is with");
   }
 
   const settings = mailSettings();
@@ -102,8 +109,61 @@ export async function POST(req: Request) {
 
   const sender = person(me.membership_id);
   const install = defs.find((d) => d.key === "installation");
-  const installer = detail.steps.find((s) => s.step_no === install?.step_no)?.assignee_id ?? null;
-  const installerName = person(installer)?.users?.full_name?.trim();
+  const installers = detail.steps.find((s) => s.step_no === install?.step_no)?.people.map((p) => p.id) ?? [];
+  const installerName = installers
+    .map((id) => person(id)?.users?.full_name?.trim())
+    .filter((n): n is string => !!n)
+    .join(" and ");
+  // WHAT THE MESSAGE CARRIES (Gabriela, 8 Dec: the pallet's photos and the BOL
+  // go with it, as in the e-mail she writes by hand). The newest version of
+  // each document of the step: a photo in its light copy, shown inside the
+  // page; anything else as a file to open. Read with the server's own key —
+  // the caller's right to the project was settled above. What does not fit
+  // under the size a mailbox takes is left out, largest first, and named.
+  const newest = new Map<string, (typeof detail.files)[number]>();
+  for (const f of detail.files ?? []) {
+    if (f.kind !== "shipping") continue;
+    const have = newest.get(f.doc_id);
+    if (!have || f.version_no > have.version_no) newest.set(f.doc_id, f);
+  }
+  const carried: { name: string; bytes: number; file: MailAttachment; photo: boolean }[] = [];
+  // Named in the message as not carried: past the twelfth, plainly too large
+  // to be worth reading into memory, or not readable just now.
+  const skipped: string[] = [];
+  const ordered = [...newest.values()].sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+  for (const [i, f] of ordered.entries()) {
+    const photo = f.mime_type.startsWith("image/") && !!f.view_path;
+    // A photo travels as its light copy; anything else as it was uploaded, and
+    // its size is known before it is read.
+    if (i >= 12 || (!photo && f.size_bytes > MAIL_CARRY_BYTES)) {
+      skipped.push(f.file_name);
+      continue;
+    }
+    const got = await admin.storage.from("walls").download(photo ? f.view_path! : f.storage_path);
+    if (got.error || !got.data) {
+      skipped.push(f.file_name);
+      continue;
+    }
+    const content = Buffer.from(await got.data.arrayBuffer());
+    carried.push({
+      name: f.file_name,
+      bytes: content.byteLength,
+      photo,
+      file: {
+        filename: photo ? f.file_name.replace(/\.[^.]+$/, "") + ".jpg" : f.file_name,
+        content,
+        contentType: photo ? "image/jpeg" : f.mime_type,
+      },
+    });
+  }
+  const pick = pickAttachments(carried);
+  const kept = pick.keep.map((i) => carried[i]);
+  const photos = kept.filter((c) => c.photo).map((c, i) => ({ cid: `photo-${i + 1}@display-walls`, alt: c.name, c }));
+  const attachments: MailAttachment[] = [
+    ...photos.map((p) => ({ ...p.c.file, cid: p.cid })),
+    ...kept.filter((c) => !c.photo).map((c) => c.file),
+  ];
+
   const mail = shippingAlertMail({
     wall: detail.wall,
     stepName: shipping.name,
@@ -112,6 +172,8 @@ export async function POST(req: Request) {
     next: install ? `${install.name}${installerName ? `, with ${installerName}` : ""}` : null,
     link: `${new URL(req.url).origin}/walls/${wallId}`,
     delivery: detail.delivery ?? null,
+    photos: photos.map((p) => ({ cid: p.cid, alt: p.alt })),
+    left: [...pick.left, ...skipped],
   });
 
   try {
@@ -119,9 +181,10 @@ export async function POST(req: Request) {
       to: told.map((r) => r.users!.email!),
       ...mail,
       replyTo: sender?.users?.email ?? undefined,
+      attachments,
     });
   } catch (e) {
-    return no(502, `The mail server refused it: ${e instanceof Error ? e.message : "unknown reason"}`);
+    return no(502, `The mail server refused it: ${quietReason(e)}`);
   }
 
   const sentTo = told.map((r) => r.id);

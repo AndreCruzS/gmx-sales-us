@@ -7,20 +7,25 @@
 // shows the newest.
 
 import type { WallAccess, WallFile, WallFileKind, WallStepDef } from "./types";
+import { mineStep } from "./with";
 
+// THE FLOW OF 8 DEC 2026: whoever asks for a wall already has the photos and
+// the measures, so the surfaces' photos and the photos before installation are
+// step 1's. Design & Rendering has the technical drawings FIRST, then the
+// renderings — one drawer: what the dealer was shown and what was approved is
+// said by the rounds of Dealer Approval (approval.ts), not by a second drawer.
 export const FILE_KINDS: Record<WallFileKind, { stepKey: string | null; label: string; images: boolean }> = {
-  surface_photo: { stepKey: "measurements", label: "Surface photos", images: true },
-  drawing: { stepKey: "measurements", label: "Technical drawings & sketches", images: false },
-  // The first proposals and the ones that were settled on, apart (Gabriela,
-  // 2026-12-04): one drawer of every rendering did not say which is which.
-  rendering: { stepKey: "renderings", label: "Initial renderings", images: false },
-  final_rendering: { stepKey: "renderings", label: "Final renderings", images: false },
-  before_photo: { stepKey: "renderings", label: "Before installation", images: true },
-  // The same split in Marketing (Alexandre, 2026-12-04).
+  surface_photo: { stepKey: "general", label: "Surface photos", images: true },
+  before_photo: { stepKey: "general", label: "Before installation", images: true },
+  drawing: { stepKey: "renderings", label: "Technical drawings & sketches", images: false },
+  rendering: { stepKey: "renderings", label: "Renderings", images: false },
+  // The first material and the one that was settled on, apart (Alexandre, 2026-12-04).
   marketing: { stepKey: "marketing", label: "Initial marketing material", images: false },
   final_marketing: { stepKey: "marketing", label: "Final marketing material", images: false },
   takeoff: { stepKey: "takeoff", label: "Take-off files", images: false },
   signage_art: { stepKey: "signage", label: "Artwork", images: false },
+  // The print shop's own order, when it comes as a document (9 Dec).
+  print_order: { stepKey: "signage", label: "Print order", images: false },
   shipping: { stepKey: "shipping", label: "Pallet photos & BOL", images: false },
   during_photo: { stepKey: "installation", label: "During installation", images: true },
   completed_photo: { stepKey: "installation", label: "Completed display", images: true },
@@ -34,8 +39,6 @@ export const FILE_KINDS: Record<WallFileKind, { stepKey: string | null; label: s
  * mistake. The database keeps the same pairs (private.wall_file_move_target).
  */
 const MOVES: Partial<Record<WallFileKind, WallFileKind>> = {
-  rendering: "final_rendering",
-  final_rendering: "rendering",
   marketing: "final_marketing",
   final_marketing: "marketing",
 };
@@ -188,13 +191,9 @@ export function sizeLabel(bytes: number): string {
 export function canWriteKind(access: WallAccess, defs: WallStepDef[], kind: WallFileKind): boolean {
   if (!access.member) return false;
   if (access.admin || kind === "additional") return true;
-  const onTeamOf = (key: string | null) => {
-    const team = defs.find((d) => d.key === key)?.team_id;
-    return team !== undefined && access.teamIds.includes(team);
-  };
-  if (onTeamOf(FILE_KINDS[kind].stepKey)) return true;
-  // Sales is on site first: it may add a surface's photos.
-  return kind === "surface_photo" && onTeamOf("general");
+  // The step's team, or whoever is with that step on the project in view.
+  const def = defs.find((d) => d.key === FILE_KINDS[kind].stepKey);
+  return def !== undefined && mineStep(access, def);
 }
 
 /**
@@ -203,7 +202,6 @@ export function canWriteKind(access: WallAccess, defs: WallStepDef[], kind: Wall
  */
 export function canManageKind(access: WallAccess, defs: WallStepDef[], kind: WallFileKind): boolean {
   if (kind === "additional") return access.member && access.admin;
-  if (kind === "surface_photo") return canWriteKind(access, defs, "drawing");
   return canWriteKind(access, defs, kind);
 }
 

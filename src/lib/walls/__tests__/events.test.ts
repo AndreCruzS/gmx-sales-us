@@ -91,6 +91,53 @@ describe("renderWallEvent", () => {
   it("step_reopened", () => {
     expect(line(ev("step_reopened", { step_no: 6 }))).toBe("Alex Mattos reopened 6 · Plaques & Signage");
   });
+  it("step_people_set: who was given the step, who was taken off, or both", () => {
+    expect(line(ev("step_people_set", { step_no: 2, params: { added: ["m-gabi"], removed: [] } }))).toBe(
+      "Alex Mattos gave 2 · Surfaces & Measurements to Gabriela Sousa",
+    );
+    expect(line(ev("step_people_set", { step_no: 2, params: { added: [], removed: ["m-gabi"] } }))).toBe(
+      "Alex Mattos took Gabriela Sousa off 2 · Surfaces & Measurements",
+    );
+    expect(
+      line(ev("step_people_set", { step_no: 2, params: { added: ["m-gabi", "m-alex"], removed: ["m-x"] } })),
+    ).toBe("Alex Mattos gave 2 · Surfaces & Measurements to Gabriela Sousa and Alex Mattos and took Someone off it");
+  });
+  it("the e-mails that went: the step given, the step started, the project's owner", () => {
+    expect(line(ev("step_given_mail", { step_no: 2, params: { to: ["m-gabi"] } }))).toBe(
+      "Gabriela Sousa was told by e-mail that 2 · Surfaces & Measurements is with them",
+    );
+    expect(line(ev("step_turn_mail", { step_no: 2, params: { to: ["m-gabi", "m-alex"] } }))).toBe(
+      "Gabriela Sousa and Alex Mattos were told by e-mail that 2 · Surfaces & Measurements started",
+    );
+    expect(line(ev("owner_mail", { params: { to: ["m-gabi"] } }))).toBe(
+      "Gabriela Sousa was told by e-mail that the project is theirs",
+    );
+  });
+  it("the end of the line (9 Dec): the print order, Production's note, a finish before Installation", () => {
+    expect(
+      line(
+        ev("print_order_set", {
+          step_no: 6,
+          params: { fields: { print_order_no: { from: null, to: "1730" }, print_expected_on: { from: null, to: "2026-12-16" } } },
+        }),
+      ),
+    ).toBe("Alex Mattos said the print order: number “1730”, expected 16 Dec 2026");
+    expect(
+      line(ev("print_order_set", { step_no: 6, params: { fields: { print_expected_on: { from: "2026-12-16", to: null } } } })),
+    ).toBe("Alex Mattos said the print order: expected —");
+    expect(line(ev("production_note_set", { step_no: 7, params: { cleared: false } }))).toBe(
+      "Alex Mattos wrote Production’s note",
+    );
+    expect(line(ev("production_note_set", { step_no: 7, params: { cleared: true } }))).toBe(
+      "Alex Mattos cleared Production’s note",
+    );
+    expect(line(ev("wall_completed", { params: { installation_open: true } }))).toBe(
+      "Alex Mattos finished the wall, with Installation still open",
+    );
+    expect(
+      line(ev("installation_changed", { step_no: 9, params: { fields: { notes: { from: null, to: "Jorge in January" } } } })),
+    ).toBe("Alex Mattos changed the installation: note — → “Jorge in January”");
+  });
   it("step_assigned, and cleared", () => {
     expect(line(ev("step_assigned", { step_no: 2, params: { assignee_id: "m-gabi" } }))).toBe(
       "Alex Mattos gave 2 · Surfaces & Measurements to Gabriela Sousa",
@@ -390,19 +437,19 @@ describe("surfaces and documents in the history", () => {
         ev("file_versioned", { params: { kind: "rendering", name: "Main wall.png", version: 2 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos added version 2 of “Main wall.png” in Initial renderings");
+    ).toBe("Alex Mattos added version 2 of “Main wall.png” in Renderings");
     expect(
       renderWallEvent(
         ev("file_removed", { params: { kind: "rendering", name: "Main wall.png", version: 2, others: 1 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos removed version 2 of “Main wall.png” from Initial renderings");
+    ).toBe("Alex Mattos removed version 2 of “Main wall.png” from Renderings");
     expect(
       renderWallEvent(
         ev("file_removed", { params: { kind: "rendering", name: "Main wall.png", version: 1, others: 2 } }),
         ctx,
       ),
-    ).toBe("Alex Mattos removed version 1 of “Main wall.png” from Initial renderings");
+    ).toBe("Alex Mattos removed version 1 of “Main wall.png” from Renderings");
   });
 
   it("says a rendering went from one drawer to the other", () => {
@@ -539,5 +586,63 @@ describe("the prototype's step data in the history", () => {
   });
   it("says so when a line carries nothing", () => {
     expect(imported({ source: "display-walls-prototype" })).toBe("Brought over nothing from the prototype");
+  });
+});
+
+describe("the flow of 8 Dec in the history", () => {
+  const line = (e: WallEvent) => renderWallEvent(e, ctx);
+
+  it("says the renderings were sent for approval, how many and in which round", () => {
+    expect(line(ev("approval_sent", { step_no: 2, params: { round: 2, files: 3, days: 4 } }))).toBe(
+      "Alex Mattos sent 3 renderings for approval (round 2)",
+    );
+    expect(line(ev("approval_sent", { step_no: 2, params: { round: 1, files: 1 } }))).toBe(
+      "Alex Mattos sent 1 rendering for approval (round 1)",
+    );
+  });
+  it("says the dealer's answer, with the dealer's words when changes were asked", () => {
+    expect(line(ev("approval_approved", { step_no: 3, params: { round: 2 } }))).toBe(
+      "Alex Mattos recorded the dealer’s approval (round 2)",
+    );
+    expect(line(ev("approval_changes", { step_no: 3, params: { round: 1, words: "Darker wood" } }))).toBe(
+      "Alex Mattos recorded that the dealer asked for changes (round 1): “Darker wood”",
+    );
+  });
+  it("says a step that the dealer's request opened again, apart from one an admin reopened", () => {
+    expect(line(ev("step_reopened", { step_no: 6, params: { auto: true } }))).toBe(
+      "6 · Plaques & Signage opened again for the dealer’s changes",
+    );
+    expect(line(ev("step_reopened", { step_no: 6 }))).toBe("Alex Mattos reopened 6 · Plaques & Signage");
+  });
+  it("says who got the dealer's words by e-mail", () => {
+    expect(line(ev("changes_mail", { step_no: 2, params: { to: ["m-alex", "m-gabi"] } }))).toBe(
+      "Alex Mattos and Gabriela Sousa were told by e-mail what the dealer asked to change",
+    );
+    expect(line(ev("changes_mail", { step_no: 2, params: { to: ["m-gabi"] } }))).toBe(
+      "Gabriela Sousa was told by e-mail what the dealer asked to change",
+    );
+  });
+  it("says the steps were reorganised", () => {
+    expect(line(ev("steps_reorganised", { actor_id: null, params: { was: ["Surfaces & Measurements", "Photos & Renderings"] } }))).toBe(
+      "The steps were reorganised: the surfaces are part of step 1, and Dealer Approval is a step of its own",
+    );
+  });
+  it("keeps the name a step had when the line was written", () => {
+    const then = { step_label: "3 · Photos & Renderings" };
+    expect(line(ev("step_completed", { step_no: 3, params: { days: 5, ...then } }))).toBe(
+      "Alex Mattos completed 3 · Photos & Renderings (5 days)",
+    );
+    expect(line(ev("step_started", { step_no: 3, params: { auto: true, ...then } }))).toBe(
+      "3 · Photos & Renderings started",
+    );
+    // A label that is not words is not trusted.
+    expect(line(ev("step_reopened", { step_no: 6, params: { step_label: 7 } }))).toBe(
+      "Alex Mattos reopened 6 · Plaques & Signage",
+    );
+  });
+  it("still reads a line about the drawer of final renderings, which is gone", () => {
+    expect(line(ev("file_added", { params: { kind: "final_rendering", name: "Approved.png" } }))).toContain(
+      "Final renderings",
+    );
   });
 });

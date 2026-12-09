@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shippingAlertMail, shippingAlertRecipients, shippingAlertState } from "../alerts";
+import { pickAttachments, shippingAlertMail, shippingAlertRecipients, shippingAlertState } from "../alerts";
 import type { WallDelivery, WallEvent, WallInfo, WallStep, WallStepDef } from "../types";
 
 const defs: WallStepDef[] = [
@@ -11,7 +11,7 @@ const defs: WallStepDef[] = [
 const step = (step_no: number, over: Partial<WallStep> = {}): WallStep => ({
   step_no,
   status: "pending",
-  assignee_id: null,
+  people: [],
   started_at: null,
   finished_at: null,
   finished_by: null,
@@ -34,7 +34,6 @@ const wall = (over: Partial<WallInfo> = {}): WallInfo =>
     display_type: null,
     created_at: "2026-11-23T10:00:00Z",
     created_by: null,
-    sales_rep_id: "m-rep",
     owner_id: "m-owner",
     account_id: "a1",
     account_name: "Ganahl Anaheim",
@@ -59,17 +58,18 @@ const ev = (kind: string, step_no: number | null, params: Record<string, unknown
 });
 
 describe("shippingAlertRecipients", () => {
-  it("is the sales rep, the project owner and whoever has Installation", () => {
+  it("is the project owner and everybody with Installation; the sales rep is no longer told (8 Dec)", () => {
+    const with9 = [{ id: "m-david", told: true }, { id: "m-jorge", told: false }];
     expect(
-      shippingAlertRecipients(wall(), [step(8, { status: "completed" }), step(9, { assignee_id: "m-david" })], defs),
-    ).toEqual(["m-rep", "m-owner", "m-david"]);
+      shippingAlertRecipients(wall(), [step(8, { status: "completed" }), step(9, { people: with9 })], defs),
+    ).toEqual(["m-owner", "m-david", "m-jorge"]);
   });
 
   it("names a person once, and skips what is not set", () => {
     expect(
-      shippingAlertRecipients(wall({ owner_id: "m-rep" }), [step(9, { assignee_id: "m-rep" })], defs),
+      shippingAlertRecipients(wall({ owner_id: "m-rep" }), [step(9, { people: [{ id: "m-rep", told: true }] })], defs),
     ).toEqual(["m-rep"]);
-    expect(shippingAlertRecipients(wall({ sales_rep_id: null, owner_id: null }), [step(9)], defs)).toEqual([]);
+    expect(shippingAlertRecipients(wall({ owner_id: null }), [step(9)], defs)).toEqual([]);
   });
 });
 
@@ -118,6 +118,8 @@ describe("shippingAlertMail", () => {
     carrier: "TQL",
     bol_number: "4471",
     tracking_number: "221955967",
+    tracking_url: null,
+    freight_cost: null,
     shipped_on: "2026-12-10",
     delivery_on: "2026-12-14",
     instructions: "Call before arriving",
@@ -137,7 +139,7 @@ describe("shippingAlertMail", () => {
   const mail = shippingAlertMail({ ...base, delivery });
   const signature = [
     "Maximo Channel · Display Walls",
-    "You get this as the project's sales rep, its owner or its installer. A reply goes to Gabriela Sousa.",
+    "You get this as the project's owner or its installer. A reply goes to Gabriela Sousa.",
   ];
 
   it("says in the subject what shipped", () => {
@@ -152,7 +154,7 @@ describe("shippingAlertMail", () => {
         "Shipment",
         "Carrier: TQL",
         "BOL number: 4471",
-        "Tracking number: 221955967",
+        "PRO Tracking Number: 221955967",
         "Date shipped: 10 Dec 2026",
         "Delivery date: 14 Dec 2026",
         "Deliver to: Ganahl Lumber · 1220 E Ball Rd, Anaheim, CA 92805",
@@ -183,7 +185,7 @@ describe("shippingAlertMail", () => {
     expect(mail.html).toContain("Shipped · DW-070");
     expect(mail.html).toContain("Ganahl Anaheim");
     expect(mail.html).toContain("Gabriela Sousa marked Shipping &amp; Delivery complete.");
-    expect(mail.html).toContain("Tracking number");
+    expect(mail.html).toContain("PRO Tracking Number");
     expect(mail.html).toContain("221955967");
     expect(mail.html).toContain("14 Dec 2026");
     expect(mail.html.match(/Open the project/g)?.length).toBe(1);
@@ -246,5 +248,76 @@ describe("shippingAlertMail", () => {
     );
     expect(bare.html).not.toContain("Shipment");
     expect(bare.html).not.toContain("Project");
+  });
+});
+
+describe("pickAttachments — what the shipment e-mail carries, under its size (9 Dec)", () => {
+  const MB = 1024 * 1024;
+  const f = (name: string, mb: number) => ({ name, bytes: mb * MB });
+  it("keeps everything when it fits", () => {
+    expect(pickAttachments([f("a.jpg", 1), f("bol.pdf", 2)])).toEqual({ keep: [0, 1], left: [] });
+  });
+  it("leaves the largest out first until it fits, and names them", () => {
+    expect(pickAttachments([f("a.jpg", 6), f("huge.mov", 12), f("bol.pdf", 5), f("b.jpg", 3)])).toEqual({
+      keep: [0, 2, 3],
+      left: ["huge.mov"],
+    });
+    expect(pickAttachments([f("a.jpg", 9), f("b.jpg", 8), f("c.jpg", 7)], 15 * MB)).toEqual({
+      keep: [1, 2],
+      left: ["a.jpg"],
+    });
+  });
+  it("is nothing for an empty drawer", () => {
+    expect(pickAttachments([])).toEqual({ keep: [], left: [] });
+  });
+});
+
+describe("shippingAlertMail: the link to follow it, the photos, what was left out (9 Dec)", () => {
+  const delivery = {
+    recipient: "Ganahl Lumber",
+    street: "1220 E Ball Rd",
+    city: "Anaheim",
+    state: "CA",
+    zip: "92805",
+    carrier: "Estes",
+    bol_number: "4471",
+    tracking_number: "221955967",
+    tracking_url: "https://www.estes-express.com/track?pro=221955967",
+    freight_cost: "1000.50",
+    shipped_on: "2026-12-10",
+    delivery_on: "2026-12-14",
+  } as unknown as WallDelivery;
+  const args = {
+    wall: wall(),
+    stepName: "Shipping & Delivery",
+    senderName: "Gabriela Sousa",
+    documents: ["BOL 4471.pdf", "pallet.jpg"],
+    next: null,
+    link: "https://sales.example.com/walls/w1",
+    delivery,
+  };
+  it("has a button to track the shipment when a link was written", () => {
+    const m = shippingAlertMail(args);
+    expect(m.html).toContain("Track the shipment");
+    expect(m.html).toContain('href="https://www.estes-express.com/track?pro=221955967"');
+    expect(m.text).toContain("Track the shipment: https://www.estes-express.com/track?pro=221955967");
+  });
+  it("has none for a link that is not a web address, or no link", () => {
+    expect(shippingAlertMail({ ...args, delivery: { ...delivery, tracking_url: "javascript:alert(1)" } }).html).not.toContain("Track the shipment");
+    expect(shippingAlertMail({ ...args, delivery: { ...delivery, tracking_url: null } }).html).not.toContain("Track the shipment");
+  });
+  it("never says what the freight cost", () => {
+    const m = shippingAlertMail(args);
+    expect(m.text).not.toContain("1000");
+    expect(m.html).not.toContain("1,000");
+  });
+  it("shows the photos carried inside it and names what was too big to carry", () => {
+    const m = shippingAlertMail({
+      ...args,
+      photos: [{ cid: "photo-1@walls", alt: "pallet.jpg" }],
+      left: ["truck.mov"],
+    });
+    expect(m.html).toContain('src="cid:photo-1@walls"');
+    expect(m.text).toContain(["Too large to attach, on the project", "- truck.mov"].join("\n"));
   });
 });

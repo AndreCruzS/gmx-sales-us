@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(70);
+select plan(72);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -41,9 +41,9 @@ select is(
 select is(
   (select created_by from walls where id = (select id from _w where k = 'a')),
   'c0000000-0000-0000-0000-000000000004'::uuid, 'the wall remembers who started it');
-select throws_ok(
+select lives_ok(
   $$ select wall_create('d0000000-0000-0000-0000-000000000003') $$,
-  '42501', null, 'a rep cannot start a wall on an account outside his patch');
+  'on step 1''s team, a rep starts a wall on any account of the organisation (8 Dec)');
 select throws_ok(
   $$ select wall_create('d0000000-0000-0000-0000-000000000001', p_priority => true) $$,
   '42501', null, 'a rep cannot start a wall as a priority');
@@ -79,7 +79,7 @@ select is(
   'c0000000-0000-0000-0000-000000000004'::uuid, 'the step remembers who closed it');
 select throws_ok(
   $$ select wall_step_action((select id from _w where k = 'a'), 2, 'complete') $$,
-  '42501', null, 'Sales cannot close Architecture''s step');
+  '42501', null, 'Sales cannot close Design''s step');
 select throws_ok(
   $$ select wall_step_action((select id from _w where k = 'a'), 1, 'complete') $$,
   '23514', null, 'a second click on a closed step is refused');
@@ -89,9 +89,19 @@ select tests.authenticate_as('alexm@maximowood.com', 'gmx-us');
 select throws_ok(
   $$ select wall_step_action((select id from _w where k = 'a'), 5, 'complete') $$,
   '23514', null, 'a step that has not started cannot be completed');
+-- Step 2 is SENT FOR APPROVAL while the dealer has not answered (the flow of 8
+-- Dec; file 66 has the sending and the rounds). With no dealer to ask, an
+-- admin skips Dealer Approval and step 2 is completed as any step.
+select throws_ok(
+  $$ select wall_step_action((select id from _w where k = 'a'), 2, 'complete') $$,
+  '23514', 'Send the renderings for approval instead',
+  'step 2 is not marked complete while Dealer Approval is open');
+select lives_ok(
+  $$ select wall_step_action((select id from _w where k = 'a'), 3, 'skip', 'No dealer to ask') $$,
+  'an admin skips Dealer Approval');
 select lives_ok(
   $$ select wall_step_action((select id from _w where k = 'a'), 2, 'complete') $$,
-  'Architecture closes step 2');
+  'and step 2 is then closed like any step');
 select ok(
   (select params ? 'days' from wall_events
     where wall_id = (select id from _w where k = 'a') and kind = 'step_completed' and step_no = 2),
@@ -102,65 +112,64 @@ select ok(
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select throws_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 3, 'skip', 'no renders') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 4, 'skip', 'no marketing') $$,
   '42501', null, 'a team member cannot skip a step');
 
 reset role;
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select throws_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 4, 'skip') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 5, 'skip') $$,
   '23514', null, 'a skip needs a reason');
 select throws_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 4, 'skip', '   ') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 5, 'skip', '   ') $$,
   '23514', null, 'and a blank one is not a reason');
 select lives_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 4, 'skip', 'No marketing material') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 5, 'skip', 'No take-off for this wall') $$,
   'an admin skips a step that has not started yet');
 select is(
   (select array_agg(status::text order by step_no) from wall_steps
-    where wall_id = (select id from _w where k = 'a') and step_no between 3 and 5),
+    where wall_id = (select id from _w where k = 'a') and step_no between 4 and 6),
   array['in_progress', 'skipped', 'pending'], 'skipping ahead starts nothing while a step is in progress');
 select is(
   (select params ->> 'reason' from wall_events
-    where wall_id = (select id from _w where k = 'a') and kind = 'step_skipped'),
-  'No marketing material', 'the history keeps the reason');
-
-reset role;
-select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
+    where wall_id = (select id from _w where k = 'a') and kind = 'step_skipped' and step_no = 5),
+  'No take-off for this wall', 'the history keeps the reason');
 select lives_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 3, 'complete') $$,
-  'Design closes step 3');
+  $$ select wall_step_action((select id from _w where k = 'a'), 4, 'complete') $$,
+  'step 4 is closed');
 select is(
   (select array_agg(status::text order by step_no) from wall_steps
-    where wall_id = (select id from _w where k = 'a') and step_no between 4 and 6),
+    where wall_id = (select id from _w where k = 'a') and step_no between 5 and 7),
   array['skipped', 'in_progress', 'pending'], 'the next PENDING step opens, not the skipped one');
 
 -- ── Reopening and starting out of order ──────────────────────────────────────
 
+reset role;
+select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select throws_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 4, 'reopen') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 5, 'reopen') $$,
   '42501', null, 'a team member cannot reopen a step');
 select throws_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 7, 'start') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 8, 'start') $$,
   '42501', null, 'nor start one out of order');
 
 reset role;
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select throws_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 5, 'reopen') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 6, 'reopen') $$,
   '23514', null, 'a step in progress has nothing to reopen');
 select lives_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 4, 'reopen') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 5, 'reopen') $$,
   'an admin reopens the skipped step');
 select is(
   (select status::text || '/' || coalesce(skip_reason, '-') || '/' || coalesce(finished_at::text, '-')
-     from wall_steps where wall_id = (select id from _w where k = 'a') and step_no = 4),
+     from wall_steps where wall_id = (select id from _w where k = 'a') and step_no = 5),
   'in_progress/-/-', 'reopened: in progress, reason and finish cleared');
 select lives_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 7, 'start') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 8, 'start') $$,
   'an admin starts a step out of order');
 select throws_ok(
-  $$ select wall_step_action((select id from _w where k = 'a'), 7, 'dance') $$,
+  $$ select wall_step_action((select id from _w where k = 'a'), 8, 'dance') $$,
   '23514', null, 'an unknown action is refused');
 
 -- ── Finishing the wall ───────────────────────────────────────────────────────
@@ -168,23 +177,25 @@ select throws_ok(
 select throws_ok(
   $$ select wall_finish((select id from _w where k = 'a')) $$,
   '23514', null, 'a wall with open steps cannot be finished');
-select wall_step_action((select id from _w where k = 'a'), 4, 'complete');
 select wall_step_action((select id from _w where k = 'a'), 5, 'complete');
-select is(
-  (select status::text from wall_steps
-    where wall_id = (select id from _w where k = 'a') and step_no = 6),
-  'pending', 'nothing new opens while step 7 is still in progress');
-select wall_step_action((select id from _w where k = 'a'), 7, 'complete');
-select is(
-  (select status::text from wall_steps
-    where wall_id = (select id from _w where k = 'a') and step_no = 6),
-  'in_progress', 'with nothing in progress, the lowest pending step opens');
+-- Step 6 is not completed without its print order (9 Dec): said here, tested in file 65.
+select wall_print_order_set((select id from _w where k = 'a'),
+  '{"print_order_no": "1523", "print_expected_on": "2026-12-20"}');
 select wall_step_action((select id from _w where k = 'a'), 6, 'complete');
+select is(
+  (select status::text from wall_steps
+    where wall_id = (select id from _w where k = 'a') and step_no = 7),
+  'in_progress', 'the next step opens though step 8, started by hand further on, is open too (8 Dec)');
 select wall_step_action((select id from _w where k = 'a'), 8, 'complete');
 select is(
   (select status::text from wall_steps
+    where wall_id = (select id from _w where k = 'a') and step_no = 7),
+  'in_progress', 'and completing step 8 leaves it open');
+select wall_step_action((select id from _w where k = 'a'), 7, 'complete');
+select is(
+  (select status::text from wall_steps
     where wall_id = (select id from _w where k = 'a') and step_no = 9),
-  'in_progress', 'after shipping, installation (step 9 now) opens');
+  'in_progress', 'with everything before it closed, installation (step 9 now) opens');
 select wall_step_action((select id from _w where k = 'a'), 9, 'complete');
 
 reset role;
@@ -243,7 +254,7 @@ select throws_ok(
 select throws_ok(
   $$ select wall_update((select id from _w where k = 'a'),
                         '{"sales_rep_id": "c0000000-0000-0000-0000-000000000007"}') $$,
-  '23514', null, 'the rep must be a member of this org');
+  '23514', null, 'a project has no sales rep to change any more');
 
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
@@ -286,9 +297,9 @@ select throws_ok(
   $$ select wall_update('fb000000-0000-0000-0000-0000000000a3', '{"next_action": "too late"}') $$,
   '23514', null, 'a finished wall takes no field edit');
 select throws_ok(
-  $$ select wall_step_assign('fb000000-0000-0000-0000-0000000000a3', 8,
-                             'c0000000-0000-0000-0000-000000000023') $$,
-  '23514', null, 'nor a new assignee');
+  $$ select wall_step_people_set('fb000000-0000-0000-0000-0000000000a3', 8,
+                                 array['c0000000-0000-0000-0000-000000000023']::uuid[]) $$,
+  '23514', null, 'nor anybody new on a step');
 select lives_ok(
   $$ select wall_update('fb000000-0000-0000-0000-0000000000a3', '{"archived": true}') $$,
   'but it can be archived');
@@ -307,20 +318,21 @@ select cmp_ok(
 -- ── Assigning ────────────────────────────────────────────────────────────────
 
 select throws_ok(
-  $$ select wall_step_assign((select id from _w where k = 'b'), 1,
-                             'c0000000-0000-0000-0000-000000000003') $$,
-  '23514', null, 'the assignee must be in the module');
+  $$ select wall_step_people_set((select id from _w where k = 'b'), 1,
+                                 array['c0000000-0000-0000-0000-000000000003']::uuid[]) $$,
+  '23514', null, 'whoever is given a step must be in the module');
 
 reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
-select wall_step_assign((select id from _w where k = 'b'), 3, 'c0000000-0000-0000-0000-000000000022');
+select wall_step_people_set((select id from _w where k = 'b'), 2,
+                            array['c0000000-0000-0000-0000-000000000022']::uuid[]);
 select is(
-  (select assignee_id from wall_steps
-    where wall_id = (select id from _w where k = 'b') and step_no = 3),
+  (select membership_id from wall_step_people
+    where wall_id = (select id from _w where k = 'b') and step_no = 2 and removed_at is null),
   'c0000000-0000-0000-0000-000000000022'::uuid, 'a team member takes her team''s step');
 select throws_ok(
-  $$ select wall_step_assign((select id from _w where k = 'b'), 2,
-                             'c0000000-0000-0000-0000-000000000022') $$,
+  $$ select wall_step_people_set((select id from _w where k = 'b'), 3,
+                                 array['c0000000-0000-0000-0000-000000000022']::uuid[]) $$,
   '42501', null, 'but not another team''s');
 
 -- ── Everything is signed; nobody outside gets in ─────────────────────────────
