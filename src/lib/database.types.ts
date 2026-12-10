@@ -11573,6 +11573,10 @@ export type Database = {
         Args: { p_note: string; p_wall_id: string }
         Returns: undefined
       }
+      wall_step_note_set: {
+        Args: { p_note: string; p_step_no: number; p_wall_id: string }
+        Returns: undefined
+      }
       wall_step_people_set: {
         Args: { p_people: string[]; p_step_no: number; p_wall_id: string }
         Returns: undefined

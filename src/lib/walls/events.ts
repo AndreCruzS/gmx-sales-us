@@ -429,6 +429,11 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
     }
     case "service_changed":
       return `${who} ${serviceChange(p.service, p.fields)}`;
+    case "step_note_set": {
+      // The note is on the step; the history says only that it was touched.
+      const did = p.has === false ? "cleared" : p.had === true ? "changed" : "wrote";
+      return `${who} ${did} the notes of ${step}`;
+    }
     case "step_due_set": {
       if (p.to === null || p.to === undefined) return `${who} took back the delivery date of ${step}`;
       if (p.from === null || p.from === undefined) return `${who} set ${step} to deliver by ${fullDate(String(p.to))}`;

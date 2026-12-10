@@ -774,3 +774,14 @@ describe("what was ticked and removed", () => {
   });
 });
 
+describe("a step's note", () => {
+  const says = (params: Record<string, unknown>) =>
+    renderWallEvent(ev("step_note_set", { step_no: 2, params }), ctx);
+
+  it("says it was written, changed or cleared, not its words", () => {
+    expect(says({ had: false, has: true })).toBe("Alex Mattos wrote the notes of 2 · Surfaces & Measurements");
+    expect(says({ had: true, has: true })).toBe("Alex Mattos changed the notes of 2 · Surfaces & Measurements");
+    expect(says({ had: true, has: false })).toBe("Alex Mattos cleared the notes of 2 · Surfaces & Measurements");
+  });
+});
+

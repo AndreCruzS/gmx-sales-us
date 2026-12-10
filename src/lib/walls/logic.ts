@@ -173,6 +173,16 @@ export const WALL_SORTS: readonly { key: WallSort; label: string }[] = [
   { key: "onStep", label: "Longest on the step" },
 ];
 
+/**
+ * The order a view of the list comes in. The NEW projects come newest first
+ * (Alex, 10 Dec: one added today sat at the end of page 2, behind the ones
+ * that have waited longest) unless the person chose an order themselves; every
+ * other view keeps the order chosen.
+ */
+export function sortFor(stat: string, chosen: WallSort): WallSort {
+  return stat === "fresh" && chosen === "priority" ? "newest" : chosen;
+}
+
 export function isWallSort(v: unknown): v is WallSort {
   return WALL_SORTS.some((s) => s.key === v);
 }
