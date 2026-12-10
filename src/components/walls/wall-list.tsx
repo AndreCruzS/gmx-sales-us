@@ -23,6 +23,7 @@ import {
   emptyListNote,
   filterWalls,
   isNewWall,
+  sortFor,
   isOverdue,
   kpis,
   installationOpen,
@@ -120,9 +121,10 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
           priorityOnly,
         }),
         now,
-        sort,
+        // The new projects come newest first unless an order was chosen.
+        sortFor(archived ? "archived" : stat, sort),
       ),
-    [live, region, dealer, ownerId, withMe, stepNo, q, priorityOnly, now, sort],
+    [live, region, dealer, ownerId, withMe, stepNo, q, priorityOnly, now, sort, archived, stat],
   );
   const k = useMemo(() => kpis(rows, defs, now), [rows, defs, now]);
   // A page at a time, as every list in the app (Andre, 3 Dec): the count under

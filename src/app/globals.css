@@ -9361,6 +9361,24 @@ textarea.pkd-select {
   white-space: pre-wrap;
 }
 
+/* A step's notes: the box, then one line with the button and what stands. */
+.dw-step-notes .dw-field {
+  align-self: stretch;
+  max-width: 70ch;
+}
+.dw-step-notes-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.dw-step-notes-do .dw-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
 /* A step's own fields, above its drawers: a name, the control, one quiet line. */
 .dw-own {
   display: flex;

@@ -15,6 +15,7 @@ import {
   nextToStart,
   railFigure,
   readyToFinish,
+  sortFor,
   sortWalls,
   stepActions,
   wallState,
@@ -575,3 +576,16 @@ describe("closingAct — how each step is closed by whoever works it (the flow o
     expect(closingAct(two[1], steps("in_progress", "pending"), two)).toBe("complete");
   });
 });
+
+describe("sortFor — the order a view of the list comes in", () => {
+  it("shows the new projects newest first, unless another order was chosen", () => {
+    expect(sortFor("fresh", "priority")).toBe("newest");
+    expect(sortFor("fresh", "dealer")).toBe("dealer");
+  });
+
+  it("leaves every other view in the order chosen", () => {
+    expect(sortFor("total", "priority")).toBe("priority");
+    expect(sortFor("overdue", "changed")).toBe("changed");
+  });
+});
+

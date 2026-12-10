@@ -38,6 +38,9 @@ import { useWallShell, WallOnProject } from "./wall-context";
 import { WallDeliveryFields } from "./wall-delivery";
 import { WallGeneral } from "./wall-general";
 import { WallInstallationFields } from "./wall-installation";
+import { WallStepNotes } from "./wall-step-notes";
+import { lockedFor } from "@/lib/walls/steps";
+import { mineStep } from "@/lib/walls/with";
 import { WallProduction } from "./wall-production";
 import { WallShippingAlert } from "./wall-shipping-alert";
 import { WallRail } from "./wall-rail";
@@ -49,6 +52,11 @@ import { WallPrintOrder } from "./wall-print-order";
 import { WallStepPanel } from "./wall-step-panel";
 import { WallSurfaces } from "./wall-surfaces";
 import { WallTakeoffFields } from "./wall-takeoff";
+
+// The steps that keep a note of their own on the step (Alex, 10 Dec). General,
+// Production, Shipping and Installation already have a notes field among their
+// own fields, and are not given a second one.
+const STEPS_WITH_NOTES = new Set(["renderings", "approval", "marketing", "takeoff", "signage"]);
 
 type Loaded = { detail: WallDetail | null; events: WallEvent[]; comments: WallComment[] };
 
@@ -408,6 +416,16 @@ export function WallProject({ id }: { id: string }) {
                   def={def}
                   steps={steps}
                   events={data.events}
+                  onChanged={refresh}
+                />
+              )}
+              {/* The steps that had no notes of their own (Alex, 10 Dec); the other four keep theirs. */}
+              {STEPS_WITH_NOTES.has(def.key) && (
+                <WallStepNotes
+                  key={`notes-${wall.id}-${step.step_no}`}
+                  wallId={wall.id}
+                  step={step}
+                  canWrite={!lockedFor(wall, def.key) && mineStep(access, def)}
                   onChanged={refresh}
                 />
               )}

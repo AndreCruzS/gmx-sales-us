@@ -680,6 +680,11 @@ export async function deleteWallFolder(folderId: string, docs: number, folders: 
   await dropObjects(paths ?? []).catch(() => undefined);
 }
 
+/** Writes, changes or (with nothing in it) clears a step's note. */
+export async function setStepNote(wallId: string, stepNo: number, note: string): Promise<void> {
+  must(await db().rpc("wall_step_note_set", { p_wall_id: wallId, p_step_no: stepNo, p_note: note }));
+}
+
 // ── Marketing's checklist ────────────────────────────────────────────────────
 
 /** Records that this version of a checklist was approved, and by whom (a name). */

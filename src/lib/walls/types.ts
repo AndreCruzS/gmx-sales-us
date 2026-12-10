@@ -49,6 +49,10 @@ export interface WallStep {
   skip_reason: string | null;
   /** The step's OWN deadline: the day its team promised to deliver by. */
   due_date: string | null;
+  /** The step's note, and who changed it last and when; absent until somebody writes. */
+  notes?: string | null;
+  notes_by?: string | null;
+  notes_at?: string | null;
 }
 
 export interface WallInfo {
