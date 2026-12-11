@@ -157,3 +157,20 @@ files, one button); the answer to the project's owner. Nothing else is new.
 Table and function names beyond those given, route layout, how the PDF pages reuse the existing
 reader, the exact wording of buttons and mails, whether the guest page reuses the team components
 or has light ones of its own.
+
+## As built (11 Dec, the builder's calls)
+
+- The technical drawings of a round are kept in their own column (`wall_approval_rounds.drawings`),
+  filled by a trigger on every new round, not inside `files`: everything that counts or lists a
+  round's renderings keeps reading `files` unchanged.
+- "Who is invited" is a block on step 2 (and step 3), not a separate screen before sending: while
+  step 2 is in progress each invited person has a tick, and the line under "Send for approval" says
+  before the click who gets a link. Andre saw this as a mockup first.
+- The guests table has row level security and no policy (the project's way of closing a table);
+  the guest's two functions and `wall_step_audience` are granted to the server's key only.
+- A guest's answer writes the same history kinds as a member's, with `guest: <name>` in the
+  parameters; the owner's e-mail is recorded as `guest_answer_mail`.
+- The page a guest reads says the answer "is recorded in your name", not that somebody was told:
+  an e-mail that fails never undoes an answer, so the page does not promise one.
+- Not built: the PDF reader inside the page (a PDF shows its first page and opens whole in a new
+  tab).

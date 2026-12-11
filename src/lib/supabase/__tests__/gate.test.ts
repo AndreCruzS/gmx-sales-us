@@ -202,3 +202,21 @@ describe("the invitation's link (2026-12-07): its page is open to a stranger, an
     });
   });
 });
+
+describe("the approval page's personal link", () => {
+  const token = "A".repeat(43);
+
+  it("lets a stranger open the page and its two routes, and nothing beside them", () => {
+    expect(gate({ pathname: `/approval/${token}`, search: "", signedIn: false, code: null })).toEqual({ kind: "pass" });
+    expect(gate({ pathname: "/api/walls/approval/peek", search: "", signedIn: false, code: null })).toEqual({ kind: "pass" });
+    expect(gate({ pathname: "/api/walls/approval/answer", search: "", signedIn: false, code: null })).toEqual({ kind: "pass" });
+    // The team's routes are behind the sign-in like everything else.
+    for (const pathname of ["/api/walls/approval/invite", "/api/walls/approval/view", "/walls/x/approval", "/approvals"]) {
+      expect(gate({ pathname, search: "", signedIn: false, code: null })).toEqual({ kind: "redirect", pathname: "/login" });
+    }
+  });
+
+  it("lets somebody of the module who is signed in open a link too", () => {
+    expect(gate({ pathname: `/approval/${token}`, search: "", signedIn: true, code: null, wallOnly: true })).toEqual({ kind: "pass" });
+  });
+});

@@ -292,6 +292,8 @@ export interface WallRound {
   words: string | null;
   /** Made from the four-state dealer response the module had before 8 Dec. */
   brought_over: boolean;
+  /** Who answered ON THE APPROVAL PAGE, when it was somebody invited (answered_by is null then). */
+  answered_name?: string | null;
 }
 
 export interface WallDetail {

@@ -28,6 +28,7 @@ import {
   fetchEvents,
   finishWall,
   updateWall,
+  sendApprovalLinks,
 } from "@/lib/walls/data";
 import { deleteTyped, deleteWarning } from "@/lib/walls/delete";
 import { personName } from "@/lib/walls/events";
@@ -36,11 +37,14 @@ import { canFinish, deadlineStanding, installationOpen, isNewWall, readyToFinish
 import type { WallComment, WallDetail, WallEvent, WallStepNote } from "@/lib/walls/types";
 import { WallChatButton, WallChatPanel } from "./wall-chat";
 import { WallApproved, WallChangesAsked, WallRounds, WallSent } from "./wall-approval";
+import { WallApprovalGuests, useApprovalGuests } from "./wall-approval-guests";
 import { useWallShell, WallOnProject } from "./wall-context";
 import { WallDeliveryFields } from "./wall-delivery";
 import { WallGeneral } from "./wall-general";
 import { WallInstallationFields } from "./wall-installation";
 import { WallStepNotes } from "./wall-step-notes";
+import { inviteSentence } from "@/lib/walls/approval-page";
+import { withGuestNames } from "@/lib/walls/approval";
 import { lockedFor } from "@/lib/walls/steps";
 import { mineStep } from "@/lib/walls/with";
 import { WallProduction } from "./wall-production";
@@ -108,6 +112,11 @@ export function WallProject({ id }: { id: string }) {
   );
   const closeChat = useCallback(() => setChat(false), [setChat]);
 
+  // Who is invited to the approval page: read once here, for the block on
+  // steps 2 and 3 and for what "Send for approval" says and does.
+  const guests = useApprovalGuests(id);
+  const reloadGuests = guests.reload;
+
   const load = useCallback(async () => {
     setData(await fetchAll(id));
   }, [id]);
@@ -128,8 +137,8 @@ export function WallProject({ id }: { id: string }) {
 
   // After any change: this wall, and the board the sidebar counts from.
   const refresh = useCallback(async () => {
-    await Promise.all([load(), reloadBoard()]);
-  }, [load, reloadBoard]);
+    await Promise.all([load(), reloadBoard(), reloadGuests()]);
+  }, [load, reloadBoard, reloadGuests]);
 
   if (error && !data) {
     return (
@@ -162,7 +171,9 @@ export function WallProject({ id }: { id: string }) {
   const surfaces = data.detail.surfaces ?? [];
   const files = data.detail.files ?? [];
   const services = data.detail.services ?? [];
-  const rounds = data.detail.rounds ?? [];
+  // A round answered on the approval page is signed by somebody invited: the
+  // name comes with the guests, so it is never shown as nobody's.
+  const rounds = withGuestNames(data.detail.rounds ?? [], guests.data);
   const fileCount = documentCount(files);
   // The step the wall is on: the lowest in progress, else the lowest pending,
   // else the last one (a finished wall opens on Installation).
@@ -394,6 +405,23 @@ export function WallProject({ id }: { id: string }) {
                 detail={data.detail}
                 // What the dealer asked to change stands at the top of step 2.
                 lead={def.key === "renderings" ? <WallChangesAsked rounds={rounds} /> : null}
+                sendSays={def.key === "renderings" && guests.data?.can_manage ? inviteSentence(
+                        guests.told.map((g) => g.name),
+                        guests.data.guests.filter((g) => !g.removed_at).length,
+                      ) : null}
+                afterSend={
+                  def.key === "renderings"
+                    ? async () => {
+                        const results = await sendApprovalLinks(wall.id, guests.told.map((g) => g.id));
+                        const failed = results.filter((r) => !r.mailed);
+                        return failed.length
+                          ? `The renderings were sent, but ${failed
+                              .map((f) => `${f.name} was not e-mailed (${f.error ?? "unknown reason"})`)
+                              .join("; ")}. Send the link again from the list below.`
+                          : null;
+                      }
+                    : undefined
+                }
                 now={now}
                 onChanged={refresh}
                 onError={setError}
@@ -405,9 +433,16 @@ export function WallProject({ id }: { id: string }) {
                 <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
               )}
               {def.key === "approval" && <WallSent wall={wall} step={step} rounds={rounds} files={files} />}
+              {(def.key === "renderings" || def.key === "approval") && (
+                <WallApprovalGuests
+                  wall={wall}
+                  state={guests}
+                  ticking={def.key === "renderings" && step.status === "in_progress"}
+                />
+              )}
               {/* Marketing's steps see what was approved, and the drawings, before their own things. */}
               {(def.key === "marketing" || def.key === "takeoff" || def.key === "signage") && (
-                <WallApproved wall={wall} detail={data.detail} stepKey={def.key} />
+                <WallApproved wall={wall} detail={{ ...data.detail, rounds }} stepKey={def.key} />
               )}
               {def.key === "signage" && (
                 <>

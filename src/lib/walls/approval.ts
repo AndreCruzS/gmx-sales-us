@@ -152,3 +152,22 @@ export function approvedView(
 export function nothingToSend(files: readonly WallFile[]): string | null {
   return files.some((f) => f.kind === "rendering") ? null : "Add a rendering first: there is nothing to send yet.";
 }
+
+/**
+ * The rounds with WHO ANSWERED ON THE APPROVAL PAGE put on them: the project's
+ * own reading does not carry a guest's name, the guests' reading does.
+ */
+export function withGuestNames(
+  rounds: readonly WallRound[],
+  guests: { rounds: readonly { round_no: number; answered_name: string | null }[] } | null,
+): WallRound[] {
+  if (!guests) return [...rounds];
+  const names = new Map(guests.rounds.map((r) => [r.round_no, r.answered_name]));
+  return rounds.map((r) => ({ ...r, answered_name: names.get(r.round_no) ?? r.answered_name ?? null }));
+}
+
+/** Who answered a round: somebody of the module by id, or somebody invited, by the name they were invited under. */
+export function answeredBy(r: Pick<WallRound, "answered_by" | "answered_name">, name: (id: string | null) => string): string {
+  if (!r.answered_by && r.answered_name) return `${r.answered_name} (invited, on the approval page)`;
+  return name(r.answered_by);
+}

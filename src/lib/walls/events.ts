@@ -204,8 +204,15 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return `${who} sent ${n} rendering${n === 1 ? "" : "s"} for approval (round ${String(p.round ?? "?")})`;
     }
     case "approval_approved":
+      // Answered on the approval page by somebody invited: nobody of the module recorded it.
+      if (typeof p.guest === "string") return `${p.guest} (invited) approved round ${String(p.round ?? "?")} on the approval page`;
       return `${who} recorded the dealer’s approval (round ${String(p.round ?? "?")})`;
+    case "guest_answer_mail":
+      return `${nameList(ids(p.to), ctx.people)} ${ids(p.to).length === 1 ? "was" : "were"} told by e-mail of the answer given on the approval page`;
     case "approval_changes":
+      if (typeof p.guest === "string") {
+        return `${p.guest} (invited) asked for changes on the approval page (round ${String(p.round ?? "?")}): “${String(p.words ?? "")}”`;
+      }
       return `${who} recorded that the dealer asked for changes (round ${String(p.round ?? "?")}): “${String(p.words ?? "")}”`;
     case "changes_mail":
       return `${nameList(ids(p.to), ctx.people)} ${ids(p.to).length === 1 ? "was" : "were"} told by e-mail what the dealer asked to change`;

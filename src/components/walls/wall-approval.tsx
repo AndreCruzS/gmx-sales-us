@@ -15,6 +15,7 @@
 
 import { useMemo } from "react";
 import {
+  answeredBy,
   approvedRound,
   approvedView,
   lastRound,
@@ -102,7 +103,7 @@ export function WallChangesAsked({ rounds }: { rounds: WallRound[] }) {
         <p className="t-hint">The dealer&rsquo;s words were not written down when this was recorded.</p>
       )}
       <p className="t-hint">
-        Recorded {shortDate(asked.answered_at)} by {personName(asked.answered_by, people)}. Add new versions or new
+        Recorded {shortDate(asked.answered_at)} by {answeredBy(asked, (id) => personName(id, people))}. Add new versions or new
         renderings, then send them for approval again.
       </p>
     </section>
@@ -187,7 +188,7 @@ export function WallRounds({ rounds, files }: { rounds: WallRound[]; files: Wall
           const sent = `Sent ${shortDate(r.sent_at)}${r.sent_by ? ` by ${personName(r.sent_by, people)}` : ""}`;
           const answered =
             r.answered_at && r.answer !== "replaced" && r.answer !== "withdrawn"
-              ? ` · answered ${shortDate(r.answered_at)} by ${personName(r.answered_by, people)}`
+              ? ` · answered ${shortDate(r.answered_at)} by ${answeredBy(r, (id) => personName(id, people))}`
               : "";
           return (
             <li key={r.id} className="dw-round" data-answer={r.answer ?? "waiting"}>
@@ -244,7 +245,7 @@ export function WallApproved({ wall, detail, stepKey }: { wall: WallInfo; detail
       {view.round ? (
         <p className="t-hint">
           Approved by the dealer in round {view.round.round_no}, recorded {shortDate(view.round.answered_at)} by{" "}
-          {personName(view.round.answered_by, people)}.
+          {answeredBy(view.round, (id) => personName(id, people))}.
           {view.addedSince > 0 &&
             ` ${plural(view.addedSince, "rendering")} in the drawer ${
               view.addedSince === 1 ? "is" : "are"

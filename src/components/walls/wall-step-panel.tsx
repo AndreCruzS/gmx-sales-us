@@ -49,6 +49,8 @@ export function WallStepPanel({
   def,
   detail,
   lead,
+  sendSays,
+  afterSend,
   now,
   onChanged,
   onError,
@@ -62,6 +64,10 @@ export function WallStepPanel({
   detail: WallDetail;
   /** What stands at the top of the step, under its name (the dealer's request on step 2). */
   lead?: ReactNode;
+  /** Step 2: who outside gets the approval page's link when the renderings are sent, said before the click. */
+  sendSays?: string | null;
+  /** Step 2, right after the renderings were sent: e-mails those links; answers what did not go, or null. */
+  afterSend?: () => Promise<string | null>;
   now: Date;
   onChanged: () => Promise<void>;
   /** A refusal is shown by the page, not here: after one the page moves to the
@@ -152,8 +158,19 @@ export function WallStepPanel({
     run(async () => {
       // The word before completing was answered by this click, whatever follows.
       setConfirming(false);
-      if (act === "send") await sendForApproval(wall.id);
-      else await stepAction(wall.id, step.step_no, "complete");
+      // The round is sent whatever happens to the invitations: what did not go is said after.
+      let uninvited: string | null = null;
+      if (act === "send") {
+        await sendForApproval(wall.id);
+        if (afterSend) {
+          uninvited = await afterSend().catch(
+            (e: unknown) =>
+              `The renderings were sent, but the invited people were not e-mailed: ${
+                e instanceof Error ? e.message : "unknown reason"
+              }`,
+          );
+        }
+      } else await stepAction(wall.id, step.step_no, "complete");
       // Completing the shipping step tells the people involved (Gabi, 3 Dec).
       // The step is complete either way; when the alert does not go, the
       // page says why and the step keeps a button to send it.
@@ -167,6 +184,7 @@ export function WallStepPanel({
         });
       }
       await tell(nextNo, act === "send" ? "The renderings were sent" : "The step is complete");
+      if (uninvited) throw new Error(uninvited);
     });
 
   // THE STEP'S OWN DEADLINE (Andre, 3 Dec): whoever produces something says
@@ -330,6 +348,10 @@ export function WallStepPanel({
               : "When this step is completed, "}
           {completeSays}
         </p>
+      )}
+
+      {actions.includes("complete") && act === "send" && !blocked && sendSays && (
+        <p className="t-hint dw-next-says">{sendSays}</p>
       )}
 
       {confirming && (
