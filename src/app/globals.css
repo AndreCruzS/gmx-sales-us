@@ -12703,13 +12703,15 @@ textarea.pkd-select {
   flex-wrap: wrap;
   gap: 12px;
 }
+/* The module's own button, at the width of its words (Andre, 11 Dec: a small
+   word in a huge pill read wrong). */
 .dw-apv-btn {
-  flex: 1 1 160px;
+  flex: none;
   width: auto;
-  max-width: 280px;
-  min-height: 48px;
-  padding-inline: 28px;
-  font-size: var(--text-lg);
+  min-height: 44px;
+  padding: 10px 24px;
+  font-size: var(--text-base);
+  font-weight: 600;
 }
 .dw-apv-btn-ask {
   background: var(--terra);
