@@ -306,6 +306,25 @@ export async function answerApprovalEach(
   );
 }
 
+/** The species the project uses, as its tags. */
+export async function fetchWallSpecies(wallId: string): Promise<string[]> {
+  const { data, error } = await db().from("walls").select("species" as never).eq("id", wallId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return ((data as unknown as { species?: string[] } | null)?.species ?? []) as string[];
+}
+
+/** Says the project's species anew; what came in and went out is a line of the history. */
+export async function setWallSpecies(wallId: string, species: string[]): Promise<string[]> {
+  return must(await db().rpc("wall_species_set" as never, { p_wall_id: wallId, p_species: species } as never)) as unknown as string[];
+}
+
+/** The catalog's species names, to suggest. An unreachable catalog suggests nothing. */
+export async function fetchSpeciesNames(): Promise<string[]> {
+  const res = await fetch("/api/walls/species");
+  const body = (await res.json().catch(() => ({}))) as { species?: string[] };
+  return res.ok ? (body.species ?? []) : [];
+}
+
 /** Who is invited to the project's approval page, and whether the reader may manage them. */
 export async function fetchApprovalGuests(wallId: string): Promise<ApprovalGuests> {
   return must(await db().rpc("wall_approval_guests", { p_wall_id: wallId })) as unknown as ApprovalGuests;

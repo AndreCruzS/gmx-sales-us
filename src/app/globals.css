@@ -12979,3 +12979,75 @@ textarea.pkd-select {
 .dw-apv-view-panel .dw-error {
   margin-top: 0;
 }
+
+/* THE SPECIES OF A PROJECT — tags: said on step 1, in sight in the project's
+   head on every step. Quiet marks in the neutral tone (they state what the
+   wall is made of; they are not a call to act). */
+.dw-species {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-species-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--r-tag);
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--sand);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.dw-species-block .dw-species {
+  margin-top: 0;
+}
+.dw-species-x {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px -6px -3px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+.dw-species-x:hover {
+  color: var(--terra);
+}
+.dw-species-add {
+  display: flex;
+  gap: 8px;
+  max-width: 420px;
+}
+.dw-species-add .field {
+  flex: 1;
+  min-width: 0;
+}
+.dw-species-offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-species-pick {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--graphite);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.dw-species-pick:hover {
+  color: var(--ink);
+  box-shadow: var(--hl);
+}

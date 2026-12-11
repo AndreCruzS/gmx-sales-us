@@ -29,6 +29,7 @@ import {
   finishWall,
   updateWall,
   sendApprovalLinks,
+  fetchWallSpecies,
 } from "@/lib/walls/data";
 import { deleteTyped, deleteWarning } from "@/lib/walls/delete";
 import { personName } from "@/lib/walls/events";
@@ -38,6 +39,7 @@ import type { WallComment, WallDetail, WallEvent, WallStepNote } from "@/lib/wal
 import { WallChatButton, WallChatPanel } from "./wall-chat";
 import { WallApproved, WallChangesAsked, WallRounds, WallSent } from "./wall-approval";
 import { WallApprovalGuests, useApprovalGuests } from "./wall-approval-guests";
+import { SpeciesTags, WallSpecies } from "./wall-species";
 import { useWallShell, WallOnProject } from "./wall-context";
 import { WallDeliveryFields } from "./wall-delivery";
 import { WallGeneral } from "./wall-general";
@@ -45,6 +47,7 @@ import { WallInstallationFields } from "./wall-installation";
 import { WallStepNotes } from "./wall-step-notes";
 import { inviteSentence } from "@/lib/walls/approval-page";
 import { withGuestNames } from "@/lib/walls/approval";
+import { canEditSpecies } from "@/lib/walls/species";
 import { lockedFor } from "@/lib/walls/steps";
 import { mineStep } from "@/lib/walls/with";
 import { WallProduction } from "./wall-production";
@@ -64,16 +67,24 @@ import { WallTakeoffFields } from "./wall-takeoff";
 // own fields, and are not given a second one.
 const STEPS_WITH_NOTES = new Set(["renderings", "approval", "marketing", "takeoff", "signage"]);
 
-type Loaded = { detail: WallDetail | null; events: WallEvent[]; comments: WallComment[]; notes: WallStepNote[] };
+type Loaded = {
+  detail: WallDetail | null;
+  events: WallEvent[];
+  comments: WallComment[];
+  notes: WallStepNote[];
+  species: string[];
+};
 
 async function fetchAll(id: string): Promise<Loaded> {
-  const [detail, events, comments, notes] = await Promise.all([
+  const [detail, events, comments, notes, species] = await Promise.all([
     fetchDetail(id),
     fetchEvents(id),
     fetchComments(id),
     fetchStepNotes(id),
+    // A database that has no species yet (the screens published a moment before their migration) has none.
+    fetchWallSpecies(id).catch(() => [] as string[]),
   ]);
-  return { detail, events, comments, notes };
+  return { detail, events, comments, notes, species };
 }
 
 export function WallProject({ id }: { id: string }) {
@@ -247,6 +258,7 @@ export function WallProject({ id }: { id: string }) {
         <div>
           <h1 className="t-page">{wall.account_name}</h1>
           <p className="dw-sub">{sub.join(" · ")}</p>
+          <SpeciesTags species={data.species} />
           <p className="dw-deadline" data-state={due.state}>
             <span className="dw-deadline-label">Deadline</span>
             {wall.target_deadline ? (
@@ -431,6 +443,15 @@ export function WallProject({ id }: { id: string }) {
               {/* The surfaces are step 1's (8 Dec): whoever asks for a wall has the photos and the measures. */}
               {def.key === "general" && (
                 <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
+              )}
+              {/* Said on step 1, corrected by Design & Rendering as the wall is drawn. */}
+              {(def.key === "general" || def.key === "renderings") && (
+                <WallSpecies
+                  wallId={wall.id}
+                  species={data.species}
+                  canEdit={canEditSpecies(access, defs, wall)}
+                  onChanged={refresh}
+                />
               )}
               {def.key === "approval" && <WallSent wall={wall} step={step} rounds={rounds} files={files} />}
               {(def.key === "renderings" || def.key === "approval") && (

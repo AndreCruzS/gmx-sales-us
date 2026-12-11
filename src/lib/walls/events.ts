@@ -5,6 +5,7 @@
 // another language, without touching a single stored row. The import-orders
 // system stores English text and cannot.
 
+import { speciesChange } from "./species";
 import { DELIVERY_FIELDS, deliveryFieldLabel } from "./delivery";
 import { FILE_KINDS } from "./files";
 import { fullDate } from "./format";
@@ -436,6 +437,8 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
     }
     case "service_changed":
       return `${who} ${serviceChange(p.service, p.fields)}`;
+    case "species_set":
+      return `${who} ${speciesChange(strings(p.added), strings(p.removed))} · species`;
     case "step_note_set": {
       // The note is on the step; the history says only that it was touched.
       const did = p.has === false ? "cleared" : p.had === true ? "changed" : "wrote";
@@ -458,4 +461,9 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       // A kind this build does not know yet is still shown, never dropped.
       return e.kind.replace(/_/g, " ");
   }
+}
+
+/** A history line's list of names, whatever was written there. */
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
