@@ -33,6 +33,7 @@ import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
 import { canFinish, deadlineStanding, installationOpen, isNewWall, readyToFinish } from "@/lib/walls/logic";
 import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
+import { WallChatButton, WallChatPanel } from "./wall-chat";
 import { WallApproved, WallChangesAsked, WallRounds, WallSent } from "./wall-approval";
 import { useWallShell, WallOnProject } from "./wall-context";
 import { WallDeliveryFields } from "./wall-delivery";
@@ -82,7 +83,28 @@ export function WallProject({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   // New project could not tell the owner by e-mail: said here, where she can be
   // told, for as long as she is still owed it.
-  const cameUntold = useSearchParams().get("untold") === "1";
+  const params = useSearchParams();
+  const cameUntold = params.get("untold") === "1";
+  // The project's chat: a panel over the right of the page, open from the
+  // start for whoever arrives from the notice that they were called.
+  const wantChat = params.get("chat") === "1";
+  const [chatOpen, setChatOpen] = useState(wantChat);
+  // The notice pressed while already on this project only changes the address:
+  // the chat opens when the address starts asking for it.
+  const [askedChat, setAskedChat] = useState(wantChat);
+  if (wantChat !== askedChat) {
+    setAskedChat(wantChat);
+    if (wantChat) setChatOpen(true);
+  }
+  // Closing takes the request off the address, so the next notice asks anew.
+  const setChat = useCallback(
+    (open: boolean) => {
+      setChatOpen(open);
+      if (!open && wantChat) router.replace(`/walls/${id}`, { scroll: false });
+    },
+    [wantChat, router, id],
+  );
+  const closeChat = useCallback(() => setChat(false), [setChat]);
 
   const load = useCallback(async () => {
     setData(await fetchAll(id));
@@ -247,6 +269,7 @@ export function WallProject({ id }: { id: string }) {
             Files
             {fileCount > 0 && <span className="dw-files-n">{fileCount}</span>}
           </button>
+          <WallChatButton wallId={wall.id} open={chatOpen} onToggle={() => setChat(!chatOpen)} />
           {access.admin && !wall.archived_at && !wall.completed_at ? (
             <button
               type="button"
@@ -451,6 +474,9 @@ export function WallProject({ id }: { id: string }) {
       </div>
 
       <WallHistory events={data.events} />
+      {chatOpen && (
+        <WallChatPanel key={wall.id} wallId={wall.id} code={wall.code} name={wall.account_name} onClose={closeChat} />
+      )}
     </div>
     </WallFoldersProvider>
     </WallOnProject>
