@@ -100,6 +100,8 @@ export async function POST(req: Request) {
   const words = typeof input.body.words === "string" ? input.body.words.trim() : "";
   if (answer !== "approved" && answer !== "changes") return json({ ok: false, error: "Approve, or request changes." }, 400);
   if (answer === "changes" && !words) return json({ ok: false, error: "Say what should change." }, 400);
+  // What was said of each rendering; the database checks every entry against the round.
+  const decisions = Array.isArray(input.body.decisions) ? input.body.decisions.slice(0, 500) : null;
   if (words.length > 4000) return json({ ok: false, error: "That is too long: four thousand characters at most." }, 400);
 
   const admin = serviceClient();
@@ -109,6 +111,7 @@ export async function POST(req: Request) {
     p_answer: answer,
     // An approval may carry comments too: they are kept with the round.
     p_words: words || null,
+    p_decisions: decisions,
   });
   if (error) {
     if (error.code === "42501") {

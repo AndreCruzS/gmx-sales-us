@@ -12875,11 +12875,38 @@ textarea.pkd-select {
   border: 0;
   cursor: zoom-in;
 }
-.dw-apv-tag-noted {
+/* What was said of the rendering, on its corner: the one mark the grid reads by. */
+.dw-apv-tag-mark {
   left: auto;
   right: 8px;
-  background: var(--signal);
+  bottom: auto;
+  top: 8px;
+  font-size: var(--text-xs);
+}
+.dw-apv-tag-mark[data-decision="changes"] {
+  background: var(--terra);
+}
+.dw-apv-band-how {
+  margin: 6px 0 4px;
+  font-size: var(--text-md);
   color: var(--ink);
+}
+.dw-apv-review {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.dw-apv-review[data-done="true"] {
+  font-weight: 600;
+}
+.dw-apv-view-ask {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.dw-apv-btn[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--signal);
 }
 .dw-apv-view {
   position: fixed;

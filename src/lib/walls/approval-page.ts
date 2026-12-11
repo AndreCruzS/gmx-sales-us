@@ -28,6 +28,15 @@ export interface PageFile {
   gone: boolean;
 }
 
+export type Decision = "approved" | "changes";
+
+/** What was said of one rendering: the round's answer follows from these. */
+export interface RoundDecision {
+  file_id: string;
+  decision: Decision;
+  note: string | null;
+}
+
 export interface PageRound {
   round_no: number;
   sent_at: string;
@@ -40,6 +49,8 @@ export interface PageRound {
   answered_name: string | null;
   answered_by_guest: boolean;
   words: string | null;
+  /** Rendering by rendering, when it was answered so; empty on a round answered whole. */
+  decisions: RoundDecision[];
 }
 
 export interface ApprovalPageData {
@@ -193,25 +204,64 @@ export function answerRefusal(message: string): string {
 }
 
 /**
- * THE WORDS OF AN ANSWER, put together: what was written on each rendering
- * while looking at it (in the order the round shows them, each under its
- * file's name), then what was written about the round as a whole. Empty when
- * nothing was written.
+ * RENDERING BY RENDERING (Andre, 11 Dec: the dealer approves image by image).
+ * Each rendering of the round is marked approved or to change, with a comment
+ * (required to ask for a change: the designer needs to know what). The round's
+ * answer follows: every one approved is an approval; one to change makes it a
+ * request for changes. Nothing is sent before every rendering was looked at.
  */
-export function composeWords(
-  files: readonly Pick<PageFile, "id" | "name">[],
-  notes: Readonly<Record<string, string>>,
-  general: string,
-): string {
-  const lines = files
-    .map((f) => ({ name: f.name, note: (notes[f.id] ?? "").trim() }))
-    .filter((x) => x.note)
-    .map((x) => `${x.name}: ${x.note}`);
-  const rest = general.trim();
-  return [...lines, ...(rest ? [rest] : [])].join("\n");
+export type Marks = Readonly<Record<string, Decision>>;
+export type Notes = Readonly<Record<string, string>>;
+
+type Sent = Pick<PageFile, "id" | "name">;
+const noteOf = (notes: Notes, id: string) => (notes[id] ?? "").trim();
+
+/** How the review stands: how many were looked at, how many are to change, which is next. */
+export function reviewState(files: readonly Sent[], marks: Marks): { total: number; reviewed: number; changes: number; next: number | null; done: boolean } {
+  const reviewed = files.filter((f) => marks[f.id]).length;
+  const next = files.findIndex((f) => !marks[f.id]);
+  return {
+    total: files.length,
+    reviewed,
+    changes: files.filter((f) => marks[f.id] === "changes").length,
+    next: next === -1 ? null : next,
+    done: files.length > 0 && reviewed === files.length,
+  };
 }
 
-/** How many renderings carry a comment. */
-export function notedCount(files: readonly Pick<PageFile, "id">[], notes: Readonly<Record<string, string>>): number {
-  return files.filter((f) => (notes[f.id] ?? "").trim()).length;
+/** The round's answer, from what was said of each rendering; null while one is still to look at. */
+export function reviewAnswer(files: readonly Sent[], marks: Marks): Decision | null {
+  const s = reviewState(files, marks);
+  if (!s.done) return null;
+  return s.changes > 0 ? "changes" : "approved";
+}
+
+/** What goes to the database: one entry a rendering that was marked. */
+export function reviewDecisions(files: readonly Sent[], marks: Marks, notes: Notes): RoundDecision[] {
+  return files
+    .filter((f) => marks[f.id])
+    .map((f) => ({ file_id: f.id, decision: marks[f.id], note: noteOf(notes, f.id) || null }));
+}
+
+/**
+ * The words of the answer, as the team reads them in the round and the
+ * e-mail: first each rendering to change with its comment, then the comments
+ * left on approved ones, then what was written about the round as a whole.
+ */
+export function composeWords(files: readonly Sent[], marks: Marks, notes: Notes, general: string): string {
+  const line = (f: Sent, label: string) => `${f.name}${label}: ${noteOf(notes, f.id)}`;
+  const toChange = files.filter((f) => marks[f.id] === "changes" && noteOf(notes, f.id)).map((f) => line(f, ""));
+  const approved = files.filter((f) => marks[f.id] === "approved" && noteOf(notes, f.id)).map((f) => line(f, " (approved)"));
+  const rest = general.trim();
+  return [...toChange, ...approved, ...(rest ? [rest] : [])].join("\n");
+}
+
+/** What the page says the answer will be, before it is sent. */
+export function reviewSentence(files: readonly Sent[], marks: Marks): string {
+  const s = reviewState(files, marks);
+  const of = `${s.reviewed} of ${s.total} reviewed`;
+  if (!s.done) return `${of}. Open each rendering and approve it, or say what should change.`;
+  return s.changes === 0
+    ? `${of}: all approved. Sending approves the round.`
+    : `${of}: ${s.changes} to change. Sending asks the design team for those changes.`;
 }

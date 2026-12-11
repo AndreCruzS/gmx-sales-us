@@ -96,6 +96,6 @@ export async function buildPage(admin: SupabaseClient, raw: RawPage): Promise<Ap
     guest: raw.guest ? { name: raw.guest.name, role: raw.guest.role } : null,
     can_record: !raw.guest && raw.can_record === true,
     approval_step: raw.guest ? null : (raw.approval_step ?? null),
-    rounds: raw.rounds.map((r) => ({ ...r, files: r.files.map(file) })),
+    rounds: raw.rounds.map((r) => ({ ...r, decisions: r.decisions ?? [], files: r.files.map(file) })),
   };
 }

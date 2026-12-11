@@ -6,7 +6,10 @@ import {
   answeredLine,
   canAnswer,
   composeWords,
-  notedCount,
+  reviewAnswer,
+  reviewDecisions,
+  reviewSentence,
+  reviewState,
   guestStateLine,
   inviteOutcome,
   inviteSentence,
@@ -29,7 +32,7 @@ const file = (name: string): PageFile => ({
 const round = (no: number, patch: Partial<PageRound> = {}): PageRound => ({
   round_no: no, sent_at: "2026-12-11T15:00:00Z", sent_name: "Gabriela Sousa", files: [file("a.png"), file("b.png")],
   brought_over: false, answer: null, answered_at: null, answered_name: null,
-  answered_by_guest: false, words: null, ...patch,
+  answered_by_guest: false, words: null, decisions: [], ...patch,
 });
 const page = (rounds: PageRound[], patch: Partial<ApprovalPageData> = {}): ApprovalPageData => ({
   wall: { id: "w", code: "DW-031", account_name: "Northgate", store_city: "Riverside", store_state: "CA", closed: false },
@@ -86,16 +89,41 @@ describe("the approval page", () => {
   });
 });
 
-describe("comments written on the renderings", () => {
+describe("rendering by rendering", () => {
   const files = [{ id: "a", name: "Front wall.png" }, { id: "b", name: "Counter.png" }, { id: "c", name: "Left.png" }];
 
-  it("go into the answer under each file's name, in the round's order, then the general words", () => {
-    expect(composeWords(files, { b: " Face the entrance ", a: "Darker wood", c: "  " }, "  And a bigger logo. ")).toBe(
-      "Front wall.png: Darker wood\nCounter.png: Face the entrance\nAnd a bigger logo.",
+  it("counts what was looked at and says which is next", () => {
+    expect(reviewState(files, {})).toEqual({ total: 3, reviewed: 0, changes: 0, next: 0, done: false });
+    expect(reviewState(files, { a: "approved", c: "changes" })).toEqual({ total: 3, reviewed: 2, changes: 1, next: 1, done: false });
+    expect(reviewState([], {}).done).toBe(false);
+  });
+
+  it("has no answer before the last rendering, then approves only when every one is approved", () => {
+    expect(reviewAnswer(files, { a: "approved", b: "approved" })).toBeNull();
+    expect(reviewAnswer(files, { a: "approved", b: "approved", c: "approved" })).toBe("approved");
+    expect(reviewAnswer(files, { a: "approved", b: "changes", c: "approved" })).toBe("changes");
+  });
+
+  it("says before sending what the answer will be", () => {
+    expect(reviewSentence(files, { a: "approved" })).toBe("1 of 3 reviewed. Open each rendering and approve it, or say what should change.");
+    expect(reviewSentence(files, { a: "approved", b: "approved", c: "approved" })).toBe("3 of 3 reviewed: all approved. Sending approves the round.");
+    expect(reviewSentence(files, { a: "approved", b: "changes", c: "changes" })).toBe(
+      "3 of 3 reviewed: 2 to change. Sending asks the design team for those changes.",
     );
-    expect(composeWords(files, {}, "  ")).toBe("");
-    expect(composeWords(files, {}, "Only this")).toBe("Only this");
-    expect(notedCount(files, { a: "x", c: " " })).toBe(1);
+  });
+
+  it("puts the words together: what to change first, then comments on approved ones, then the general words", () => {
+    const marks = { a: "approved", b: "changes", c: "approved" } as const;
+    const notes = { a: " Love it ", b: "Face the entrance", c: "  " };
+    expect(composeWords(files, marks, notes, "  And a bigger logo. ")).toBe(
+      "Counter.png: Face the entrance\nFront wall.png (approved): Love it\nAnd a bigger logo.",
+    );
+    expect(composeWords(files, { a: "approved" }, {}, " ")).toBe("");
+    expect(reviewDecisions(files, marks, notes)).toEqual([
+      { file_id: "a", decision: "approved", note: "Love it" },
+      { file_id: "b", decision: "changes", note: "Face the entrance" },
+      { file_id: "c", decision: "approved", note: null },
+    ]);
   });
 });
 

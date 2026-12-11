@@ -11,7 +11,7 @@
 // A refusal from the database comes back as a sentence a person can read
 // ("This step belongs to another team") and is thrown as is.
 
-import type { ApprovalGuests, GuestRole, InviteResult } from "./approval-page";
+import type { ApprovalGuests, GuestRole, InviteResult, RoundDecision } from "./approval-page";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   contentTypeOf,
@@ -287,6 +287,23 @@ export async function updateWall(
  */
 export async function sendForApproval(wallId: string): Promise<number> {
   return must(await db().rpc("wall_approval_send", { p_wall_id: wallId })) as number;
+}
+
+/** The dealer's answer recorded from the approval page, rendering by rendering. */
+export async function answerApprovalEach(
+  wallId: string,
+  answer: "approved" | "changes",
+  words: string | null,
+  decisions: RoundDecision[],
+): Promise<void> {
+  must(
+    await db().rpc("wall_approval_answer_each" as never, {
+      p_wall_id: wallId,
+      p_answer: answer,
+      p_words: words?.trim() || undefined,
+      p_decisions: decisions,
+    } as never),
+  );
 }
 
 /** Who is invited to the project's approval page, and whether the reader may manage them. */

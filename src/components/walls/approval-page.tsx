@@ -23,7 +23,11 @@ import {
   answeredLine,
   canAnswer,
   composeWords,
-  notedCount,
+  reviewAnswer,
+  reviewDecisions,
+  reviewSentence,
+  reviewState,
+  type Decision,
   pageCurrent,
   pageEarlier,
   pageStanding,
@@ -32,7 +36,7 @@ import {
   type PageFile,
   type PageRound,
 } from "@/lib/walls/approval-page";
-import { answerApproval, fetchDetail, sendStepMail } from "@/lib/walls/data";
+import { answerApprovalEach, fetchDetail, sendStepMail } from "@/lib/walls/data";
 import { sizeLabel } from "@/lib/walls/files";
 import { nextToStart } from "@/lib/walls/logic";
 import { zipEntryNames, zipStored, MAX_BUNDLE_BYTES } from "@/lib/walls/zip";
@@ -45,7 +49,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 const ext = (name: string) => (name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).slice(0, 4).toUpperCase() : "FILE");
 
 /** A rendering: the picture large, its name, the version sent, a way to take it away. */
-function Rendering({ f, onOpen, noted = false }: { f: PageFile; onOpen?: () => void; noted?: boolean }) {
+function Rendering({ f, onOpen, mark }: { f: PageFile; onOpen?: () => void; mark?: Decision }) {
   const picture = f.view ?? f.thumb;
   return (
     <li className="dw-apv-tile">
@@ -58,7 +62,11 @@ function Rendering({ f, onOpen, noted = false }: { f: PageFile; onOpen?: () => v
           {/* eslint-disable-next-line @next/next/no-img-element -- a signed address that changes every hour */}
           <img src={picture} alt={f.name} loading="lazy" />
           {f.kind === "pdf" && <span className="dw-apv-tag">PDF</span>}
-          {noted && <span className="dw-apv-tag dw-apv-tag-noted">Commented</span>}
+          {mark && (
+            <span className="dw-apv-tag dw-apv-tag-mark" data-decision={mark}>
+              {mark === "approved" ? "Approved" : "To change"}
+            </span>
+          )}
         </button>
       ) : picture && f.open ? (
         <a className="dw-apv-shot" href={f.open} target="_blank" rel="noreferrer" aria-label={`Open ${f.name}`}>
@@ -145,13 +153,14 @@ function RoundFiles({
   round,
   code,
   onOpen,
-  notes,
+  marks,
 }: {
   round: PageRound;
   code: string;
   /** Given for the round being looked at: a picture opens large on the page. */
   onOpen?: (index: number) => void;
-  notes?: Readonly<Record<string, string>>;
+  /** What was said of each rendering: being decided now, or as the round was answered. */
+  marks?: Readonly<Record<string, Decision>>;
 }) {
   return (
     <>
@@ -169,7 +178,7 @@ function RoundFiles({
                 key={f.id}
                 f={f}
                 onOpen={onOpen && !f.gone && (f.view ?? f.thumb) ? () => onOpen(i) : undefined}
-                noted={!!notes?.[f.id]?.trim()}
+                mark={marks?.[f.id]}
               />
             ))}
           </ul>
@@ -182,12 +191,11 @@ function RoundFiles({
 }
 
 /**
- * ONE RENDERING, LARGE, over the page (Andre, 11 Dec: "se ele clicar pra ver
- * melhor o render… manter a possibilidade de aprovar, adicionar comentários, e
- * fazer dismiss"). The picture, the way to the next one, a comment for THIS
- * rendering, and the round's two answers — so nobody has to go back down the
- * page to answer what they are looking at. Closed by its button, by Escape, or
- * by a click beside the picture; what was written stays.
+ * ONE RENDERING, LARGE, over the page (Andre, 11 Dec). THE DEALER APPROVES
+ * IMAGE BY IMAGE: here the rendering is looked at, and said to be approved or
+ * to change, with a comment (required to ask for a change). Saying it moves on
+ * to the next one not yet looked at. Closed by its button, by Escape, or by a
+ * click beside the picture; what was said stays.
  */
 function Viewer({
   files,
@@ -196,12 +204,10 @@ function Viewer({
   onClose,
   notes,
   setNote,
+  marks,
+  onMark,
   answerable,
   guest,
-  busy,
-  canAsk,
-  onAnswer,
-  error,
 }: {
   files: PageFile[];
   index: number;
@@ -209,13 +215,10 @@ function Viewer({
   onClose: () => void;
   notes: Readonly<Record<string, string>>;
   setNote: (id: string, text: string) => void;
+  marks: Readonly<Record<string, Decision>>;
+  onMark: (id: string, decision: Decision) => void;
   answerable: boolean;
   guest: boolean;
-  busy: boolean;
-  /** There are words to send with a request for changes. */
-  canAsk: boolean;
-  onAnswer: (what: "approved" | "changes") => void;
-  error: string | null;
 }) {
   const f = files[index];
   const many = files.length > 1;
@@ -236,7 +239,9 @@ function Viewer({
   }, [go, onClose]);
   if (!f) return null;
   const picture = f.view ?? f.thumb;
-  const noted = notedCount(files, notes);
+  const state = reviewState(files, marks);
+  const mark = marks[f.id];
+  const hasNote = (notes[f.id] ?? "").trim() !== "";
   return (
     <div className="dw-apv-view" role="dialog" aria-modal="true" aria-label={f.name}>
       <header className="dw-apv-view-head">
@@ -276,40 +281,46 @@ function Viewer({
       </div>
       {answerable && (
         <footer className="dw-apv-view-panel">
-          <label className="dw-apv-label" htmlFor="dw-apv-note">
-            Comment on this rendering
-          </label>
+          <p className="dw-apv-view-ask">
+            <span className="dw-apv-label">{guest ? "Do you approve this rendering?" : "What did the dealer say of this rendering?"}</span>
+            <span className="dw-apv-meta">
+              {state.reviewed} of {state.total} reviewed
+            </span>
+          </p>
           <textarea
             id="dw-apv-note"
             className="field"
             rows={2}
             maxLength={1000}
             value={notes[f.id] ?? ""}
-            placeholder={guest ? "Optional: what you think of this one" : "Optional: what the dealer said of this one"}
+            aria-label="Comment on this rendering"
+            placeholder="Comment (needed to ask for a change)"
             onChange={(e) => setNote(f.id, e.target.value)}
           />
           <div className="dw-apv-buttons">
-            <button type="button" className="btn-primary dw-apv-btn" disabled={busy} onClick={() => onAnswer("approved")}>
-              {guest ? "Approve" : "Approved by the dealer"}
+            <button
+              type="button"
+              className="btn-primary dw-apv-btn"
+              aria-pressed={mark === "approved"}
+              onClick={() => onMark(f.id, "approved")}
+            >
+              {mark === "approved" ? "Approved ✓" : "Approve"}
             </button>
             <button
               type="button"
               className="btn-secondary dw-apv-btn"
-              disabled={busy || !canAsk}
-              onClick={() => onAnswer("changes")}
+              aria-pressed={mark === "changes"}
+              disabled={!hasNote}
+              onClick={() => onMark(f.id, "changes")}
             >
-              {guest ? "Request changes" : "Changes requested"}
+              {mark === "changes" ? "Needs changes ✓" : "Needs changes"}
             </button>
           </div>
-          {error && (
-            <p className="dw-error" role="alert">
-              {error}
-            </p>
-          )}
           <p className="t-hint">
-            The answer is for the whole round ({files.length} rendering{files.length === 1 ? "" : "s"})
-            {noted > 0 ? `, and goes with your comments on ${noted} of them.` : "."}
-            {!canAsk && " To request changes, write a comment first."}
+            {!hasNote && mark !== "approved"
+              ? "To ask for a change, write what should change first. "
+              : ""}
+            Nothing is sent yet: you send your answer once, after the last rendering.
           </p>
         </footer>
       )}
@@ -332,24 +343,31 @@ function Earlier({ round, code }: { round: PageRound; code: string }) {
           {open ? "Hide what was sent" : "See what was sent"}
         </button>
       )}
-      {open && <RoundFiles round={round} code={code} />}
+      {open && <RoundFiles round={round} code={code} marks={decided(round)} />}
     </li>
   );
 }
 
+/** How a round that was answered rendering by rendering stands, by file. */
+function decided(round: PageRound): Record<string, Decision> {
+  return Object.fromEntries(round.decisions.map((d) => [d.file_id, d.decision]));
+}
+
+type Draft = { marks: Record<string, Decision>; notes: Record<string, string> };
+
 export function ApprovalPage({ token, wallId }: { token?: string; wallId?: string }) {
   const [page, setPage] = useState<ApprovalPageData | null>(null);
   const [dead, setDead] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
   const [words, setWords] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<"approved" | "changes" | null>(null);
-  // What was written on each rendering while looking at it, by file; and which one is open large.
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  // What was said of each rendering so far, and which one is open large.
+  const [draft, setDraft] = useState<Draft>({ marks: {}, notes: {} });
   const [viewing, setViewing] = useState<number | null>(null);
-  const setNote = useCallback((id: string, text: string) => setNotes((n) => ({ ...n, [id]: text })), []);
   const closeViewer = useCallback(() => setViewing(null), []);
+  // A review of many renderings survives a reload of the tab (never another device).
+  const key = `dw-apv:${token ?? wallId ?? ""}`;
 
   const load = useCallback(async () => {
     const r = await post<{ page?: ApprovalPageData; error?: string }>(
@@ -358,54 +376,103 @@ export function ApprovalPage({ token, wallId }: { token?: string; wallId?: strin
     );
     if (r.page) setPage(r.page);
     else setDead(r.error ?? "The page could not be loaded.");
+    return r.page ?? null;
   }, [token, wallId]);
 
   useEffect(() => {
-    // Read once on arrival; the answer below reads again.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the page is fetched, then shown
-    void load();
-  }, [load]);
+    let stale = false;
+    // Read once on arrival: the page is fetched, then shown.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fetch's result is what is set
+    void load().then((p) => {
+      const waiting = p ? pageCurrent(p) : null;
+      if (stale || !waiting || waiting.answer !== null) return;
+      try {
+        const kept = JSON.parse(sessionStorage.getItem(key) ?? "null") as (Draft & { round?: number }) | null;
+        if (kept?.round === waiting.round_no) setDraft({ marks: kept.marks ?? {}, notes: kept.notes ?? {} });
+      } catch {
+        // A browser that keeps nothing: the review starts empty.
+      }
+    });
+    return () => {
+      stale = true;
+    };
+  }, [load, key]);
 
-  /** The team's way: the answer is recorded as on the step, and the same people are told. */
-  async function record(what: "approved" | "changes", said: string): Promise<void> {
-    // What an approval starts is read BEFORE it, as the step's own button does.
-    const detail = what === "approved" && page?.approval_step != null ? await fetchDetail(wallId!) : null;
-    const next = detail ? nextToStart(detail.steps, page!.approval_step!) : null;
-    await answerApproval(wallId!, what, said || null);
-    done(what);
+  const current = page ? pageCurrent(page) : null;
+  const files = current?.files.filter((f) => !f.gone) ?? [];
+
+  function change(next: Draft) {
+    setDraft(next);
     try {
-      if (what === "changes") await sendStepMail(wallId!, null, "changes");
-      else if (next !== null) await sendStepMail(wallId!, next, "turn");
-    } catch (e) {
-      throw new Error(`The answer is recorded, but the e-mail was not sent: ${e instanceof Error ? e.message : "unknown reason"}`);
+      sessionStorage.setItem(key, JSON.stringify({ ...next, round: current?.round_no }));
+    } catch {
+      // As above.
     }
+  }
+  const setNote = (id: string, text: string) => {
+    const notes = { ...draft.notes, [id]: text };
+    // A change asked with no words left is no longer asked.
+    const marks = { ...draft.marks };
+    if (marks[id] === "changes" && text.trim() === "") delete marks[id];
+    change({ marks, notes });
+  };
+  function onMark(id: string, decision: Decision) {
+    const next = { ...draft, marks: { ...draft.marks, [id]: decision } };
+    change(next);
+    // On to the next rendering not yet looked at; after the last, back to the page to send.
+    const after = reviewState(files, next.marks).next;
+    setViewing(after);
+    if (after === null) setTimeout(() => document.getElementById("dw-apv-answer")?.scrollIntoView({ behavior: "smooth" }), 50);
   }
 
   function done(what: "approved" | "changes") {
     setSaid(what);
-    setAsking(false);
     setWords("");
-    setNotes({});
     setViewing(null);
+    setDraft({ marks: {}, notes: {} });
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      // As above.
+    }
   }
 
-  async function answer(what: "approved" | "changes") {
-    if (busy) return;
-    // The comments written on the renderings go with the answer, each under its file's name.
-    const composed = composeWords(pageCurrent(page ?? { rounds: [] })?.files ?? [], notes, words);
-    if (what === "changes" && !composed) return;
+  /** Sends the round's answer: what follows from the renderings, or (`all`) every one approved at once. */
+  async function send(all = false) {
+    if (busy || !page || !current) return;
+    const marks = all ? Object.fromEntries(files.map((f) => [f.id, "approved" as const])) : draft.marks;
+    const what = reviewAnswer(files, marks);
+    if (!what) return;
+    const composed = composeWords(files, marks, draft.notes, words);
+    const decisions = reviewDecisions(files, marks, draft.notes);
     setBusy(true);
     setError(null);
-    if (token) {
-      const r = await post<{ ok?: boolean; error?: string }>("/api/walls/approval/answer", {
-        token,
-        answer: what,
-        words: composed || undefined,
-      });
-      if (r.ok) done(what);
-      else setError(r.error ?? "That did not go through. Try again.");
-    } else {
-      await record(what, composed).catch((e: unknown) => setError(e instanceof Error ? e.message : "That did not go through"));
+    try {
+      if (token) {
+        const r = await post<{ ok?: boolean; error?: string }>("/api/walls/approval/answer", {
+          token,
+          answer: what,
+          words: composed || undefined,
+          decisions,
+        });
+        if (!r.ok) throw new Error(r.error ?? "That did not go through. Try again.");
+        done(what);
+      } else {
+        // The team's way: recorded as on the step, and the same people are told.
+        // What an approval starts is read BEFORE it, as the step's own button does.
+        const detail = what === "approved" && page.approval_step != null ? await fetchDetail(wallId!) : null;
+        const next = detail ? nextToStart(detail.steps, page.approval_step!) : null;
+        await answerApprovalEach(wallId!, what, composed || null, decisions);
+        done(what);
+        try {
+          if (what === "changes") await sendStepMail(wallId!, null, "changes");
+          else if (next !== null) await sendStepMail(wallId!, next, "turn");
+        } catch (e) {
+          throw new Error(`The answer is recorded, but the e-mail was not sent: ${e instanceof Error ? e.message : "unknown reason"}`);
+        }
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That did not go through");
     }
     await load();
     setBusy(false);
@@ -433,11 +500,12 @@ export function ApprovalPage({ token, wallId }: { token?: string; wallId?: strin
     );
   }
 
-  const current = pageCurrent(page);
   const earlier = pageEarlier(page);
   const standing = pageStanding(page);
   const mine = canAnswer(page);
   const where = [page.wall.store_city, page.wall.store_state].filter(Boolean).join(", ");
+  const state = reviewState(files, draft.marks);
+  const guest = !!page.guest;
 
   return (
     <main className="dw-apv">
@@ -471,23 +539,42 @@ export function ApprovalPage({ token, wallId }: { token?: string; wallId?: strin
       <div className="dw-apv-band" data-tone={standing.tone} role="status">
         <p className="dw-apv-band-title">{standing.title}</p>
         <p className="dw-apv-band-sub">{standing.sub}</p>
+        {mine && files.length > 0 && (
+          <p className="dw-apv-band-how">
+            {guest
+              ? "Open each rendering and approve it, or say what should change. Then send your answer."
+              : "Open each rendering and say what the dealer answered. Then record the answer."}
+          </p>
+        )}
+        {mine && files.length > 0 && !state.done && (
+          <div>
+            <button type="button" className="btn-primary dw-apv-btn" onClick={() => setViewing(state.next ?? 0)}>
+              {state.reviewed === 0 ? "Start reviewing" : `Continue · ${state.reviewed} of ${state.total} reviewed`}
+            </button>
+          </div>
+        )}
       </div>
 
-      {current && <RoundFiles round={current} code={page.wall.code} onOpen={setViewing} notes={mine ? notes : undefined} />}
-      {current && viewing !== null && (
+      {current && (
+        <RoundFiles
+          round={current}
+          code={page.wall.code}
+          onOpen={(i) => setViewing(files.indexOf(current.files[i]))}
+          marks={mine ? draft.marks : decided(current)}
+        />
+      )}
+      {current && viewing !== null && viewing >= 0 && (
         <Viewer
-          files={current.files}
+          files={files}
           index={viewing}
           setIndex={setViewing}
           onClose={closeViewer}
-          notes={notes}
+          notes={draft.notes}
           setNote={setNote}
+          marks={draft.marks}
+          onMark={onMark}
           answerable={mine}
-          guest={!!page.guest}
-          busy={busy}
-          canAsk={composeWords(current.files, notes, words) !== ""}
-          onAnswer={(what) => void answer(what)}
-          error={error}
+          guest={guest}
         />
       )}
 
@@ -504,58 +591,48 @@ export function ApprovalPage({ token, wallId }: { token?: string; wallId?: strin
       )}
 
       {mine && current && (
-        <section className="dw-apv-answer" aria-label={page.guest ? "Your answer" : "The dealer's answer"}>
+        <section id="dw-apv-answer" className="dw-apv-answer" aria-label={guest ? "Your answer" : "The dealer's answer"}>
           <h2 className="dw-apv-h2 dw-apv-h2-plain">
-            {page.guest ? `Your answer for round ${current.round_no}` : `The dealer's answer to round ${current.round_no}`}
+            {guest ? `Your answer for round ${current.round_no}` : `The dealer's answer to round ${current.round_no}`}
           </h2>
-          <div className="dw-apv-buttons">
-            <button type="button" className="btn-primary dw-apv-btn" disabled={busy || asking} onClick={() => void answer("approved")}>
-              {page.guest ? "Approve" : "Approved by the dealer"}
-            </button>
-            <button type="button" className="btn-secondary dw-apv-btn" disabled={busy} aria-expanded={asking} onClick={() => setAsking(!asking)}>
-              {page.guest ? "Request changes" : "Changes requested…"}
-            </button>
-          </div>
-          {asking && (
+          <p className="dw-apv-review" data-done={state.done ? "true" : undefined}>
+            {reviewSentence(files, draft.marks)}
+          </p>
+          {state.done && (
             <div className="dw-apv-words">
               <label className="dw-apv-label" htmlFor="dw-apv-words">
-                {page.guest
-                  ? "What should change? The design team reads exactly this."
-                  : "What the dealer asked to change, in the dealer's words."}
+                Anything about the round as a whole? (optional)
               </label>
               <textarea
                 id="dw-apv-words"
                 className="field"
-                rows={4}
-                maxLength={4000}
+                rows={3}
+                maxLength={2000}
                 value={words}
-                placeholder="Write what you want changed"
                 onChange={(e) => setWords(e.target.value)}
               />
-              <div>
-                <button
-                  type="button"
-                  className="btn-primary dw-apv-btn dw-apv-btn-ask"
-                  disabled={busy || composeWords(current.files, notes, words) === ""}
-                  onClick={() => void answer("changes")}
-                >
-                  {page.guest ? "Send request" : "Record the request"}
-                </button>
-              </div>
             </div>
           )}
+          <div className="dw-apv-buttons">
+            <button
+              type="button"
+              className={`btn-primary dw-apv-btn${state.done && state.changes > 0 ? " dw-apv-btn-ask" : ""}`}
+              disabled={busy || !state.done}
+              onClick={() => void send()}
+            >
+              {guest ? "Send my answer" : "Record the answer"}
+            </button>
+            {state.changes === 0 && !state.done && (
+              <button type="button" className="btn-secondary dw-apv-btn" disabled={busy} onClick={() => void send(true)}>
+                Approve all {files.length} renderings
+              </button>
+            )}
+          </div>
           {error && (
             <p className="dw-error" role="alert">
               {error}
             </p>
           )}
-          <p className="t-hint">
-            One answer covers the whole round, and is recorded in your name. Open a rendering to look at it large and
-            comment on it
-            {notedCount(current.files, notes) > 0
-              ? `: your comments on ${notedCount(current.files, notes)} of them go with the answer.`
-              : "."}
-          </p>
         </section>
       )}
       {!mine && error && (

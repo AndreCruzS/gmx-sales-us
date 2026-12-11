@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(52);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated, service_role;
@@ -204,10 +204,36 @@ reset role;
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select is(wall_approval_send(pg_temp.w()), 2, 'round 2 goes out');
 reset role;
+-- Rendering by rendering (the dealer approves image by image).
 select tests.clear_auth();
 set role service_role;
+select throws_ok(
+  $$ select wall_approval_guest_answer(pg_temp.h('dana-1'), 'approved', null,
+       '[{"file_id": "fd770000-0000-0000-0000-000000000002", "decision": "approved"}]') $$,
+  '23514', 'A decision is approved or changes, on a rendering of this round',
+  'a decision is only about a rendering the round sent');
+select throws_ok(
+  $$ select wall_approval_guest_answer(pg_temp.h('dana-1'), 'approved', null,
+       '[{"file_id": "fd770000-0000-0000-0000-000000000001", "decision": "maybe"}]') $$,
+  '23514', null, 'and is approved or changes');
+select throws_ok(
+  $$ select wall_approval_guest_answer(pg_temp.h('dana-1'), 'approved', null,
+       '[{"file_id": "fd770000-0000-0000-0000-000000000001", "decision": "changes", "note": "Darker"}]') $$,
+  '23514', 'A round with a rendering to change is not approved',
+  'a round with a rendering to change is not approved');
 select is(
-  wall_approval_guest_answer(pg_temp.h('dana-1'), 'approved', null) ->> 'round', '2', 'the guest approves round 2');
+  wall_approval_guest_answer(pg_temp.h('dana-1'), 'approved', 'Front wall.png (approved): Love it',
+    '[{"file_id": "fd770000-0000-0000-0000-000000000001", "decision": "approved", "note": " Love it "}]') ->> 'round',
+  '2', 'the guest approves round 2, rendering by rendering');
+reset role;
+select is(
+  (select decisions from wall_approval_rounds where wall_id = pg_temp.w() and round_no = 2),
+  '[{"file_id": "fd770000-0000-0000-0000-000000000001", "decision": "approved", "note": "Love it"}]'::jsonb,
+  'the round keeps what was said of each rendering');
+select tests.authenticate_as('david@installer.test', 'gmx-us');
+select throws_ok(
+  $$ select wall_approval_answer_each(pg_temp.w(), 'approved', null, '[]') $$,
+  '42501', 'This step is with somebody else', 'on the team, only whoever has Dealer Approval answers so');
 reset role;
 select is(pg_temp.three(), 'CCCI', 'Dealer Approval is closed and the next step starts');
 select is(

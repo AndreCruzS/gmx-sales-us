@@ -187,3 +187,20 @@ or has light ones of its own.
   picture), previous and next, a comment for that rendering, and the round's two answers. Comments
   written on renderings go into the answer's words, each under its file's name, then the general
   words; an approval may carry comments. Still one answer per round, no new table.
+
+## The dealer approves image by image (Andre, 11 Dec, after seeing the viewer)
+
+Andre asked how a dealer would know to approve "por imagem, dentro da imagem", and chose it over
+one answer for the round. So the earlier non-goal is reversed:
+
+- In the large view each rendering is said to be **Approved** or **Needs changes** (a comment is
+  required to ask for a change); saying it moves to the next rendering not yet looked at. Each
+  thumbnail carries its mark; the page says "N of M reviewed" and has "Start reviewing / Continue".
+- Nothing is sent until every rendering was looked at. Then ONE button sends the round's answer:
+  all approved approves the round; one to change makes it a request for changes. "Approve all N
+  renderings" is the shortcut while nothing is marked to change.
+- The round keeps what was said of each rendering (`wall_approval_rounds.decisions`), checked by
+  the database against the round's own files; the words the team reads are put together from the
+  comments, each under its file's name. The team records the dealer's answer the same way
+  (`wall_approval_answer_each`); `wall_approval_answer` is unchanged for the step's own buttons.
+- A review in progress survives a reload of the tab (session storage), never another device.

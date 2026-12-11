@@ -50,7 +50,11 @@ alter table public.wall_approval_guests enable row level security;
 
 alter table public.wall_approval_rounds
   add column answered_guest uuid references public.wall_approval_guests (id) on delete set null,
-  add column answered_name  text check (answered_name is null or char_length(answered_name) between 1 and 120);
+  add column answered_name  text check (answered_name is null or char_length(answered_name) between 1 and 120),
+  -- WHAT WAS SAID OF EACH RENDERING (Andre, 11 Dec: the dealer approves image
+  -- by image): [{file_id, decision: approved|changes, note}]. The round's
+  -- answer follows from them: one "changes" and the round is changes.
+  add column decisions      jsonb not null default '[]'::jsonb check (jsonb_typeof(decisions) = 'array');
 
 -- ── The answer, one body with two ways in ────────────────────────────────────
 
@@ -58,7 +62,8 @@ alter table public.wall_approval_rounds
 -- answered handed in: a member (p_me), or a guest (p_guest and their name).
 -- The caller has locked the project and decided the person may answer.
 create function private.wall_approval_answer_do(
-  w public.walls, p_answer text, p_words text, p_me uuid, p_guest uuid, p_guest_name text)
+  w public.walls, p_answer text, p_words text, p_me uuid, p_guest uuid, p_guest_name text,
+  p_decisions jsonb default null)
 returns int
 language plpgsql
 security definer
@@ -74,6 +79,7 @@ declare
   v_words  text := nullif(btrim(coalesce(p_words, '')), '');
   v_by     jsonb := case when p_guest is null then '{}'::jsonb
                          else jsonb_build_object('guest', p_guest_name) end;
+  v_dec    jsonb := coalesce(p_decisions, '[]'::jsonb);
 begin
   v_no := private.wall_step_no(w.org_id, 'renderings');
   v_ap := private.wall_step_no(w.org_id, 'approval');
@@ -118,9 +124,32 @@ begin
     returning * into r;
   end if;
 
+  -- What was said of each rendering: only of renderings THIS round sent, each
+  -- approved or to change, and never a "changes" inside an approval.
+  if jsonb_typeof(v_dec) <> 'array' or jsonb_array_length(v_dec) > 500 then
+    raise exception 'The decisions are a list, one a rendering' using errcode = '23514';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_dec) dc
+     where jsonb_typeof(dc) <> 'object'
+        or dc ->> 'decision' is null or dc ->> 'decision' not in ('approved', 'changes')
+        or char_length(coalesce(dc ->> 'note', '')) > 1000
+        or not exists (select 1 from jsonb_array_elements(r.files) f where f ->> 'file_id' = dc ->> 'file_id')
+  ) then
+    raise exception 'A decision is approved or changes, on a rendering of this round' using errcode = '23514';
+  end if;
+  if p_answer = 'approved' and exists (
+    select 1 from jsonb_array_elements(v_dec) dc where dc ->> 'decision' = 'changes') then
+    raise exception 'A round with a rendering to change is not approved' using errcode = '23514';
+  end if;
+
   update public.wall_approval_rounds
      set answer = p_answer, answered_at = now(), answered_by = p_me,
-         answered_guest = p_guest, answered_name = p_guest_name, words = v_words
+         answered_guest = p_guest, answered_name = p_guest_name, words = v_words,
+         decisions = (select coalesce(jsonb_agg(jsonb_build_object(
+                        'file_id', dc ->> 'file_id', 'decision', dc ->> 'decision',
+                        'note', nullif(btrim(coalesce(dc ->> 'note', '')), ''))), '[]'::jsonb)
+                        from jsonb_array_elements(v_dec) dc)
    where id = r.id;
 
   if p_answer = 'approved' then
@@ -155,11 +184,25 @@ begin
   return r.round_no;
 end;
 $$;
-revoke all on function private.wall_approval_answer_do(public.walls, text, text, uuid, uuid, text)
+revoke all on function private.wall_approval_answer_do(public.walls, text, text, uuid, uuid, text, jsonb)
   from public, anon, authenticated;
 
 -- The member's way in: as it was.
 create or replace function public.wall_approval_answer(p_wall_id uuid, p_answer text, p_words text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.wall_approval_answer_each(p_wall_id, p_answer, p_words, null);
+end;
+$$;
+
+-- The same, said rendering by rendering (the approval page): what was decided
+-- of each goes with the round's answer.
+create function public.wall_approval_answer_each(
+  p_wall_id uuid, p_answer text, p_words text default null, p_decisions jsonb default null)
 returns void
 language plpgsql
 security definer
@@ -180,9 +223,11 @@ begin
   if not private.wall_step_mine(w.id, v_ap) then
     raise exception 'This step is with somebody else' using errcode = '42501';
   end if;
-  perform private.wall_approval_answer_do(w, p_answer, p_words, private.active_membership_id(), null, null);
+  perform private.wall_approval_answer_do(w, p_answer, p_words, private.active_membership_id(), null, null, p_decisions);
 end;
 $$;
+revoke all on function public.wall_approval_answer_each(uuid, text, text, jsonb) from public, anon;
+grant execute on function public.wall_approval_answer_each(uuid, text, text, jsonb) to authenticated;
 
 -- ── The team's side: who is invited ──────────────────────────────────────────
 
@@ -399,7 +444,7 @@ as $$
                'round_no', r.round_no, 'sent_at', r.sent_at,
                'sent_name', (select u.full_name from public.memberships m
                                join public.users u on u.id = m.user_id where m.id = r.sent_by),
-               'files', r.files, 'brought_over', r.brought_over,
+               'files', r.files, 'decisions', r.decisions, 'brought_over', r.brought_over,
                'answer', r.answer, 'answered_at', r.answered_at, 'words', r.words,
                'answered_name', coalesce(r.answered_name,
                  (select u.full_name from public.memberships m
@@ -467,7 +512,8 @@ $$;
 
 -- By the link: the answer of somebody invited to answer. The first answer
 -- wins; a second is told the round was already answered.
-create function public.wall_approval_guest_answer(p_token_hash text, p_answer text, p_words text default null)
+create function public.wall_approval_guest_answer(
+  p_token_hash text, p_answer text, p_words text default null, p_decisions jsonb default null)
 returns jsonb
 language plpgsql
 security definer
@@ -499,7 +545,7 @@ begin
     raise exception 'This project is closed' using errcode = '23514';
   end if;
   perform set_config('walls.wall', w.id::text, true);
-  v_round := private.wall_approval_answer_do(w, p_answer, p_words, null, g.id, g.name);
+  v_round := private.wall_approval_answer_do(w, p_answer, p_words, null, g.id, g.name, p_decisions);
   return jsonb_build_object('round', v_round, 'wall_id', w.id, 'org_id', w.org_id,
                             'guest_id', g.id, 'guest_name', g.name);
 end;
@@ -537,7 +583,7 @@ revoke all on function
   public.wall_approval_guest_save(uuid, text, text, text), public.wall_approval_guest_remove(uuid),
   public.wall_approval_guest_link(uuid, text), public.wall_approval_guest_mailed(uuid, text),
   public.wall_approval_guests(uuid), public.wall_approval_view(uuid), public.wall_approval_guest_peek(text),
-  public.wall_approval_guest_answer(text, text, text), public.wall_step_audience(uuid, int)
+  public.wall_approval_guest_answer(text, text, text, jsonb), public.wall_step_audience(uuid, int)
   from public, anon, authenticated;
 grant execute on function
   public.wall_approval_guest_save(uuid, text, text, text), public.wall_approval_guest_remove(uuid),
@@ -546,6 +592,6 @@ grant execute on function
   to authenticated;
 -- The guest's side and the audience: the server's own key, nobody else.
 grant execute on function
-  public.wall_approval_guest_peek(text), public.wall_approval_guest_answer(text, text, text),
+  public.wall_approval_guest_peek(text), public.wall_approval_guest_answer(text, text, text, jsonb),
   public.wall_step_audience(uuid, int)
   to service_role;
