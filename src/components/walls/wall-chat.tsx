@@ -26,6 +26,7 @@ import {
 import { CHAT_PAGE, fetchChat, fetchChatSeen, markChatRead, reactChat, sendChat } from "@/lib/walls/chat-data";
 import { onChatMessage, refreshChatInbox, setOpenChat, useChatInbox } from "@/lib/walls/chat-inbox";
 import { personName } from "@/lib/walls/events";
+import { askChatPush, pushState, refreshPush, turnPushOff, turnPushOn, type PushState } from "@/lib/walls/push-client";
 import { applyMention, mentionMatches, mentionQuery, splitMentions } from "@/lib/walls/mentions";
 import { useWallShell } from "./wall-context";
 
@@ -58,7 +59,7 @@ export function WallChatButton({ wallId, open, onToggle }: { wallId: string; ope
       aria-label={n > 0 ? `Chat, ${n} new` : "Chat"}
       onClick={onToggle}
     >
-      <ChatIcon />
+      <ChatIcon size={20} />
       Chat
       {n > 0 && (
         <span className="dw-chat-n" data-called={(mine?.mentions ?? 0) > 0 || undefined}>
@@ -359,6 +360,8 @@ export function WallChatPanel({
     try {
       const m = await sendChat(wallId, text, mentionedIds(text, people, me));
       setMessages((list) => mergeMessage(list, m));
+      // The people called are told on the devices they turned on.
+      if (m.mentions.length > 0) askChatPush(m.id);
       setBody("");
       setAt(null);
       lastTyped.current = 0;
@@ -394,6 +397,35 @@ export function WallChatPanel({
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void send();
+    }
+  }
+
+  // ── Notifications on this device ──────────────────────────────────────────
+  const [push, setPush] = useState<PushState>("unsupported");
+  const [pushBusy, setPushBusy] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void pushState()
+      .then((st) => {
+        if (gone) return;
+        setPush(st);
+        if (st === "on") void refreshPush().catch(() => {});
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, []);
+  async function togglePush() {
+    if (pushBusy) return;
+    setPushBusy(true);
+    setError(null);
+    try {
+      setPush(push === "on" ? await turnPushOff() : await turnPushOn());
+    } catch {
+      setError("Notifications could not be changed on this device");
+    } finally {
+      setPushBusy(false);
     }
   }
 
@@ -444,6 +476,23 @@ export function WallChatPanel({
           ✕
         </button>
       </header>
+
+      {push !== "unsupported" && (
+        <p className="dw-chat-push" data-state={push}>
+          {push === "blocked" ? (
+            "Notifications are blocked for this site in the browser's settings."
+          ) : (
+            <>
+              {push === "on"
+                ? "This device notifies you when someone mentions you."
+                : "Get a notification on this device when someone mentions you."}{" "}
+              <button type="button" className="dw-link" disabled={pushBusy} onClick={() => void togglePush()}>
+                {push === "on" ? "Turn off" : "Turn on"}
+              </button>
+            </>
+          )}
+        </p>
+      )}
 
       <div className="dw-chat-list" ref={listRef} onScroll={onScroll} aria-live="polite">
         {state === "loading" && <p className="t-hint dw-chat-empty">Loading…</p>}

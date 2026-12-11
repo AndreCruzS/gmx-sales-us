@@ -61,3 +61,43 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// A NOTIFICATION ON THE DEVICE when somebody calls this person in a Display
+// Walls chat (Andre, 11 Dec 2026). The server sends { title, body, url, tag };
+// pressing the notification brings Maximo to the project with the chat open,
+// in a window already open if there is one.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const title = typeof data.title === "string" && data.title ? data.title : "Maximo Channel";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === "string" ? data.body : "",
+      tag: typeof data.tag === "string" ? data.tag : undefined,
+      renotify: typeof data.tag === "string",
+      icon: "/apple-touch-icon.png",
+      badge: "/apple-touch-icon.png",
+      data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/walls" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/walls", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (wins) => {
+      const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+      if (win) {
+        await win.focus();
+        if ("navigate" in win) await win.navigate(target).catch(() => self.clients.openWindow(target));
+        return;
+      }
+      await self.clients.openWindow(target);
+    }),
+  );
+});
