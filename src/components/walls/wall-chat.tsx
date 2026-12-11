@@ -15,13 +15,15 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   CHAT_REACTIONS,
   chatRows,
+  chatTick,
   mentionedIds,
   mergeMessage,
   reactionChips,
   typingLabel,
   type ChatMessage,
+  type ChatSeen,
 } from "@/lib/walls/chat";
-import { CHAT_PAGE, fetchChat, markChatRead, reactChat, sendChat } from "@/lib/walls/chat-data";
+import { CHAT_PAGE, fetchChat, fetchChatSeen, markChatRead, reactChat, sendChat } from "@/lib/walls/chat-data";
 import { onChatMessage, refreshChatInbox, setOpenChat, useChatInbox } from "@/lib/walls/chat-inbox";
 import { personName } from "@/lib/walls/events";
 import { applyMention, mentionMatches, mentionQuery, splitMentions } from "@/lib/walls/mentions";
@@ -94,6 +96,30 @@ export function WallChatPanel({
   const [error, setError] = useState<string | null>(null);
 
   // ── Loading, and telling the app this chat is being read ──────────────────
+  // How far the others have read: the checks on my messages. Asked
+  // when the panel opens and again whenever somebody says they have read.
+  const [seen, setSeen] = useState<ChatSeen[]>([]);
+  const seenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadSeenSoon = useCallback(() => {
+    if (seenTimer.current) clearTimeout(seenTimer.current);
+    seenTimer.current = setTimeout(() => {
+      void fetchChatSeen(wallId)
+        .then(setSeen)
+        .catch(() => {});
+    }, 300);
+  }, [wallId]);
+  useEffect(
+    () => () => {
+      if (seenTimer.current) clearTimeout(seenTimer.current);
+    },
+    [],
+  );
+  // Telling the others I have read, on the project's private topic.
+  const tellRead = useCallback(() => {
+    if (topicReady.current && topic.current && me)
+      void topic.current.send({ type: "broadcast", event: "read", payload: { id: me } });
+  }, [me]);
+
   // `tries` is bumped by "Try again".
   const firstRead = useRef<string | null | undefined>(undefined);
   const [tries, setTries] = useState(0);
@@ -107,6 +133,8 @@ export function WallChatPanel({
     fetchChat(wallId)
       .then(async (list) => {
         const read = await markChatRead(wallId);
+        tellRead();
+        loadSeenSoon();
         if (firstRead.current === undefined) firstRead.current = read;
         if (stale) return;
         setMessages((old) => old.reduce((acc, m) => mergeMessage(acc, m), list));
@@ -123,7 +151,7 @@ export function WallChatPanel({
       stale = true;
       setOpenChat(null);
     };
-  }, [wallId, tries]);
+  }, [wallId, tries, tellRead, loadSeenSoon]);
 
   // Reading is told once per burst of messages, and only with the page in sight.
   const readTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,10 +160,13 @@ export function WallChatPanel({
     if (readTimer.current) clearTimeout(readTimer.current);
     readTimer.current = setTimeout(() => {
       void markChatRead(wallId)
-        .then(refreshChatInbox)
+        .then(() => {
+          tellRead();
+          return refreshChatInbox();
+        })
         .catch(() => {});
     }, 400);
-  }, [wallId]);
+  }, [wallId, tellRead]);
   useEffect(
     () => () => {
       if (readTimer.current) clearTimeout(readTimer.current);
@@ -196,8 +227,12 @@ export function WallChatPanel({
           if (!p?.id || p.id === me) return;
           setTyping((t) => ({ ...t, [p.id!]: { name: String(p.name ?? ""), until: Date.now() + TYPING_FOR_MS } }));
         })
+        .on("broadcast", { event: "read" }, () => loadSeenSoon())
         .subscribe((status) => {
           topicReady.current = status === "SUBSCRIBED";
+          // The panel was open before the topic was: say now that I am reading.
+          if (topicReady.current && me && document.visibilityState === "visible")
+            void ch?.send({ type: "broadcast", event: "read", payload: { id: me } });
         });
       topic.current = ch;
     });
@@ -207,7 +242,7 @@ export function WallChatPanel({
       topic.current = null;
       if (ch) leaving.set(name, supabase.removeChannel(ch).catch(() => {}));
     };
-  }, [wallId, me]);
+  }, [wallId, me, loadSeenSoon]);
 
   // Somebody who stopped typing is forgotten.
   const anyTyping = Object.keys(typing).length > 0;
@@ -394,6 +429,9 @@ export function WallChatPanel({
   const typingNow = typingLabel(Object.values(typing).map((t) => t.name));
 
   return (
+    <>
+    {/* Pressing anywhere outside the panel closes it (Andre, 11 Dec). */}
+    <div className="dw-chat-shade" aria-hidden="true" onClick={onClose} />
     <aside className="dw-chat" aria-label="Chat">
       <header className="dw-chat-head">
         <div>
@@ -447,6 +485,7 @@ export function WallChatPanel({
             );
           const m = row.message;
           const chips = reactionChips(m.reactions, me, people);
+          const tick = row.mine ? chatTick(m, seen, me, people) : null;
           return (
             <div key={row.key} className="dw-chat-msg" data-mine={row.mine || undefined} data-head={row.head || undefined}>
               {row.head && (
@@ -465,6 +504,11 @@ export function WallChatPanel({
                     ) : (
                       piece.text
                     ),
+                  )}
+                  {tick && (
+                    <span className="dw-chat-tick" data-state={tick.state} title={tick.label} aria-label={tick.label}>
+                      {tick.state === "sent" ? "✓" : "✓✓"}
+                    </span>
                   )}
                 </p>
                 <button
@@ -581,5 +625,6 @@ export function WallChatPanel({
         </button>
       </form>
     </aside>
+    </>
   );
 }

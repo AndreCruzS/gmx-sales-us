@@ -163,3 +163,40 @@ export function unreadTotals(rows: readonly ChatUnread[]): { unread: number; men
     { unread: 0, mentions: 0 },
   );
 }
+
+/** How far somebody else has read a project's chat (wall_chat_seen). */
+export interface ChatSeen {
+  membership_id: string;
+  last_read_at: string;
+}
+
+export interface ChatTick {
+  /** sent: nobody has read it yet · seen: somebody has · all: everybody has. */
+  state: "sent" | "seen" | "all";
+  /** For the hover: "Seen by Alex, Kelcy", or "Sent". */
+  label: string;
+}
+
+/**
+ * The check on one of MY messages (Andre, 11 Dec): one check when it is sent,
+ * two when somebody has read it, two in yellow when EVERYBODY has. Everybody
+ * is whoever takes part in this project's chat (has opened it at least once)
+ * plus whoever the message calls: the whole module would never all read it.
+ */
+export function chatTick(
+  m: ChatMessage,
+  seen: readonly ChatSeen[],
+  me: string | null,
+  people: readonly WallPerson[],
+): ChatTick {
+  const at = new Date(m.created_at).getTime();
+  const others = seen.filter((s) => s.membership_id !== me);
+  const readers = others.filter((s) => new Date(s.last_read_at).getTime() >= at).map((s) => s.membership_id);
+  if (readers.length === 0) return { state: "sent", label: "Sent" };
+  const due = new Set([...others.map((s) => s.membership_id), ...m.mentions.filter((id) => id !== me)]);
+  const all = [...due].every((id) => readers.includes(id));
+  const names = readers
+    .map((id) => people.find((p) => p.membership_id === id)?.full_name?.trim().split(/\s+/)[0] || "Someone")
+    .sort((a, b) => a.localeCompare(b));
+  return { state: all ? "all" : "seen", label: `Seen by ${all ? "everyone: " : ""}${names.join(", ")}` };
+}

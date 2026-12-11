@@ -5,7 +5,7 @@
 // clocks the message itself.
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { ChatMessage, ChatUnread } from "./chat";
+import type { ChatMessage, ChatSeen, ChatUnread } from "./chat";
 
 function db() {
   return getSupabaseBrowserClient();
@@ -73,4 +73,9 @@ export async function markChatRead(wallId: string): Promise<string | null> {
 
 export async function fetchChatUnread(): Promise<ChatUnread[]> {
   return (must(await db().rpc("wall_chat_unread")) ?? []) as ChatUnread[];
+}
+
+/** How far the OTHERS have read this project's chat. */
+export async function fetchChatSeen(wallId: string): Promise<ChatSeen[]> {
+  return (must(await db().rpc("wall_chat_seen", { p_wall_id: wallId })) ?? []) as ChatSeen[];
 }

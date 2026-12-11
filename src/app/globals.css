@@ -12023,6 +12023,14 @@ textarea.pkd-select {
   font-weight: 600;
 }
 
+/* Behind the panel: pressing it closes the chat. A breath of ink, so the page
+   reads as set aside while the talk is open. */
+.dw-chat-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(43, 42, 42, 0.12);
+}
 .dw-chat {
   position: fixed;
   inset: 0;
@@ -12261,6 +12269,21 @@ textarea.pkd-select {
 }
 .dw-chat-picker button:hover {
   background: var(--wash);
+}
+/* The check on my own message: one when sent, two when somebody has read it,
+   two in the highlighter's yellow when everybody has. It sits on the dark
+   bubble, where the yellow is legible (it never is on paper). */
+.dw-chat-tick {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: var(--text-sm);
+  letter-spacing: -0.28em;
+  vertical-align: baseline;
+  color: color-mix(in srgb, var(--paper) 60%, transparent);
+  user-select: none;
+}
+.dw-chat-tick[data-state="all"] {
+  color: var(--signal);
 }
 .dw-chat-chips {
   display: flex;
