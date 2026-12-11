@@ -432,6 +432,14 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
     case "step_note_set": {
       // The note is on the step; the history says only that it was touched.
       const did = p.has === false ? "cleared" : p.had === true ? "changed" : "wrote";
+      // Since 11 Dec a step keeps a list of signed notes ("one"); before, a single one.
+      if (p.one === true) {
+        return p.has === false
+          ? `${who} removed a note from ${step}`
+          : p.had === true
+            ? `${who} changed a note of ${step}`
+            : `${who} added a note to ${step}`;
+      }
       return `${who} ${did} the notes of ${step}`;
     }
     case "step_due_set": {

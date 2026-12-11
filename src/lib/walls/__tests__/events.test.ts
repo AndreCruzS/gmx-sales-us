@@ -783,5 +783,11 @@ describe("a step's note", () => {
     expect(says({ had: true, has: true })).toBe("Alex Mattos changed the notes of 2 · Surfaces & Measurements");
     expect(says({ had: true, has: false })).toBe("Alex Mattos cleared the notes of 2 · Surfaces & Measurements");
   });
+
+  it("since notes are signed, says one was added, changed or removed", () => {
+    expect(says({ had: false, has: true, one: true })).toBe("Alex Mattos added a note to 2 · Surfaces & Measurements");
+    expect(says({ had: true, has: true, one: true })).toBe("Alex Mattos changed a note of 2 · Surfaces & Measurements");
+    expect(says({ had: true, has: false, one: true })).toBe("Alex Mattos removed a note from 2 · Surfaces & Measurements");
+  });
 });
 

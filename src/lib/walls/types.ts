@@ -386,3 +386,16 @@ export interface WallAccountHit {
 }
 
 export type StepAction = "complete" | "skip" | "reopen" | "start" | "assign";
+
+/** One note of a step: signed, and changed only by who wrote it. */
+export interface WallStepNote {
+  id: string;
+  wall_id: string;
+  step_no: number;
+  /** Null only on a note brought over whose writer nobody recorded. */
+  author_id: string | null;
+  body: string;
+  /** When its author last changed it; null while it is as first written. */
+  edited_at: string | null;
+  created_at: string;
+}

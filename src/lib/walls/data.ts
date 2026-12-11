@@ -41,6 +41,7 @@ import type {
   WallServiceProvider,
   WallServiceStatus,
   WallStepDef,
+  WallStepNote,
   WallSurface,
   WallTeam,
 } from "./types";
@@ -680,9 +681,31 @@ export async function deleteWallFolder(folderId: string, docs: number, folders: 
   await dropObjects(paths ?? []).catch(() => undefined);
 }
 
-/** Writes, changes or (with nothing in it) clears a step's note. */
-export async function setStepNote(wallId: string, stepNo: number, note: string): Promise<void> {
-  must(await db().rpc("wall_step_note_set", { p_wall_id: wallId, p_step_no: stepNo, p_note: note }));
+/** A project's step notes, oldest first: each signed by who wrote it. */
+export async function fetchStepNotes(wallId: string): Promise<WallStepNote[]> {
+  return must(
+    await db()
+      .from("wall_step_notes")
+      .select("id, wall_id, step_no, author_id, body, edited_at, created_at")
+      .eq("wall_id", wallId)
+      .order("created_at")
+      .limit(2000),
+  ) as WallStepNote[];
+}
+
+/** Adds a note to a step, signed by the session. */
+export async function addStepNote(wallId: string, stepNo: number, note: string): Promise<void> {
+  must(await db().rpc("wall_step_note_add", { p_wall_id: wallId, p_step_no: stepNo, p_note: note }));
+}
+
+/** Its author changes a note. */
+export async function editStepNote(noteId: string, note: string): Promise<void> {
+  must(await db().rpc("wall_step_note_edit", { p_note_id: noteId, p_note: note }));
+}
+
+/** Its author removes a note. */
+export async function removeStepNote(noteId: string): Promise<void> {
+  must(await db().rpc("wall_step_note_remove", { p_note_id: noteId }));
 }
 
 // ── Marketing's checklist ────────────────────────────────────────────────────

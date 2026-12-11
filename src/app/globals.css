@@ -9379,6 +9379,35 @@ textarea.pkd-select {
   cursor: pointer;
 }
 
+/* The notes of a step, each signed as a comment is: who, when, then the words. */
+.dw-step-note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 70ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-step-note-list .dw-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.dw-step-note-edited {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.dw-step-notes .dw-notes {
+  max-width: 70ch;
+}
+.dw-step-notes-do .dw-link.dw-step-note-remove {
+  margin-left: auto;
+  color: var(--terra-deep);
+}
+
 /* A step's own fields, above its drawers: a name, the control, one quiet line. */
 .dw-own {
   display: flex;

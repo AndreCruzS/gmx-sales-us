@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   deleteWall,
   fetchComments,
+  fetchStepNotes,
   fetchDetail,
   fetchEvents,
   finishWall,
@@ -32,7 +33,7 @@ import { deleteTyped, deleteWarning } from "@/lib/walls/delete";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
 import { canFinish, deadlineStanding, installationOpen, isNewWall, readyToFinish } from "@/lib/walls/logic";
-import type { WallComment, WallDetail, WallEvent } from "@/lib/walls/types";
+import type { WallComment, WallDetail, WallEvent, WallStepNote } from "@/lib/walls/types";
 import { WallChatButton, WallChatPanel } from "./wall-chat";
 import { WallApproved, WallChangesAsked, WallRounds, WallSent } from "./wall-approval";
 import { useWallShell, WallOnProject } from "./wall-context";
@@ -59,15 +60,16 @@ import { WallTakeoffFields } from "./wall-takeoff";
 // own fields, and are not given a second one.
 const STEPS_WITH_NOTES = new Set(["renderings", "approval", "marketing", "takeoff", "signage"]);
 
-type Loaded = { detail: WallDetail | null; events: WallEvent[]; comments: WallComment[] };
+type Loaded = { detail: WallDetail | null; events: WallEvent[]; comments: WallComment[]; notes: WallStepNote[] };
 
 async function fetchAll(id: string): Promise<Loaded> {
-  const [detail, events, comments] = await Promise.all([
+  const [detail, events, comments, notes] = await Promise.all([
     fetchDetail(id),
     fetchEvents(id),
     fetchComments(id),
+    fetchStepNotes(id),
   ]);
-  return { detail, events, comments };
+  return { detail, events, comments, notes };
 }
 
 export function WallProject({ id }: { id: string }) {
@@ -447,8 +449,10 @@ export function WallProject({ id }: { id: string }) {
                 <WallStepNotes
                   key={`notes-${wall.id}-${step.step_no}`}
                   wallId={wall.id}
-                  step={step}
-                  canWrite={!lockedFor(wall, def.key) && mineStep(access, def)}
+                  stepNo={step.step_no}
+                  notes={data.notes.filter((n) => n.step_no === step.step_no)}
+                  canAdd={!lockedFor(wall, def.key) && mineStep(access, def)}
+                  locked={lockedFor(wall, def.key)}
                   onChanged={refresh}
                 />
               )}

@@ -1,96 +1,167 @@
 "use client";
 
-// A STEP'S NOTES (Alex Mattos, 10 Dec 2026). Design & Rendering had nowhere to
-// write an observation that stays, so it was being written as a comment — which
-// stays, and which nobody can change. A step keeps one note: whoever has the
-// step writes and changes it, everybody else reads it, and it says who changed
-// it last and when. Comments stay what they are: the conversation.
+// A STEP'S NOTES, SIGNED (the team through Andre, 11 Dec 2026). A step keeps a
+// list of notes that behave as comments do: each stays with the name of who
+// wrote it and when, and only its author changes or removes it. Whoever has
+// the step adds one; everybody in the module reads them.
 //
-// It is saved with a button, not on leaving the field: what is on screen after
-// "Save notes" is what is kept.
+// It began (Alex Mattos, 10 Dec) as one note per step that whoever had the
+// step overwrote. What was written then is the first note of its step now.
 
 import { useState } from "react";
-import { setStepNote } from "@/lib/walls/data";
+import { addStepNote, editStepNote, removeStepNote } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
-import { shortDate } from "@/lib/walls/format";
-import type { WallStep } from "@/lib/walls/types";
+import { shortDateTime } from "@/lib/walls/format";
+import type { WallStepNote } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 
 export function WallStepNotes({
   wallId,
-  step,
-  canWrite,
+  stepNo,
+  notes,
+  canAdd,
+  locked,
   onChanged,
 }: {
   wallId: string;
-  step: WallStep;
+  stepNo: number;
+  /** This step's notes, oldest first. */
+  notes: WallStepNote[];
   /** Has the step, on a project that still takes changes. */
-  canWrite: boolean;
+  canAdd: boolean;
+  /** The project no longer takes changes: nobody edits, the author included. */
+  locked: boolean;
   onChanged: () => Promise<void>;
 }) {
-  const { people } = useWallShell();
-  const kept = step.notes ?? "";
-  const [text, setText] = useState(kept);
-  // The note changed underneath (saved here, or by somebody else and re-read): start from it.
-  const [from, setFrom] = useState(kept);
-  if (from !== kept) {
-    setFrom(kept);
-    setText(kept);
-  }
+  const { access, people } = useWallShell();
+  const me = access.membershipId;
+  const [text, setText] = useState("");
+  // The note being changed by its author, and its words as typed.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dirty = text.trim() !== kept.trim();
 
-  if (!canWrite && !kept) return null;
+  if (!canAdd && notes.length === 0) return null;
 
-  async function save() {
-    if (busy || !dirty) return;
+  async function run(what: () => Promise<void>, failed: string) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await setStepNote(wallId, step.step_no, text);
+      await what();
       await onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The notes were not saved");
+      setError(e instanceof Error ? e.message : failed);
     } finally {
       setBusy(false);
     }
   }
 
-  const who = step.notes_by ? personName(step.notes_by, people) : null;
-  const stamp = kept && step.notes_at ? `Last changed ${shortDate(step.notes_at)}${who ? ` by ${who}` : ""}` : null;
+  const add = () =>
+    run(async () => {
+      await addStepNote(wallId, stepNo, text);
+      setText("");
+    }, "The note was not added");
+  const save = (id: string) =>
+    run(async () => {
+      await editStepNote(id, draft);
+      setEditing(null);
+    }, "The note was not saved");
+  const remove = (id: string) =>
+    run(async () => {
+      await removeStepNote(id);
+      setEditing(null);
+    }, "The note was not removed");
 
   return (
     <section className="dw-own dw-step-notes" aria-label="Notes of this step">
-      {canWrite ? (
+      <h3 className="dw-label">Notes</h3>
+      {notes.length > 0 && (
+        <ol className="dw-step-note-list">
+          {notes.map((n) => {
+            const mine = !!me && n.author_id === me;
+            return (
+              <li key={n.id}>
+                <p className="dw-comment-by">
+                  <strong>{n.author_id ? personName(n.author_id, people) : "Before notes were signed"}</strong>
+                  <time dateTime={n.created_at}>{shortDateTime(n.created_at)}</time>
+                  {n.edited_at && (
+                    <span className="dw-step-note-edited" title={`Edited ${shortDateTime(n.edited_at)}`}>
+                      edited
+                    </span>
+                  )}
+                  {mine && !locked && editing !== n.id && (
+                    <button
+                      type="button"
+                      className="dw-link"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditing(n.id);
+                        setDraft(n.body);
+                        setError(null);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                </p>
+                {editing === n.id ? (
+                  <>
+                    <textarea
+                      className="field dw-notes"
+                      aria-label="Your note"
+                      value={draft}
+                      maxLength={4000}
+                      autoFocus
+                      onChange={(e) => setDraft(e.target.value)}
+                    />
+                    <div className="dw-step-notes-do">
+                      <button
+                        type="button"
+                        className="dw-upload-btn"
+                        disabled={busy || !draft.trim() || draft.trim() === n.body.trim()}
+                        onClick={() => void save(n.id)}
+                      >
+                        {busy ? "Saving…" : "Save"}
+                      </button>
+                      <button type="button" className="dw-link" disabled={busy} onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="dw-link dw-step-note-remove"
+                        disabled={busy}
+                        onClick={() => void remove(n.id)}
+                      >
+                        Remove this note
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="dw-notes-read">{n.body}</p>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {canAdd && (
         <>
-          <label className="dw-field">
-            <span className="dw-label">Notes</span>
-            <textarea
-              className="field dw-notes"
-              value={text}
-              maxLength={4000}
-              placeholder="What the next person needs to know about this step"
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
+          <textarea
+            className="field dw-notes"
+            aria-label="Add a note"
+            value={text}
+            maxLength={4000}
+            placeholder="What the next person needs to know about this step"
+            onChange={(e) => setText(e.target.value)}
+          />
           <div className="dw-step-notes-do">
-            <button type="button" className="dw-upload-btn" disabled={busy || !dirty} onClick={() => void save()}>
-              {busy ? "Saving…" : "Save notes"}
+            <button type="button" className="dw-upload-btn" disabled={busy || !text.trim()} onClick={() => void add()}>
+              {busy && !editing ? "Adding…" : "Add note"}
             </button>
-            {dirty && !busy && (
-              <button type="button" className="dw-link" onClick={() => setText(kept)}>
-                Undo
-              </button>
-            )}
-            <span className="t-hint">{dirty ? "Not saved yet." : (stamp ?? "Nothing written yet.")}</span>
+            <span className="t-hint">It stays with your name; only you can change it.</span>
           </div>
-        </>
-      ) : (
-        <>
-          <h3 className="dw-label">Notes</h3>
-          <p className="dw-notes-read">{kept}</p>
-          {stamp && <p className="t-hint">{stamp}</p>}
         </>
       )}
       {error && (
