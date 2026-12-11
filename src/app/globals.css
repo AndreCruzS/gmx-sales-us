@@ -11990,19 +11990,37 @@ textarea.pkd-select {
 .dw-chat-n[data-called] {
   background: var(--terra);
 }
-/* On a row of the projects list: there is something new in its chat. */
+/* On a row of the projects list, after the name and its tags: the project's
+   chat. Quiet when there is nothing new; the count, in ink, when there is;
+   terra when I was called. */
 .dw-chat-mark {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-family: var(--font-fig);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-xs);
-  font-weight: 600;
+  padding: 3px 5px;
+  border-radius: var(--r-tag);
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: pointer;
+}
+.dw-chat-mark:hover,
+.dw-chat-mark:focus-visible {
+  opacity: 1;
+  color: var(--ink);
+  background: var(--sand);
+}
+.dw-chat-mark[data-new] {
+  opacity: 1;
   color: var(--graphite);
 }
 .dw-chat-mark[data-called] {
   color: var(--terra);
+}
+.dw-chat-mark-n {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
 .dw-chat {
