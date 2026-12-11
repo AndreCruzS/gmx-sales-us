@@ -279,3 +279,46 @@ export async function catalogVocabulary(): Promise<string[]> {
   vocabCache = { words: list, at: Date.now() };
   return list;
 }
+
+// ── The species the catalog sells ────────────────────────────────────────────
+// For Display Walls' species tags: the names to SUGGEST, read live and cached
+// for an hour. Only suggestions — a project may name a species the catalog
+// does not carry — so a short list of the house's own keeps the suggestions
+// working when the catalog is unreachable.
+const SPECIES_SEED = [
+  "Accoya", "Angelim", "Ayous", "Cumaru", "Garapa", "Ipe", "Massaranduba",
+  "Sablewood", "Sapele", "Thermo Ayous", "Thermowood Ash",
+];
+
+let speciesCache: { names: string[]; at: number } | null = null;
+
+export async function catalogSpecies(): Promise<string[]> {
+  if (speciesCache && Date.now() - speciesCache.at < 60 * 60 * 1000) return speciesCache.names;
+  const byKey = new Map<string, string>(SPECIES_SEED.map((s) => [s.toLowerCase(), s]));
+  let live = false;
+  if (catalogConfigured()) {
+    try {
+      const params = new URLSearchParams({ select: "species", "species": "not.is.null", limit: "5000" });
+      const res = await fetch(`${process.env.CATALOG_URL}/rest/v1/sales_catalog_view?${params}`, {
+        headers: {
+          apikey: process.env.CATALOG_APIKEY!,
+          Authorization: `Bearer ${process.env.CATALOG_READER_JWT!}`,
+        },
+        cache: "no-store",
+      });
+      if (res.ok) {
+        live = true;
+        for (const r of (await res.json()) as { species: string | null }[]) {
+          const t = (r.species ?? "").trim().replace(/\s+/g, " ");
+          if (t && t.length <= 40 && !byKey.has(t.toLowerCase())) byKey.set(t.toLowerCase(), t);
+        }
+      }
+    } catch {
+      // the seed carries it
+    }
+  }
+  const names = [...byKey.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  // An unreachable catalog is asked again next time, not remembered for an hour.
+  if (live) speciesCache = { names, at: Date.now() };
+  return names;
+}
