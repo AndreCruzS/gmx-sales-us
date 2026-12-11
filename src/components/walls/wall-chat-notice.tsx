@@ -47,7 +47,7 @@ export function WallChatNotice() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  if (!notice || pathname === "/login" || pathname.startsWith("/invite/")) return null;
+  if (!notice || pathname === "/login" || pathname.startsWith("/invite/") || pathname.startsWith("/approval/")) return null;
   const where = [notice.code, notice.name].filter(Boolean).join(" · ");
   return (
     <div className="dw-chat-notice" role="status">

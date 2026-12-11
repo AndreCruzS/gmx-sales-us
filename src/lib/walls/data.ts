@@ -11,6 +11,7 @@
 // A refusal from the database comes back as a sentence a person can read
 // ("This step belongs to another team") and is thrown as is.
 
+import type { ApprovalGuests, GuestRole, InviteResult, RoundDecision } from "./approval-page";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   contentTypeOf,
@@ -286,6 +287,53 @@ export async function updateWall(
  */
 export async function sendForApproval(wallId: string): Promise<number> {
   return must(await db().rpc("wall_approval_send", { p_wall_id: wallId })) as number;
+}
+
+/** The dealer's answer recorded from the approval page, rendering by rendering. */
+export async function answerApprovalEach(
+  wallId: string,
+  answer: "approved" | "changes",
+  words: string | null,
+  decisions: RoundDecision[],
+): Promise<void> {
+  must(
+    await db().rpc("wall_approval_answer_each" as never, {
+      p_wall_id: wallId,
+      p_answer: answer,
+      p_words: words?.trim() || undefined,
+      p_decisions: decisions,
+    } as never),
+  );
+}
+
+/** Who is invited to the project's approval page, and whether the reader may manage them. */
+export async function fetchApprovalGuests(wallId: string): Promise<ApprovalGuests> {
+  return must(await db().rpc("wall_approval_guests", { p_wall_id: wallId })) as unknown as ApprovalGuests;
+}
+
+/** Invites somebody, or changes their name and role (one row per address per project). */
+export async function saveApprovalGuest(wallId: string, name: string, email: string, role: GuestRole): Promise<string> {
+  return must(
+    await db().rpc("wall_approval_guest_save", { p_wall_id: wallId, p_name: name, p_email: email, p_role: role }),
+  ) as string;
+}
+
+/** The person's link dies at once; they stay listed as removed. */
+export async function removeApprovalGuest(guestId: string): Promise<void> {
+  must(await db().rpc("wall_approval_guest_remove", { p_guest_id: guestId }));
+}
+
+/** A fresh link by e-mail to each of these people; says, for each, whether it went. */
+export async function sendApprovalLinks(wallId: string, guestIds: string[]): Promise<InviteResult[]> {
+  if (guestIds.length === 0) return [];
+  const res = await fetch("/api/walls/approval/invite", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ wallId, guestIds }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { results?: InviteResult[]; error?: string | null };
+  if (!res.ok || body.error) throw new Error(body.error || "The links were not sent");
+  return body.results ?? [];
 }
 
 /** Step 3's closing act: what the dealer answered. "changes" needs the dealer's words. */

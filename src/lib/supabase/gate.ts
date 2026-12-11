@@ -56,8 +56,15 @@ export function gate(req: {
 }): GateDecision {
   const isLogin = req.pathname.startsWith("/login");
   const isInvite = req.pathname.startsWith("/invite/") || req.pathname.startsWith("/api/walls/invite/");
+  // THE APPROVAL PAGE (2026-12-11). `/approval/<token>` is opened by somebody
+  // invited from outside, by a personal link, with no session ever. Its two
+  // routes (the page, the answer) check the link themselves on every request.
+  const isApproval =
+    req.pathname.startsWith("/approval/") ||
+    req.pathname === "/api/walls/approval/peek" ||
+    req.pathname === "/api/walls/approval/answer";
   if (!req.signedIn && req.code) return { kind: "exchange" };
-  if (!req.signedIn && isInvite) return { kind: "pass" };
+  if (!req.signedIn && (isInvite || isApproval)) return { kind: "pass" };
   if (
     req.signedIn &&
     req.invite &&
@@ -78,7 +85,8 @@ export function gate(req: {
       req.pathname === "/walls" ||
       req.pathname.startsWith("/walls/") ||
       req.pathname.startsWith("/api/walls/") ||
-      isInvite;
+      isInvite ||
+      isApproval;
     // The files a page is made of (icons, the manifest) are nobody's secret.
     // Only those: a dot at the end of any other path opens nothing.
     const file = /^\/(icons\/)?[^/]+\.[a-z0-9]{2,5}$/i.test(req.pathname);

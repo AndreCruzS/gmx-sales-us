@@ -136,7 +136,7 @@ export function NavBar() {
   const patch =
     territory && territory.id === profile?.territoryId ? territory.name : null;
 
-  if (pathname === "/login" || pathname.startsWith("/invite/")) return null;
+  if (pathname === "/login" || pathname.startsWith("/invite/") || pathname.startsWith("/approval/")) return null;
 
   const title =
     TITLES[pathname] ??

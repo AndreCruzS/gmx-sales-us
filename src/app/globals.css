@@ -12477,3 +12477,505 @@ textarea.pkd-select {
   background: var(--wash);
   color: var(--ink);
 }
+
+/* THE APPROVAL PAGE (11 Dec 2026) — a project's renderings as they were sent,
+   for somebody invited from outside and for the team. One column a phone can
+   read; the renderings are the page, the words stay small around them. The
+   one loud thing is the band that says where the round stands. */
+.dw-apv {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  width: 100%;
+  max-width: var(--content-w);
+  margin: 0 auto;
+  padding: 20px 18px 48px;
+  color: var(--ink);
+  font-family: var(--font-text);
+}
+.dw-main .dw-apv {
+  padding: 0 0 48px;
+}
+.dw-apv-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-bottom: 14px;
+  border-bottom: var(--rule-strong);
+}
+.dw-apv-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.dw-apv-who {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.dw-apv-back {
+  margin: -16px 0 0;
+}
+.dw-apv-title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dw-apv-h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-page);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--graphite);
+}
+.dw-apv-dealer {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--graphite);
+}
+.dw-apv-band {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--wash);
+}
+.dw-apv-band[data-tone="wait"] {
+  background: var(--warn-tint);
+}
+.dw-apv-band[data-tone="done"] {
+  box-shadow: inset 3px 0 0 var(--graphite);
+}
+.dw-apv-band-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.dw-apv-band-sub {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--graphite);
+}
+.dw-apv-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.dw-apv-blockhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.dw-apv-h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+.dw-apv-h2 > span {
+  box-shadow: var(--hl);
+}
+.dw-apv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-apv-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.dw-apv-shot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  background: var(--wash);
+  overflow: hidden;
+}
+.dw-apv-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.dw-apv-shot-none {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.dw-apv-tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 7px;
+  border-radius: var(--r-tag);
+  background: var(--graphite);
+  color: var(--paper);
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+}
+.dw-apv-cap {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dw-apv-capname {
+  min-width: 0;
+}
+.dw-apv-name {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dw-apv-meta {
+  margin: 0;
+  font-family: var(--font-fig);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.dw-apv .dw-link {
+  /* a finger's target on the phone the page is opened on */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.dw-apv-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-apv-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sand);
+}
+.dw-apv-ext {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: var(--wash);
+  color: var(--graphite);
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+}
+.dw-apv-rowname {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.dw-apv-all {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.dw-apv-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 22px;
+  border-top: var(--rule-strong);
+}
+.dw-apv-h2-plain {
+  box-shadow: none;
+}
+.dw-apv-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* The module's own button, at the width of its words (Andre, 11 Dec: a small
+   word in a huge pill read wrong). */
+.dw-apv-btn {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 10px 24px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.dw-apv-btn-ask {
+  background: var(--terra);
+  border-color: var(--terra);
+  color: var(--paper);
+}
+.dw-apv-words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dw-apv-label {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.dw-apv-said {
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--wash);
+  box-shadow: inset 3px 0 0 var(--signal);
+  font-size: var(--text-base);
+}
+.dw-apv-earlier-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-apv-earlier {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--sand);
+}
+.dw-apv-earlier .dw-apv-block {
+  margin-top: 10px;
+}
+.dw-apv-earlier-head {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.dw-apv-earlier[data-answer="changes"] .dw-apv-earlier-answer {
+  color: var(--terra);
+}
+.dw-apv-earlier .dw-asked-words {
+  padding-left: 12px;
+  border-left: 2px solid var(--sand);
+}
+.dw-apv-foot {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--sand);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* The team's side of it, on steps 2 and 3: who is invited. */
+.dw-apv-team-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.dw-apv-guests {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dw-apv-guest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--sand);
+}
+.dw-apv-guest[data-removed="true"] {
+  color: var(--muted);
+}
+.dw-apv-tick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--graphite);
+}
+.dw-apv-guest-who {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  min-width: 0;
+}
+.dw-apv-guest-name {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.dw-apv-guest-mail {
+  font-family: var(--font-fig);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.dw-apv-guest-role {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.dw-apv-guest-role > span {
+  box-shadow: var(--hl);
+}
+.dw-apv-guest[data-removed="true"] .dw-apv-guest-role > span {
+  box-shadow: none;
+}
+.dw-apv-guest-acts {
+  display: inline-flex;
+  gap: 14px;
+}
+.dw-apv-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 6px;
+}
+.dw-apv-field {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.dw-apv-roles {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+}
+.dw-apv-rolepick {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+.dw-apv-rolepick[aria-checked="true"] {
+  color: var(--ink);
+  box-shadow: var(--hl);
+}
+
+/* One rendering, large, over the approval page: the picture takes what the
+   screen has; its comment and the round's two answers sit under it. */
+.dw-apv-shot-btn {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+}
+/* What was said of the rendering, on its corner: the one mark the grid reads by. */
+.dw-apv-tag-mark {
+  left: auto;
+  right: 8px;
+  bottom: auto;
+  top: 8px;
+  font-size: var(--text-xs);
+}
+.dw-apv-tag-mark[data-decision="changes"] {
+  background: var(--terra);
+}
+.dw-apv-band-how {
+  margin: 6px 0 4px;
+  font-size: var(--text-md);
+  color: var(--ink);
+}
+.dw-apv-review {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.dw-apv-review[data-done="true"] {
+  font-weight: 600;
+}
+.dw-apv-view-ask {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.dw-apv-btn[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--signal);
+}
+.dw-apv-view {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.dw-apv-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--sand);
+}
+.dw-apv-view-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+.dw-apv-view-acts {
+  display: inline-flex;
+  gap: 18px;
+}
+.dw-apv-view .dw-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dw-apv-view-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 0;
+  background: var(--wash);
+}
+.dw-apv-view-stage img {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.dw-apv-view-nav {
+  flex: none;
+  width: 44px;
+  height: 64px;
+  border: 0;
+  background: none;
+  color: var(--graphite);
+  font-size: 32px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dw-apv-view-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 16px 16px;
+}
+.dw-apv-view-panel .dw-error {
+  margin-top: 0;
+}
