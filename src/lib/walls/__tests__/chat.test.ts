@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chatRows,
+  chatTick,
   dayLabel,
   mentionedIds,
   mergeMessage,
@@ -174,5 +175,36 @@ describe("unreadTotals", () => {
       ]),
     ).toEqual({ unread: 5, mentions: 1 });
     expect(unreadTotals([])).toEqual({ unread: 0, mentions: 0 });
+  });
+});
+
+describe("chatTick", () => {
+  const mine = msg("a", "m-gabi", at("2026-12-11", "09:00:00"));
+  const before = at("2026-12-11", "08:00:00");
+  const after = at("2026-12-11", "09:30:00");
+  it("is one check while nobody has read it", () => {
+    expect(chatTick(mine, [], "m-gabi", people)).toEqual({ state: "sent", label: "Sent" });
+    expect(chatTick(mine, [{ membership_id: "m-alex", last_read_at: before }], "m-gabi", people).state).toBe("sent");
+  });
+  it("is two checks when somebody has, and says who", () => {
+    const seen = [
+      { membership_id: "m-alex", last_read_at: after },
+      { membership_id: "m-kelcy", last_read_at: before },
+    ];
+    expect(chatTick(mine, seen, "m-gabi", people)).toEqual({ state: "seen", label: "Seen by Alex" });
+  });
+  it("is the yellow two when everybody in the chat has", () => {
+    const seen = [
+      { membership_id: "m-kelcy", last_read_at: after },
+      { membership_id: "m-alex", last_read_at: after },
+      { membership_id: "m-gabi", last_read_at: before }, // my own line never counts
+    ];
+    expect(chatTick(mine, seen, "m-gabi", people)).toEqual({ state: "all", label: "Seen by everyone: Alex, Kelcy" });
+  });
+  it("waits for somebody the message calls, even if they never opened the chat", () => {
+    const called = { ...mine, mentions: ["m-kelcy"] };
+    const seen = [{ membership_id: "m-alex", last_read_at: after }];
+    expect(chatTick(called, seen, "m-gabi", people).state).toBe("seen");
+    expect(chatTick(called, [...seen, { membership_id: "m-kelcy", last_read_at: after }], "m-gabi", people).state).toBe("all");
   });
 });
