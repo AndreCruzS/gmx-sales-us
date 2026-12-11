@@ -7,7 +7,7 @@
 // 2 Dec).
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChipSelect } from "@/components/chip-select";
 import { PlusIcon, SearchIcon } from "@/components/icons";
@@ -95,6 +95,7 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
   const chatNew = useMemo(() => new Map(chatRows.map((r) => [r.wall_id, r])), [chatRows]);
   const { profile } = useOffline();
   const pathname = usePathname();
+  const router = useRouter();
   const [now] = useState(() => new Date());
   const [region, setRegion] = useState("");
   const [dealer, setDealer] = useState("");
@@ -317,6 +318,7 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
               const days = daysInStep(r, now);
               const overdue = isOverdue(r, defs, now);
               const due = deadlineStanding(r.target_deadline, now, state === "done" || state === "archived");
+              const chat = chatNew.get(r.id);
               return (
                 <Link key={r.id} href={`/walls/${r.id}`} className="dw-row" role="row" data-state={state}>
                   <span role="cell" className="dw-row-wall">
@@ -324,19 +326,44 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
                       {r.account_name}
                       {isNewWall(r, defs) && <span className="tag dw-tag-new">New</span>}
                       {r.priority && state !== "done" && <span className="tag dw-tag-prio">Priority</span>}
-                      {chatNew.get(r.id) && (
-                        <span
-                          className="dw-chat-mark"
-                          data-called={chatNew.get(r.id)!.mentions > 0 || undefined}
-                          title={
-                            chatNew.get(r.id)!.mentions > 0 ? "New in the chat, and you were called" : "New in the chat"
-                          }
-                        >
-                          <ChatIcon size={13} />
-                          {chatNew.get(r.id)!.mentions > 0 && "@"}
-                          {chatNew.get(r.id)!.unread > 99 ? "99+" : chatNew.get(r.id)!.unread}
-                        </span>
-                      )}
+                      {/* The project's chat, always here after the tags (Andre, 11 Dec):
+                          quiet when there is nothing new, with the count when there
+                          is. Pressed, it opens the project with the chat open. The
+                          row is itself a link, so this is not a second anchor. */}
+                      <span
+                        className="dw-chat-mark"
+                        role="link"
+                        tabIndex={0}
+                        data-new={chat ? true : undefined}
+                        data-called={chat && chat.mentions > 0 ? true : undefined}
+                        title={
+                          !chat ? "Open the chat" : chat.mentions > 0 ? "New in the chat, and you were called" : "New in the chat"
+                        }
+                        aria-label={
+                          !chat
+                            ? `Chat of ${r.account_name}`
+                            : `Chat of ${r.account_name}, ${chat.unread} new${chat.mentions > 0 ? ", you were called" : ""}`
+                        }
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          router.push(`/walls/${r.id}?chat=1`);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key !== "Enter") return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          router.push(`/walls/${r.id}?chat=1`);
+                        }}
+                      >
+                        <ChatIcon size={14} />
+                        {chat && (
+                          <span className="dw-chat-mark-n">
+                            {chat.mentions > 0 && "@"}
+                            {chat.unread > 99 ? "99+" : chat.unread}
+                          </span>
+                        )}
+                      </span>
                     </span>
                     <span className="dw-row-meta">
                       {[
