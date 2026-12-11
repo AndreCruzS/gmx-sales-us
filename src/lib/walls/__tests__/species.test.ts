@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { favoriteSpecies } from "@/lib/catalog/search";
 import { renderWallEvent } from "../events";
 import { addSpecies, canEditSpecies, removeSpecies, speciesChange, speciesProblem, suggestSpecies } from "../species";
 import type { WallAccess, WallStepDef } from "../types";
@@ -26,6 +27,13 @@ describe("a project's species", () => {
     expect(suggestSpecies(catalog, ["Ayous"], "AY")).toEqual(["Thermo Ayous"]);
     expect(suggestSpecies(catalog, [], "", 3)).toEqual(["Accoya", "Ayous", "Cumaru"]);
     expect(suggestSpecies(catalog, [], "zz")).toEqual([]);
+  });
+
+  it("offers the species of the quote's favourites first, read off that one list", () => {
+    expect(favoriteSpecies()).toEqual(["Ayous", "Scandi Pine", "Ash", "Radiata"]);
+    expect(favoriteSpecies([{ label: "Ash 5/4x6 · S4S" }, { label: "Ash 1x6 · S4S" }, { label: "Cumaru" }])).toEqual(["Ash", "Cumaru"]);
+    // Offered in the list's own order when nothing is typed.
+    expect(suggestSpecies(["Ayous", "Scandi Pine", "Ash", "Radiata", "Accoya"], ["Ash"], "", 3)).toEqual(["Ayous", "Scandi Pine", "Radiata"]);
   });
 
   it("is said by step 1 and by Design & Rendering, on a project still open", () => {

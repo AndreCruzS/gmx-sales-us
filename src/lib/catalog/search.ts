@@ -281,12 +281,30 @@ export async function catalogVocabulary(): Promise<string[]> {
 }
 
 // ── The species the catalog sells ────────────────────────────────────────────
-// For Display Walls' species tags: the names to SUGGEST, read live and cached
-// for an hour. Only suggestions — a project may name a species the catalog
-// does not carry — so a short list of the house's own keeps the suggestions
-// working when the catalog is unreachable.
+// For Display Walls' species tags: the names to SUGGEST. First THE COUNTER'S
+// OWN — the species of the favourites the reps quote from (Andre, 11 Dec: "já
+// usamos uma lista em outro lugar para o quote"), read off that one list so
+// the two never drift — then the rest of the catalog's, read live and cached
+// for an hour. Only suggestions: a project may name a species the catalog does
+// not carry.
+
+/** "Ayous 1x6 · T&G VJ/NG" → "Ayous"; "Scandi Pine 1x6 …" → "Scandi Pine": the words before the size. */
+export function favoriteSpecies(favorites: readonly Pick<CatalogFavorite, "label">[] = CATALOG_FAVORITES): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const f of favorites) {
+    const name = f.label.split(/\s+\d/)[0].trim();
+    if (name && !seen.has(name.toLowerCase())) {
+      seen.add(name.toLowerCase());
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+// What else the house sells, for when the catalog is unreachable.
 const SPECIES_SEED = [
-  "Accoya", "Angelim", "Ayous", "Cumaru", "Garapa", "Ipe", "Massaranduba",
+  "Accoya", "Angelim", "Cumaru", "Garapa", "Ipe", "Massaranduba",
   "Sablewood", "Sapele", "Thermo Ayous", "Thermowood Ash",
 ];
 
@@ -294,7 +312,10 @@ let speciesCache: { names: string[]; at: number } | null = null;
 
 export async function catalogSpecies(): Promise<string[]> {
   if (speciesCache && Date.now() - speciesCache.at < 60 * 60 * 1000) return speciesCache.names;
-  const byKey = new Map<string, string>(SPECIES_SEED.map((s) => [s.toLowerCase(), s]));
+  const first = favoriteSpecies();
+  const taken = new Set(first.map((s) => s.toLowerCase()));
+  const byKey = new Map<string, string>();
+  for (const s of SPECIES_SEED) if (!taken.has(s.toLowerCase())) byKey.set(s.toLowerCase(), s);
   let live = false;
   if (catalogConfigured()) {
     try {
@@ -310,14 +331,16 @@ export async function catalogSpecies(): Promise<string[]> {
         live = true;
         for (const r of (await res.json()) as { species: string | null }[]) {
           const t = (r.species ?? "").trim().replace(/\s+/g, " ");
-          if (t && t.length <= 40 && !byKey.has(t.toLowerCase())) byKey.set(t.toLowerCase(), t);
+          const k = t.toLowerCase();
+          if (t && t.length <= 40 && !taken.has(k) && !byKey.has(k)) byKey.set(k, t);
         }
       }
     } catch {
       // the seed carries it
     }
   }
-  const names = [...byKey.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  // The counter's own first, in the favourites' order; then the rest by name.
+  const names = [...first, ...[...byKey.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }))];
   // An unreachable catalog is asked again next time, not remembered for an hour.
   if (live) speciesCache = { names, at: Date.now() };
   return names;
