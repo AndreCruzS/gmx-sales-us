@@ -21,7 +21,7 @@ export function guestInviteMail(a: {
   role: GuestRole;
   wall: Project;
   /** The round that waits, when one does. */
-  round: { round_no: number; files: number; drawings: number } | null;
+  round: { round_no: number; files: number } | null;
   link: string;
 }): Mail {
   const to = a.role === "approver" ? "to approve" : "to see";
@@ -30,7 +30,6 @@ export function guestInviteMail(a: {
     ? [
         { label: "Round", value: String(a.round.round_no), data: true },
         { label: "Renderings", value: count(a.round.files, "file"), data: true },
-        ...(a.round.drawings ? [{ label: "Technical drawings", value: count(a.round.drawings, "file"), data: true }] : []),
       ]
     : [];
   return {
@@ -70,7 +69,7 @@ export function guestAnswerMail(a: {
       eyebrow: `${a.answer === "approved" ? "Approved" : "Changes requested"} · ${a.wall.code}`,
       title: a.wall.account_name ?? a.wall.code,
       lead,
-      sections: a.words ? [{ heading: "What was asked", rows: [{ label: `In ${a.guest}'s words`, value: a.words }] }] : [],
+      sections: a.words ? [{ heading: a.answer === "approved" ? "Comments" : "What was asked", rows: [{ label: `In ${a.guest}'s words`, value: a.words }] }] : [],
       cta: { label: "Open the project", href: a.link },
       footer: [SIGNATURE, "You get this because the project is yours."],
     }),

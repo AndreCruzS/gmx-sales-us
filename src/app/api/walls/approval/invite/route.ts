@@ -61,7 +61,7 @@ export async function POST(req: Request) {
       role: g.role,
       wall: { code: page.wall.code, account_name: page.wall.account_name },
       round: waiting
-        ? { round_no: waiting.round_no, files: waiting.files.length, drawings: waiting.drawings.length }
+        ? { round_no: waiting.round_no, files: waiting.files.length }
         : null,
       link,
     });

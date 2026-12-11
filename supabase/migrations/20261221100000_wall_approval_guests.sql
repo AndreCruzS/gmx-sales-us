@@ -10,9 +10,9 @@
 --                               read and written through the functions below.
 --                               The link is kept as its sha-256 only.
 --   wall_approval_rounds        + answered_guest / answered_name (a guest's
---                               answer is never nobody's), + drawings (the
---                               technical drawings as they stood when the
---                               round was sent: a guest sees what was sent).
+--                               answer is never nobody's). The page shows a
+--                               round's RENDERINGS and nothing else: the
+--                               technical drawings are the team's (Andre).
 --
 -- A member's side runs as the member (who may: whoever has Design & Rendering
 -- or Dealer Approval, and the module's admins). A guest's side has no session:
@@ -50,51 +50,7 @@ alter table public.wall_approval_guests enable row level security;
 
 alter table public.wall_approval_rounds
   add column answered_guest uuid references public.wall_approval_guests (id) on delete set null,
-  add column answered_name  text check (answered_name is null or char_length(answered_name) between 1 and 120),
-  add column drawings       jsonb not null default '[]'::jsonb check (jsonb_typeof(drawings) = 'array');
-
--- ── The technical drawings go with the round ─────────────────────────────────
-
-create function private.wall_drawings_sent(p_wall uuid)
-returns jsonb
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select coalesce(jsonb_agg(jsonb_build_object(
-           'file_id', x.id, 'doc_id', x.doc_id, 'version_no', x.version_no, 'file_name', x.file_name,
-           'path', private.wall_folder_path(x.folder_id))
-           order by x.first_at, x.doc_id), '[]'::jsonb)
-  from (
-    select distinct on (f.doc_id) f.id, f.doc_id, f.version_no, f.file_name,
-           (select d.folder_id from public.wall_documents d where d.id = f.doc_id) as folder_id,
-           min(f.created_at) over (partition by f.doc_id) as first_at
-      from public.wall_files f
-     where f.wall_id = p_wall and f.kind = 'drawing'
-     order by f.doc_id, f.version_no desc
-  ) x;
-$$;
-revoke all on function private.wall_drawings_sent(uuid) from public, anon, authenticated;
-
--- Every round made from now on, by whichever function makes it. A round
--- brought over from before has none, and says so.
-create function private.wall_round_keeps_drawings()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if not new.brought_over and new.drawings = '[]'::jsonb then
-    new.drawings := private.wall_drawings_sent(new.wall_id);
-  end if;
-  return new;
-end;
-$$;
-revoke all on function private.wall_round_keeps_drawings() from public, anon, authenticated;
-create trigger keep_drawings before insert on public.wall_approval_rounds
-  for each row execute function private.wall_round_keeps_drawings();
+  add column answered_name  text check (answered_name is null or char_length(answered_name) between 1 and 120);
 
 -- ── The answer, one body with two ways in ────────────────────────────────────
 
@@ -408,7 +364,7 @@ begin
         from public.wall_approval_guests g where g.wall_id = w.id), '[]'::jsonb),
     'rounds', coalesce((
       select jsonb_agg(jsonb_build_object(
-               'round_no', r.round_no, 'answered_name', r.answered_name, 'drawings', r.drawings)
+               'round_no', r.round_no, 'answered_name', r.answered_name)
              order by r.round_no)
         from public.wall_approval_rounds r where r.wall_id = w.id), '[]'::jsonb));
 end;
@@ -443,7 +399,7 @@ as $$
                'round_no', r.round_no, 'sent_at', r.sent_at,
                'sent_name', (select u.full_name from public.memberships m
                                join public.users u on u.id = m.user_id where m.id = r.sent_by),
-               'files', r.files, 'drawings', r.drawings, 'brought_over', r.brought_over,
+               'files', r.files, 'brought_over', r.brought_over,
                'answer', r.answer, 'answered_at', r.answered_at, 'words', r.words,
                'answered_name', coalesce(r.answered_name,
                  (select u.full_name from public.memberships m
@@ -472,7 +428,10 @@ begin
   if not found then
     raise exception 'Wall not found' using errcode = '42501';
   end if;
-  return private.wall_approval_page(w);
+  -- Whoever has Dealer Approval records the dealer's answer from the page too.
+  return private.wall_approval_page(w) || jsonb_build_object(
+    'approval_step', private.wall_step_no(w.org_id, 'approval'),
+    'can_record', private.wall_step_mine(w.id, private.wall_step_no(w.org_id, 'approval')));
 end;
 $$;
 

@@ -107,7 +107,8 @@ export async function POST(req: Request) {
   const { data, error } = await admin.rpc("wall_approval_guest_answer", {
     p_token_hash: hashToken(input.token),
     p_answer: answer,
-    p_words: answer === "changes" ? words : null,
+    // An approval may carry comments too: they are kept with the round.
+    p_words: words || null,
   });
   if (error) {
     if (error.code === "42501") {
@@ -116,6 +117,6 @@ export async function POST(req: Request) {
     if (error.code === "23514") return json({ ok: false, error: answerRefusal(error.message) }, 409);
     return json({ ok: false, error: "That did not go through. Try again." }, 500);
   }
-  await tell(admin, new URL(req.url).origin, data as Answered, answer, answer === "changes" ? words : null).catch(() => undefined);
+  await tell(admin, new URL(req.url).origin, data as Answered, answer, words || null).catch(() => undefined);
   return json({ ok: true });
 }

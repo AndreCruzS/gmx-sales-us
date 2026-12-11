@@ -19,14 +19,15 @@ interface RawSent {
   file_name: string;
   path?: string | null;
 }
-interface RawRound extends Omit<PageRound, "files" | "drawings"> {
+interface RawRound extends Omit<PageRound, "files"> {
   files: RawSent[];
-  drawings: RawSent[];
 }
 export interface RawPage {
   wall: ApprovalPageData["wall"] & { org_id?: string };
   open: boolean;
   guest?: ApprovalPageData["guest"];
+  can_record?: boolean;
+  approval_step?: number | null;
   rounds: RawRound[];
 }
 
@@ -41,7 +42,7 @@ type Row = {
 };
 
 export async function buildPage(admin: SupabaseClient, raw: RawPage): Promise<ApprovalPageData> {
-  const ids = [...new Set(raw.rounds.flatMap((r) => [...r.files, ...r.drawings]).map((f) => f.file_id))];
+  const ids = [...new Set(raw.rounds.flatMap((r) => r.files).map((f) => f.file_id))];
   let rows: Row[] = [];
   if (ids.length > 0) {
     const { data, error } = await admin
@@ -93,6 +94,8 @@ export async function buildPage(admin: SupabaseClient, raw: RawPage): Promise<Ap
     },
     open: raw.open,
     guest: raw.guest ? { name: raw.guest.name, role: raw.guest.role } : null,
-    rounds: raw.rounds.map((r) => ({ ...r, files: r.files.map(file), drawings: r.drawings.map(file) })),
+    can_record: !raw.guest && raw.can_record === true,
+    approval_step: raw.guest ? null : (raw.approval_step ?? null),
+    rounds: raw.rounds.map((r) => ({ ...r, files: r.files.map(file) })),
   };
 }

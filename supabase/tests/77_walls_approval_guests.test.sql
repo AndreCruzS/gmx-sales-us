@@ -154,19 +154,20 @@ select ok((pg_temp.guest('dana@northgate.example')).last_seen_at is not null, 'o
 select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
 select is(wall_approval_send(pg_temp.w()), 1, 'Design sends round 1');
 reset role;
+select tests.authenticate_as('deon@gmxgroup.com', 'gmx-us');
 select is(
-  (select array_agg(f ->> 'file_name') from wall_approval_rounds r, jsonb_array_elements(r.drawings) f
-    where r.wall_id = pg_temp.w() and r.round_no = 1),
-  array['Plan.png'], 'the round keeps the technical drawings as they stood');
+  (select array[p ->> 'can_record', (p -> 'rounds' -> 0 ? 'drawings')::text] from wall_approval_view(pg_temp.w()) p),
+  array['true', 'false'],
+  'whoever has Dealer Approval records the answer from the page; a round shows renderings, never the drawings');
+reset role;
 
 select tests.clear_auth();
 set role service_role;
 select is(
   (select array[p ->> 'open', p -> 'rounds' -> 0 ->> 'sent_name' is not null,
-                jsonb_array_length(p -> 'rounds' -> 0 -> 'files')::text,
-                jsonb_array_length(p -> 'rounds' -> 0 -> 'drawings')::text]::text[]
+                jsonb_array_length(p -> 'rounds' -> 0 -> 'files')::text, (p ? 'can_record')::text]::text[]
      from wall_approval_guest_peek(pg_temp.h('dana-1')) p),
-  array['true', 'true', '1', '1'], 'now the page has the round and the answer is open');
+  array['true', 'true', '1', 'false'], 'now the page has the round and the answer is open');
 select throws_ok(
   $$ select wall_approval_guest_answer(pg_temp.h('marcus-1'), 'approved', null) $$,
   '42501', 'This link is to see, not to answer', 'somebody who only sees does not answer');
@@ -215,9 +216,10 @@ select is(
 
 select tests.authenticate_as('david@installer.test', 'gmx-us');
 select is(
-  (select array[p -> 'rounds' -> 1 ->> 'answered_name', p -> 'rounds' -> 1 ->> 'answered_by_guest', p ->> 'open']
+  (select array[p -> 'rounds' -> 1 ->> 'answered_name', p -> 'rounds' -> 1 ->> 'answered_by_guest', p ->> 'open',
+                p ->> 'can_record']
      from wall_approval_view(pg_temp.w()) p),
-  array['Dana Whitfield', 'true', 'false'], 'the team opens the same page, and sees who answered');
+  array['Dana Whitfield', 'true', 'false', 'false'], 'the team opens the same page, and sees who answered');
 select is(
   wall_approval_guests(pg_temp.w()) -> 'rounds' -> 0 ->> 'answered_name', 'Dana Whitfield',
   'and the rounds on its screens carry the guest''s name');

@@ -5,6 +5,8 @@ import {
   answerRefusal,
   answeredLine,
   canAnswer,
+  composeWords,
+  notedCount,
   guestStateLine,
   inviteOutcome,
   inviteSentence,
@@ -26,12 +28,12 @@ const file = (name: string): PageFile => ({
 });
 const round = (no: number, patch: Partial<PageRound> = {}): PageRound => ({
   round_no: no, sent_at: "2026-12-11T15:00:00Z", sent_name: "Gabriela Sousa", files: [file("a.png"), file("b.png")],
-  drawings: [file("plan.pdf")], brought_over: false, answer: null, answered_at: null, answered_name: null,
+  brought_over: false, answer: null, answered_at: null, answered_name: null,
   answered_by_guest: false, words: null, ...patch,
 });
 const page = (rounds: PageRound[], patch: Partial<ApprovalPageData> = {}): ApprovalPageData => ({
   wall: { id: "w", code: "DW-031", account_name: "Northgate", store_city: "Riverside", store_state: "CA", closed: false },
-  open: true, guest: { name: "Dana Whitfield", role: "approver" }, rounds, ...patch,
+  open: true, guest: { name: "Dana Whitfield", role: "approver" }, can_record: false, approval_step: null, rounds, ...patch,
 });
 
 describe("the approval page", () => {
@@ -49,6 +51,9 @@ describe("the approval page", () => {
     expect(canAnswer(page([round(1)]))).toBe(true);
     expect(canAnswer(page([round(1)], { guest: { name: "Marcus", role: "viewer" } }))).toBe(false);
     expect(canAnswer(page([round(1)], { guest: null }))).toBe(false);
+    // Somebody of the team who has Dealer Approval records the dealer's answer on the page.
+    expect(canAnswer(page([round(1)], { guest: null, can_record: true }))).toBe(true);
+    expect(canAnswer(page([round(1)], { guest: null, can_record: true, open: false }))).toBe(false);
     expect(canAnswer(page([round(1)], { open: false }))).toBe(false);
     expect(canAnswer(page([round(1, { answer: "approved", answered_at: "2026-12-12T10:00:00Z" })]))).toBe(false);
   });
@@ -57,7 +62,7 @@ describe("the approval page", () => {
     expect(pageStanding(page([round(2)]), now)).toEqual({
       tone: "wait",
       title: "Round 2 is waiting for your answer",
-      sub: "Sent 11 Dec by Gabriela Sousa · 2 renderings · 1 technical drawing",
+      sub: "Sent 11 Dec by Gabriela Sousa · 2 renderings",
     });
     expect(pageStanding(page([round(2)], { guest: null }), now).title).toBe("Round 2 is waiting for the dealer's answer");
     expect(pageStanding(page([round(2)], { open: false }), now).sub).toMatch(/The answer is not open yet\.$/);
@@ -72,12 +77,25 @@ describe("the approval page", () => {
     const base = { answer: "changes" as const, answered_at: "2026-12-12T10:00:00Z", answered_name: "Deon Carter" };
     expect(answeredLine(round(1, base), now)).toBe("Changes requested 12 Dec by Deon Carter");
     expect(answeredLine(round(1, { ...base, answered_by_guest: true }), now)).toBe("Changes requested 12 Dec by Deon Carter (invited)");
-    expect(roundHolds({ files: [], drawings: [] })).toBe("no rendering on record");
+    expect(roundHolds({ files: [] })).toBe("no rendering on record");
   });
 
   it("puts a refusal in words for the person on the page", () => {
     expect(answerRefusal("Only a step in progress takes the dealer's answer")).toMatch(/already answered/);
     expect(answerRefusal("Say what the dealer asked to change")).toBe("Say what the dealer asked to change");
+  });
+});
+
+describe("comments written on the renderings", () => {
+  const files = [{ id: "a", name: "Front wall.png" }, { id: "b", name: "Counter.png" }, { id: "c", name: "Left.png" }];
+
+  it("go into the answer under each file's name, in the round's order, then the general words", () => {
+    expect(composeWords(files, { b: " Face the entrance ", a: "Darker wood", c: "  " }, "  And a bigger logo. ")).toBe(
+      "Front wall.png: Darker wood\nCounter.png: Face the entrance\nAnd a bigger logo.",
+    );
+    expect(composeWords(files, {}, "  ")).toBe("");
+    expect(composeWords(files, {}, "Only this")).toBe("Only this");
+    expect(notedCount(files, { a: "x", c: " " })).toBe(1);
   });
 });
 
@@ -124,7 +142,7 @@ describe("the approval page's e-mails and history", () => {
   const wall = { code: "DW-031", account_name: "Northgate" };
 
   it("invites to approve or to see, with the round and the one link", () => {
-    const m = guestInviteMail({ sender: "Gabriela Sousa", role: "approver", wall, round: { round_no: 2, files: 3, drawings: 2 }, link: "https://x/approval/t" });
+    const m = guestInviteMail({ sender: "Gabriela Sousa", role: "approver", wall, round: { round_no: 2, files: 3 }, link: "https://x/approval/t" });
     expect(m.subject).toBe("Renderings for your approval: Northgate (DW-031)");
     expect(m.text).toContain("Gabriela Sousa sent you the renderings of Northgate (DW-031) to approve.");
     expect(m.text).toContain("https://x/approval/t");

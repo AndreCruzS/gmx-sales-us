@@ -174,3 +174,16 @@ or has light ones of its own.
   an e-mail that fails never undoes an answer, so the page does not promise one.
 - Not built: the PDF reader inside the page (a PDF shows its first page and opens whole in a new
   tab).
+
+## Changed after Andre saw it running (11 Dec)
+
+- **No technical drawings on the page.** "O cliente não precisa do desenho técnico, apenas o que o
+  time colocar em renderings": a round shows its renderings and nothing else; the column and
+  trigger that froze the drawings were taken out before anything was published.
+- **The team's page has the buttons too.** "Uma página de approval sem botão de approve, achei
+  complicado": whoever has Dealer Approval records the dealer's answer on the page with the same
+  two buttons, and the same people are e-mailed as from the step.
+- **A rendering opens large on the page**, with Close (also Escape, or a click beside the
+  picture), previous and next, a comment for that rendering, and the round's two answers. Comments
+  written on renderings go into the answer's words, each under its file's name, then the general
+  words; an approval may carry comments. Still one answer per round, no new table.

@@ -32,8 +32,8 @@ export interface PageRound {
   round_no: number;
   sent_at: string;
   sent_name: string | null;
+  /** The renderings the round sent, and nothing else: the technical drawings are the team's. */
   files: PageFile[];
-  drawings: PageFile[];
   brought_over: boolean;
   answer: "approved" | "changes" | "replaced" | "withdrawn" | null;
   answered_at: string | null;
@@ -48,6 +48,10 @@ export interface ApprovalPageData {
   open: boolean;
   /** Who holds the link; null for somebody of the team. */
   guest: { name: string; role: GuestRole } | null;
+  /** Somebody of the team who has Dealer Approval: they record the dealer's answer here too. */
+  can_record: boolean;
+  /** Dealer Approval's number in this organisation's steps; only told to the team. */
+  approval_step: number | null;
   rounds: PageRound[];
 }
 
@@ -91,21 +95,21 @@ export function pageEarlier(data: Pick<ApprovalPageData, "rounds">): PageRound[]
   return [...data.rounds].reverse().filter((r) => r !== current && asked(r));
 }
 
-/** May whoever reads the page answer now? Only an invited approver, while the answer is open. */
+/**
+ * May whoever reads the page answer now? An invited approver answers for
+ * themselves; somebody of the team who has Dealer Approval records what the
+ * dealer said. Both only while the answer is open.
+ */
 export function canAnswer(data: ApprovalPageData): boolean {
-  return data.open && data.guest?.role === "approver" && pageWaiting(data) !== null;
+  if (!data.open || pageWaiting(data) === null) return false;
+  return data.guest ? data.guest.role === "approver" : data.can_record;
 }
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** "3 renderings · 2 technical drawings". */
-export function roundHolds(r: Pick<PageRound, "files" | "drawings">): string {
-  return [
-    r.files.length ? count(r.files.length, "rendering") : "no rendering on record",
-    r.drawings.length ? count(r.drawings.length, "technical drawing") : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+/** "3 renderings". */
+export function roundHolds(r: Pick<PageRound, "files">): string {
+  return r.files.length ? count(r.files.length, "rendering") : "no rendering on record";
 }
 
 /** "Approved 12 Dec by Dana Whitfield (invited)". */
@@ -122,7 +126,7 @@ export function pageStanding(data: ApprovalPageData, now: Date = new Date()): { 
   const current = pageCurrent(data);
   if (waiting) {
     const sent = `Sent ${shortDate(waiting.sent_at, now)}${waiting.sent_name ? ` by ${waiting.sent_name}` : ""} · ${roundHolds(waiting)}`;
-    if (canAnswer(data)) return { tone: "wait", title: `Round ${waiting.round_no} is waiting for your answer`, sub: sent };
+    if (canAnswer(data) && data.guest) return { tone: "wait", title: `Round ${waiting.round_no} is waiting for your answer`, sub: sent };
     if (!data.open) {
       return {
         tone: "quiet",
@@ -186,4 +190,28 @@ export function answerRefusal(message: string): string {
     return "This round was already answered, or its answer is not open. Reload the page to see where it stands.";
   }
   return message;
+}
+
+/**
+ * THE WORDS OF AN ANSWER, put together: what was written on each rendering
+ * while looking at it (in the order the round shows them, each under its
+ * file's name), then what was written about the round as a whole. Empty when
+ * nothing was written.
+ */
+export function composeWords(
+  files: readonly Pick<PageFile, "id" | "name">[],
+  notes: Readonly<Record<string, string>>,
+  general: string,
+): string {
+  const lines = files
+    .map((f) => ({ name: f.name, note: (notes[f.id] ?? "").trim() }))
+    .filter((x) => x.note)
+    .map((x) => `${x.name}: ${x.note}`);
+  const rest = general.trim();
+  return [...lines, ...(rest ? [rest] : [])].join("\n");
+}
+
+/** How many renderings carry a comment. */
+export function notedCount(files: readonly Pick<PageFile, "id">[], notes: Readonly<Record<string, string>>): number {
+  return files.filter((f) => (notes[f.id] ?? "").trim()).length;
 }
