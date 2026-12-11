@@ -31,6 +31,8 @@ const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digi
 /** A typing signal is sent this often at most, and forgotten after this long. */
 const TYPING_EVERY_MS = 2000;
 const TYPING_FOR_MS = 4000;
+/** Typing topics on their way out, by name. */
+const leaving = new Map<string, Promise<unknown>>();
 
 export function ChatIcon({ size = 16 }: { size?: number }) {
   return (
@@ -98,11 +100,13 @@ export function WallChatPanel({
   useEffect(() => {
     let stale = false;
     setOpenChat(wallId);
-    // Telling the database I am reading also answers where my reading stood.
-    Promise.all([fetchChat(wallId), markChatRead(wallId)])
-      .then(([list, read]) => {
-        // The FIRST answer is the one that counts: asking again (a remount, a
-        // retry) would be told "just now", and the New line would be lost.
+    // Read first, THEN say so: a chat that could not be shown is not marked
+    // read. Telling the database also answers where my reading stood, and the
+    // FIRST answer is the one that counts: asking again (a remount, a retry)
+    // would be told "just now", and the New line would be lost.
+    fetchChat(wallId)
+      .then(async (list) => {
+        const read = await markChatRead(wallId);
         if (firstRead.current === undefined) firstRead.current = read;
         if (stale) return;
         setMessages((old) => old.reduce((acc, m) => mergeMessage(acc, m), list));
@@ -181,10 +185,12 @@ export function WallChatPanel({
     const supabase = getSupabaseBrowserClient();
     let gone = false;
     let ch: RealtimeChannel | null = null;
-    void supabase.realtime.setAuth().then(() => {
+    const name = `wall-chat:${wallId}`;
+    // A topic still being left hands back its dying channel: wait for it.
+    void Promise.all([supabase.realtime.setAuth(), leaving.get(name)]).then(() => {
       if (gone) return;
       ch = supabase
-        .channel(`wall-chat:${wallId}`, { config: { private: true, broadcast: { self: false } } })
+        .channel(name, { config: { private: true, broadcast: { self: false } } })
         .on("broadcast", { event: "typing" }, ({ payload }) => {
           const p = payload as { id?: string; name?: string };
           if (!p?.id || p.id === me) return;
@@ -199,7 +205,7 @@ export function WallChatPanel({
       gone = true;
       topicReady.current = false;
       topic.current = null;
-      if (ch) void supabase.removeChannel(ch);
+      if (ch) leaving.set(name, supabase.removeChannel(ch).catch(() => {}));
     };
   }, [wallId, me]);
 
@@ -329,6 +335,13 @@ export function WallChatPanel({
     }
   }
   function onKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (at && e.key === "Escape") {
+      // Escape puts the name list away, not the chat.
+      e.preventDefault();
+      e.stopPropagation();
+      setAt(null);
+      return;
+    }
     if (at && offered.length > 0) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -338,12 +351,6 @@ export function WallChatPanel({
       if (e.key === "Enter" || e.key === "Tab") {
         e.preventDefault();
         choose(offered[Math.min(pick, offered.length - 1)].full_name!.trim());
-        return;
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        setAt(null);
         return;
       }
     }
@@ -371,7 +378,11 @@ export function WallChatPanel({
   // Escape closes the panel (an open picker or name list closes first).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // An Escape meant for something else on the page (a confirmation, a
+      // field being edited) is not ours.
+      const t = e.target instanceof Element ? e.target : null;
+      if (t && t !== document.body && !t.closest(".dw-chat")) return;
       if (reactFor) setReactFor(null);
       else onClose();
     };

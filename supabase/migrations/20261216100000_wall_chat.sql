@@ -16,7 +16,7 @@
 -- applies to what is sent), and "is typing" travels on a private broadcast
 -- topic per project that only the module's members of that org may join.
 --
--- Additive: two tables, five functions, one policy on realtime.messages.
+-- Additive: two tables, six functions, two policies on realtime.messages.
 
 create table public.wall_chat_messages (
   id         uuid primary key default gen_random_uuid(),
@@ -230,8 +230,8 @@ as $$
    group by m.wall_id;
 $$;
 
-revoke all on function private.wall_chat_wall(uuid) from public, anon;
-grant execute on function private.wall_chat_wall(uuid) to authenticated, service_role;
+-- Called only from the functions below, which run as their owner.
+revoke all on function private.wall_chat_wall(uuid) from public, anon, authenticated;
 
 revoke all on function
   public.wall_chat_send(uuid, text, uuid[]),
@@ -252,27 +252,37 @@ grant execute on function
 alter publication supabase_realtime add table public.wall_chat_messages;
 
 -- "Is typing": a private broadcast topic per project, wall-chat:<wall id>.
--- Joined, heard and written to only by the module's members of the project's
--- org; any other topic is untouched by this policy.
-create policy wall_chat_typing on realtime.messages
-  for all to authenticated
+-- Joined and heard (select) and written to (insert) only by the module's
+-- members of the project's org; any other topic is untouched by these.
+create or replace function private.wall_chat_topic_mine()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_wall_member()
+     and exists (
+       select 1 from public.walls w
+        where w.id::text = split_part(realtime.topic(), ':', 2)
+          and w.org_id = private.jwt_org_id());
+$$;
+
+revoke all on function private.wall_chat_topic_mine() from public, anon;
+grant execute on function private.wall_chat_topic_mine() to authenticated;
+
+create policy wall_chat_typing_read on realtime.messages
+  for select to authenticated
   using (
     realtime.messages.extension = 'broadcast'
     and (select realtime.topic()) like 'wall-chat:%'
-    and (select private.is_wall_member())
-    and exists (
-      select 1 from public.walls w
-       where w.id::text = split_part((select realtime.topic()), ':', 2)
-         and w.org_id = (select private.jwt_org_id())
-    )
-  )
+    and (select private.wall_chat_topic_mine())
+  );
+
+create policy wall_chat_typing_write on realtime.messages
+  for insert to authenticated
   with check (
     realtime.messages.extension = 'broadcast'
     and (select realtime.topic()) like 'wall-chat:%'
-    and (select private.is_wall_member())
-    and exists (
-      select 1 from public.walls w
-       where w.id::text = split_part((select realtime.topic()), ':', 2)
-         and w.org_id = (select private.jwt_org_id())
-    )
+    and (select private.wall_chat_topic_mine())
   );

@@ -87,8 +87,24 @@ export function WallProject({ id }: { id: string }) {
   const cameUntold = params.get("untold") === "1";
   // The project's chat: a panel over the right of the page, open from the
   // start for whoever arrives from the notice that they were called.
-  const [chatOpen, setChatOpen] = useState(() => params.get("chat") === "1");
-  const closeChat = useCallback(() => setChatOpen(false), []);
+  const wantChat = params.get("chat") === "1";
+  const [chatOpen, setChatOpen] = useState(wantChat);
+  // The notice pressed while already on this project only changes the address:
+  // the chat opens when the address starts asking for it.
+  const [askedChat, setAskedChat] = useState(wantChat);
+  if (wantChat !== askedChat) {
+    setAskedChat(wantChat);
+    if (wantChat) setChatOpen(true);
+  }
+  // Closing takes the request off the address, so the next notice asks anew.
+  const setChat = useCallback(
+    (open: boolean) => {
+      setChatOpen(open);
+      if (!open && wantChat) router.replace(`/walls/${id}`, { scroll: false });
+    },
+    [wantChat, router, id],
+  );
+  const closeChat = useCallback(() => setChat(false), [setChat]);
 
   const load = useCallback(async () => {
     setData(await fetchAll(id));
@@ -253,7 +269,7 @@ export function WallProject({ id }: { id: string }) {
             Files
             {fileCount > 0 && <span className="dw-files-n">{fileCount}</span>}
           </button>
-          <WallChatButton wallId={wall.id} open={chatOpen} onToggle={() => setChatOpen((v) => !v)} />
+          <WallChatButton wallId={wall.id} open={chatOpen} onToggle={() => setChat(!chatOpen)} />
           {access.admin && !wall.archived_at && !wall.completed_at ? (
             <button
               type="button"

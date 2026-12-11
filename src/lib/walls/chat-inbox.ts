@@ -40,6 +40,7 @@ const listeners = new Set<(m: ChatMessage, event: "INSERT" | "UPDATE") => void>(
 
 let me: string | null = null;
 let users = 0;
+let serial = 0;
 let channel: RealtimeChannel | null = null;
 let openWall: string | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -103,7 +104,9 @@ function onChange(payload: { eventType: string; new: unknown }) {
 function start() {
   const supabase = getSupabaseBrowserClient();
   channel = supabase
-    .channel("wall-chat-inbox")
+    // A name of its own each time: asking again for a topic that is still being
+    // left would be handed the dying channel, and hear nothing.
+    .channel(`wall-chat-inbox-${(serial += 1)}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "wall_chat_messages" }, onChange)
     .subscribe((status) => {
       // Also after a reconnect: what was said meanwhile was not heard.

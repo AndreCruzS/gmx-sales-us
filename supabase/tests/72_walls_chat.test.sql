@@ -215,8 +215,9 @@ select is(
   1::bigint, 'the messages are sent live');
 select is(
   (select count(*) from pg_policies
-    where schemaname = 'realtime' and tablename = 'messages' and policyname = 'wall_chat_typing'),
-  1::bigint, '"is typing" has its private topic');
+    where schemaname = 'realtime' and tablename = 'messages'
+      and policyname in ('wall_chat_typing_read', 'wall_chat_typing_write')),
+  2::bigint, '"is typing" has its private topic: heard and written to, nothing more');
 
 delete from walls where id = 'fb000000-0000-0000-0000-0000000000a3';
 select is(
