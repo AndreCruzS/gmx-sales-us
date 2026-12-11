@@ -19,6 +19,7 @@ import { SyncBadge } from "./sync-badge";
 import { useReviewCount } from "@/lib/review/count";
 import { useAgentAccess } from "@/lib/mcp/use-agent-access";
 import { useWallAccess } from "@/lib/walls/use-wall-access";
+import { WallChatCalled } from "@/components/walls/wall-chat-notice";
 
 const TITLES: Record<string, string> = {
   "/": "Home",
@@ -206,7 +207,7 @@ export function NavBar() {
                       className="navbar-popover-item"
                       onClick={() => setMenuOpen(false)}
                     >
-                      Display Walls
+                      Display Walls <WallChatCalled inline />
                     </Link>
                   )}
                   <SignOutButton className="navbar-popover-item" label="Sign out" />

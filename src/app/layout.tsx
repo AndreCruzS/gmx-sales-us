@@ -1,3 +1,4 @@
+import { WallChatNotice } from "@/components/walls/wall-chat-notice";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -104,6 +105,7 @@ export default function RootLayout({
             {children}
           </main>
           <TabBar />
+          <WallChatNotice />
         </OfflineProvider>
         <SwRegister />
       </body>

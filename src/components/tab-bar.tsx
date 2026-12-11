@@ -30,6 +30,7 @@ import { MaximoBadge } from "./maximo-logo";
 import { SignOutButton } from "./sign-out";
 import { useAgentAccess } from "@/lib/mcp/use-agent-access";
 import { useWallAccess } from "@/lib/walls/use-wall-access";
+import { WallChatCalled } from "@/components/walls/wall-chat-notice";
 import { WallIcon } from "./walls/wall-icon";
 import {
   AlertIcon,
@@ -247,7 +248,10 @@ export function TabBar() {
           <MaximoBadge size={32} />
         </Link>
         <Link href="/walls" className="tab tab-desk" data-active="true" aria-current="page">
-          <WallIcon size={21} />
+          <span className="tab-icon">
+            <WallIcon size={21} />
+            <WallChatCalled />
+          </span>
           Display Walls
         </Link>
         <Link
@@ -256,7 +260,10 @@ export function TabBar() {
           data-active={!onPriority}
           aria-current={!onPriority ? "page" : undefined}
         >
-          <WallIcon size={21} />
+          <span className="tab-icon">
+            <WallIcon size={21} />
+            <WallChatCalled />
+          </span>
           Projects
         </Link>
         <Link
@@ -486,7 +493,10 @@ export function TabBar() {
             data-active={pathname.startsWith("/walls")}
             aria-current={pathname.startsWith("/walls") ? "page" : undefined}
           >
-            <WallIcon size={21} />
+            <span className="tab-icon">
+              <WallIcon size={21} />
+              <WallChatCalled />
+            </span>
             Display Walls
           </Link>
         )}

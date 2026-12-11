@@ -11965,3 +11965,414 @@ textarea.pkd-select {
   padding-left: 18px;
   list-style: disc;
 }
+
+/* ── A PROJECT'S CHAT (Alex Mattos and Gabriela, 10 Dec 2026) ─────────────────
+   The casual talk of the people on a project, in a panel that slides in from
+   the right over the page (the whole screen on a phone). Comments keep their
+   place on the page; this is beside them. Every name here starts with
+   dw-chat: nothing else in the sheet does. */
+.chip.dw-chat-toggle svg {
+  flex: none;
+}
+.dw-chat-n {
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--graphite);
+  color: var(--paper);
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+.dw-chat-n[data-called] {
+  background: var(--terra);
+}
+/* On a row of the projects list: there is something new in its chat. */
+.dw-chat-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--graphite);
+}
+.dw-chat-mark[data-called] {
+  color: var(--terra);
+}
+
+.dw-chat {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  animation: dw-chat-in 0.18s ease-out;
+}
+@keyframes dw-chat-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dw-chat {
+    animation: none;
+  }
+}
+@media (min-width: 1024px) {
+  .dw-chat {
+    inset: var(--topbar-h) 0 0 auto;
+    width: min(420px, 100vw);
+    border-left: var(--rule-strong);
+    box-shadow: var(--shadow-float);
+  }
+}
+.dw-chat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.dw-chat-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--ink);
+}
+.dw-chat-code {
+  font-family: var(--font-fig);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--muted);
+}
+.dw-chat-sub {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.dw-chat-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--graphite);
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+.dw-chat-close:hover {
+  background: var(--wash);
+}
+.dw-chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px 8px;
+}
+.dw-chat-empty {
+  margin: auto;
+  text-align: center;
+}
+.dw-chat-earlier {
+  align-self: center;
+  margin-bottom: 8px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--graphite);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.dw-chat-day,
+.dw-chat-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 8px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dw-chat-day::before,
+.dw-chat-day::after,
+.dw-chat-new::before,
+.dw-chat-new::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--sand);
+}
+.dw-chat-new {
+  color: var(--terra);
+}
+.dw-chat-new::before,
+.dw-chat-new::after {
+  border-top-color: var(--terra);
+}
+.dw-chat-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
+  margin-top: 2px;
+}
+.dw-chat-msg[data-head] {
+  margin-top: 10px;
+}
+.dw-chat-msg[data-mine] {
+  align-items: flex-end;
+}
+.dw-chat-by {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 3px;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+.dw-chat-by time {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.dw-chat-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 88%;
+}
+.dw-chat-msg[data-mine] .dw-chat-line {
+  flex-direction: row-reverse;
+}
+.dw-chat-bubble {
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border-top-left-radius: 4px;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dw-chat-msg[data-mine] .dw-chat-bubble {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 4px;
+  background: var(--graphite);
+  color: var(--paper);
+}
+/* A name called, on the dark bubble: the paper's ink, not the page's. */
+.dw-chat-msg[data-mine] .dw-mention {
+  color: var(--paper);
+}
+.dw-chat-msg[data-mine] .dw-mention[data-me] {
+  color: var(--ink);
+}
+/* The face that offers the reactions: there under the pointer, always there
+   where there is no pointer to hover with. */
+.dw-chat-react {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+.dw-chat-msg:hover .dw-chat-react,
+.dw-chat-react:focus-visible,
+.dw-chat-react[aria-expanded="true"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .dw-chat-react {
+    opacity: 0.6;
+  }
+}
+.dw-chat-react:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.dw-chat-picker {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+.dw-chat-msg[data-mine] .dw-chat-picker {
+  left: auto;
+  right: 0;
+}
+.dw-chat-picker button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dw-chat-picker button:hover {
+  background: var(--wash);
+}
+.dw-chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.dw-chat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--sand);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  cursor: pointer;
+}
+.dw-chat-chip[aria-pressed="true"] {
+  border-color: var(--graphite);
+  background: var(--warn-tint);
+}
+.dw-chat-chip-n {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  color: var(--graphite);
+}
+.dw-chat-below {
+  align-self: center;
+  margin: -40px 0 8px;
+  z-index: 1;
+  padding: 6px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dw-chat-typing {
+  min-height: 18px;
+  padding: 0 16px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.dw-error.dw-chat-error {
+  margin: 4px 16px 0;
+}
+.dw-chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--rule);
+}
+.dw-chat-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.dw-chat-box textarea {
+  display: block;
+  width: 100%;
+  max-height: 140px;
+  resize: none;
+}
+/* The names offered by "@" open upward: the box is at the foot of the panel. */
+.dw-mention-list.dw-chat-mentions {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+.btn-secondary.dw-chat-send {
+  flex: none;
+  min-width: 44px;
+  padding-inline: 12px;
+}
+
+/* Somebody called me in a chat: a notice at the top right, on any page. */
+.dw-chat-notice {
+  position: fixed;
+  top: calc(var(--topbar-h) + 10px);
+  right: 12px;
+  z-index: 65;
+  display: flex;
+  align-items: stretch;
+  width: min(340px, calc(100vw - 24px));
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--signal);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  animation: dw-chat-in 0.18s ease-out;
+}
+.dw-chat-notice-go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.dw-chat-notice-go:hover {
+  background: var(--wash);
+}
+.dw-chat-notice-who {
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.dw-chat-notice-where {
+  font-size: var(--text-sm);
+  color: var(--graphite);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dw-chat-notice-close {
+  flex: none;
+  width: 36px;
+  border: 0;
+  border-left: 1px solid var(--sand);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.dw-chat-notice-close:hover {
+  background: var(--wash);
+  color: var(--ink);
+}

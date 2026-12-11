@@ -39,6 +39,8 @@ import type { WallSort, WallStat } from "@/lib/walls/logic";
 import { canKeepPeople } from "@/lib/walls/people";
 import type { WallBoardRow } from "@/lib/walls/types";
 import { peopleLabel } from "@/lib/walls/with";
+import { useChatInbox } from "@/lib/walls/chat-inbox";
+import { ChatIcon } from "./wall-chat";
 import { useWallShell } from "./wall-context";
 import { WallRailMini } from "./wall-rail";
 import { wallSections } from "./wall-sidebar";
@@ -88,6 +90,9 @@ function pickSort(next: WallSort) {
 
 export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
   const { access, defs, teams, people, board } = useWallShell();
+  // Which projects have something new in their chat, for me.
+  const { rows: chatRows } = useChatInbox(access.membershipId);
+  const chatNew = useMemo(() => new Map(chatRows.map((r) => [r.wall_id, r])), [chatRows]);
   const { profile } = useOffline();
   const pathname = usePathname();
   const [now] = useState(() => new Date());
@@ -319,6 +324,19 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
                       {r.account_name}
                       {isNewWall(r, defs) && <span className="tag dw-tag-new">New</span>}
                       {r.priority && state !== "done" && <span className="tag dw-tag-prio">Priority</span>}
+                      {chatNew.get(r.id) && (
+                        <span
+                          className="dw-chat-mark"
+                          data-called={chatNew.get(r.id)!.mentions > 0 || undefined}
+                          title={
+                            chatNew.get(r.id)!.mentions > 0 ? "New in the chat, and you were called" : "New in the chat"
+                          }
+                        >
+                          <ChatIcon size={13} />
+                          {chatNew.get(r.id)!.mentions > 0 && "@"}
+                          {chatNew.get(r.id)!.unread > 99 ? "99+" : chatNew.get(r.id)!.unread}
+                        </span>
+                      )}
                     </span>
                     <span className="dw-row-meta">
                       {[
