@@ -401,6 +401,9 @@ export function WallChatPanel({
   }
 
   // ── Notifications on this device ──────────────────────────────────────────
+  // Offered only to the module's own people: an org admin who oversees it can
+  // never be called in a chat, so there is nothing to notify them of.
+  const ofModule = people.some((p) => p.membership_id === me && p.is_member);
   const [push, setPush] = useState<PushState>("unsupported");
   const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => {
@@ -477,7 +480,7 @@ export function WallChatPanel({
         </button>
       </header>
 
-      {push !== "unsupported" && (
+      {ofModule && push !== "unsupported" && (
         <p className="dw-chat-push" data-state={push}>
           {push === "blocked" ? (
             "Notifications are blocked for this site in the browser's settings."
