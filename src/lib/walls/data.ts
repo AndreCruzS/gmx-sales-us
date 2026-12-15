@@ -26,6 +26,7 @@ import {
 import { makeCopies } from "./image";
 import { isPdf, makePdfCopies } from "./pdf";
 import type { InviteOutcome } from "./invite-link";
+import type { WallMark } from "./marks";
 import type { Roster } from "./people";
 import type { TakeoffStatus } from "./takeoff";
 import type { YardAdded } from "./yard";
@@ -783,16 +784,22 @@ export async function fetchFileComments(wallId: string): Promise<WallFileComment
   return must(
     await db()
       .from("wall_file_comments")
-      .select("id, file_id, author_id, body, edited_at, created_at")
+      .select("id, file_id, author_id, body, marks, edited_at, created_at")
       .eq("wall_id", wallId)
       .order("created_at")
       .limit(1000),
   ) as WallFileComment[];
 }
 
-/** Says something of one version of a rendering, signed by the session. */
-export async function addFileComment(fileId: string, body: string): Promise<void> {
-  must(await db().rpc("wall_file_comment_add", { p_file_id: fileId, p_body: body }));
+/** Says something of one version of a rendering, with what was drawn over it; signed by the session. */
+export async function addFileComment(fileId: string, body: string, marks: readonly WallMark[]): Promise<void> {
+  must(
+    await db().rpc("wall_file_comment_add", {
+      p_file_id: fileId,
+      p_body: body,
+      p_marks: marks.length > 0 ? marks : null,
+    }),
+  );
 }
 
 /** Its author changes a comment. */

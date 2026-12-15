@@ -446,7 +446,9 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
         ? `${who} removed a comment from ${file}`
         : p.did === "changed"
           ? `${who} changed a comment on ${file}`
-          : `${who} commented on ${file}`;
+          : p.did === "drew"
+            ? `${who} drew on ${file}`
+            : `${who} commented on ${file}`;
     }
     case "step_note_set": {
       // The note is on the step; the history says only that it was touched.

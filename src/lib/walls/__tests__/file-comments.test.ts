@@ -7,6 +7,7 @@ const c = (id: string, file_id: string, created_at: string): WallFileComment => 
   file_id,
   author_id: "m1",
   body: id,
+  marks: null,
   edited_at: null,
   created_at,
 });
