@@ -256,11 +256,19 @@ export function composeWords(files: readonly Sent[], marks: Marks, notes: Notes,
   return [...toChange, ...approved, ...(rest ? [rest] : [])].join("\n");
 }
 
+/** The button while some renderings are still to look at: how many, and it opens the next. */
+export function reviewLeft(files: readonly Sent[], marks: Marks): string {
+  const s = reviewState(files, marks);
+  const left = s.total - s.reviewed;
+  if (s.reviewed === 0) return left === 1 ? "Review the rendering" : `Review the ${left} renderings`;
+  return left === 1 ? "Review the last one" : `Review the ${left} left`;
+}
+
 /** What the page says the answer will be, before it is sent. */
 export function reviewSentence(files: readonly Sent[], marks: Marks): string {
   const s = reviewState(files, marks);
   const of = `${s.reviewed} of ${s.total} reviewed`;
-  if (!s.done) return `${of}. Open each rendering and approve it, or say what should change.`;
+  if (!s.done) return `${of}. Your answer can be sent once every rendering is approved or has a change asked.`;
   return s.changes === 0
     ? `${of}: all approved. Sending approves the round.`
     : `${of}: ${s.changes} to change. Sending asks the design team for those changes.`;

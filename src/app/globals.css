@@ -12744,6 +12744,10 @@ textarea.pkd-select {
   font-size: var(--text-base);
   font-weight: 600;
 }
+.dw-apv-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .dw-apv-btn-ask {
   background: var(--terra);
   border-color: var(--terra);
