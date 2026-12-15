@@ -107,7 +107,7 @@ describe("rendering by rendering", () => {
 
   it("says before sending what the answer will be", () => {
     expect(reviewSentence(files, { a: "approved" })).toBe(
-      "1 of 3 reviewed. Your answer can be sent once every rendering is approved or has a change asked.",
+      "1 of 3 reviewed. The answer can be sent once every rendering is approved or has a change asked.",
     );
     expect(reviewSentence(files, { a: "approved", b: "approved", c: "approved" })).toBe("3 of 3 reviewed: all approved. Sending approves the round.");
     expect(reviewSentence(files, { a: "approved", b: "changes", c: "changes" })).toBe(

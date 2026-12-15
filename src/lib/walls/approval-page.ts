@@ -268,7 +268,7 @@ export function reviewLeft(files: readonly Sent[], marks: Marks): string {
 export function reviewSentence(files: readonly Sent[], marks: Marks): string {
   const s = reviewState(files, marks);
   const of = `${s.reviewed} of ${s.total} reviewed`;
-  if (!s.done) return `${of}. Your answer can be sent once every rendering is approved or has a change asked.`;
+  if (!s.done) return `${of}. The answer can be sent once every rendering is approved or has a change asked.`;
   return s.changes === 0
     ? `${of}: all approved. Sending approves the round.`
     : `${of}: ${s.changes} to change. Sending asks the design team for those changes.`;
