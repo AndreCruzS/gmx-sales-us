@@ -18,7 +18,9 @@ import { personName } from "@/lib/walls/events";
 import { extOf, neighbours, shownWhole, sizeLabel, type WallDocument } from "@/lib/walls/files";
 import { shortDate } from "@/lib/walls/format";
 import { isPdf } from "@/lib/walls/pdf";
+import { commentCount } from "@/lib/walls/file-comments";
 import { useWallShell } from "./wall-context";
+import { useRemarks } from "./wall-file-comments";
 import { WallDocumentView } from "./wall-document";
 
 /** Ticking documents: which are ticked, and what a tap does. */
@@ -64,6 +66,7 @@ export function WallFileGrid({
   onChanged: () => Promise<void>;
 }) {
   const { people } = useWallShell();
+  const remarksOf = useRemarks();
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -118,7 +121,12 @@ export function WallFileGrid({
                   onClick={() => tap(d)}
                 >
                   <span className="dw-frow-ext">{extOf(f.file_name, f.mime_type)}</span>
-                  <span className="dw-frow-name">{f.file_name}</span>
+                  <span className="dw-frow-name">
+                    {f.file_name}
+                    {remarksOf(d.docId).length > 0 && (
+                      <span className="dw-frow-said"> · {commentCount(remarksOf(d.docId).length)}</span>
+                    )}
+                  </span>
                   <span className="dw-frow-v">{versioned ? `v${f.version_no}` : ""}</span>
                   <span className="dw-frow-size">{sizeLabel(f.size_bytes)}</span>
                   <span className="dw-frow-who">{personName(f.created_by, people)}</span>
@@ -169,6 +177,14 @@ export function WallFileGrid({
                 )}
                 {f.thumb_path && isPdf(f.mime_type) && <span className="dw-file-mark">PDF</span>}
                 {versioned && <span className="dw-file-version">v{f.version_no}</span>}
+                {remarksOf(d.docId).length > 0 && (
+                  <span className="dw-file-said" role="img" aria-label={commentCount(remarksOf(d.docId).length)}>
+                    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                      <path d="M2 3h12v8H7l-3 3v-3H2z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                    </svg>
+                    {remarksOf(d.docId).length}
+                  </span>
+                )}
               </button>
             </li>
           );

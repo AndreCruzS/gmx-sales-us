@@ -390,6 +390,16 @@ export interface WallAccountHit {
 export type StepAction = "complete" | "skip" | "reopen" | "start" | "assign";
 
 /** One note of a step: signed, and changed only by who wrote it. */
+/** Something said of one rendering, at one version; signed, and only its author's to change. */
+export interface WallFileComment {
+  id: string;
+  file_id: string;
+  author_id: string;
+  body: string;
+  edited_at: string | null;
+  created_at: string;
+}
+
 export interface WallStepNote {
   id: string;
   wall_id: string;

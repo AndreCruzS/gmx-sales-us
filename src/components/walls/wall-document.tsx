@@ -25,7 +25,9 @@ import {
 } from "@/lib/walls/files";
 import { shortDateTime } from "@/lib/walls/format";
 import { isPdf } from "@/lib/walls/pdf";
+import { goesToo } from "@/lib/walls/file-comments";
 import { useWallShell } from "./wall-context";
+import { WallFileComments, useRemarks } from "./wall-file-comments";
 import { WallPdfPages, usePdfDocument } from "./wall-pdf-pages";
 import { WallUpload } from "./wall-upload";
 
@@ -58,6 +60,7 @@ export function WallDocumentView({
   onMoveTo?: () => void;
 }) {
   const { access, people } = useWallShell();
+  const remarksOf = useRemarks();
   const dialog = useRef<HTMLDialogElement>(null);
   const [shownId, setShownId] = useState<string | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -296,6 +299,10 @@ export function WallDocumentView({
             </p>
           )}
 
+          {doc.current.kind === "rendering" && (
+            <WallFileComments key={doc.docId} docId={doc.docId} fileId={shown.id} several={several} />
+          )}
+
           <section className="dw-doc-versions" aria-label="Versions">
             <h3 className="dw-label">{several ? `Versions · ${doc.versions.length}` : "Added"}</h3>
             <ol>
@@ -320,7 +327,7 @@ export function WallDocumentView({
                     {removable &&
                       (asking === v.id ? (
                         <span className="dw-doc-ask">
-                          Remove {several ? `v${v.version_no}` : "this file"}?
+                          Remove {several ? `v${v.version_no}` : "this file"}?{goesToo(remarksOf(doc.docId), v.id)}
                           <button type="button" className="dw-link dw-danger" disabled={busy} onClick={() => remove(v.id)}>
                             Yes, remove
                           </button>

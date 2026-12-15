@@ -439,6 +439,15 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       return `${who} ${serviceChange(p.service, p.fields)}`;
     case "species_set":
       return `${who} ${speciesChange(strings(p.added), strings(p.removed))} · species`;
+    case "file_comment": {
+      // The words stay beside the picture; the history says only which one.
+      const file = `“${String(p.file ?? "a rendering")}”`;
+      return p.did === "removed"
+        ? `${who} removed a comment from ${file}`
+        : p.did === "changed"
+          ? `${who} changed a comment on ${file}`
+          : `${who} commented on ${file}`;
+    }
     case "step_note_set": {
       // The note is on the step; the history says only that it was touched.
       const did = p.has === false ? "cleared" : p.had === true ? "changed" : "wrote";

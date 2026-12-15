@@ -8,6 +8,7 @@ import {
   composeWords,
   reviewAnswer,
   reviewDecisions,
+  reviewLeft,
   reviewSentence,
   reviewState,
   guestStateLine,
@@ -105,11 +106,20 @@ describe("rendering by rendering", () => {
   });
 
   it("says before sending what the answer will be", () => {
-    expect(reviewSentence(files, { a: "approved" })).toBe("1 of 3 reviewed. Open each rendering and approve it, or say what should change.");
+    expect(reviewSentence(files, { a: "approved" })).toBe(
+      "1 of 3 reviewed. The answer can be sent once every rendering is approved or has a change asked.",
+    );
     expect(reviewSentence(files, { a: "approved", b: "approved", c: "approved" })).toBe("3 of 3 reviewed: all approved. Sending approves the round.");
     expect(reviewSentence(files, { a: "approved", b: "changes", c: "changes" })).toBe(
       "3 of 3 reviewed: 2 to change. Sending asks the design team for those changes.",
     );
+  });
+
+  it("says how many are still to look at, on the button that leads to them", () => {
+    expect(reviewLeft(files, {})).toBe("Review the 3 renderings");
+    expect(reviewLeft(files, { a: "approved" })).toBe("Review the 2 left");
+    expect(reviewLeft(files, { a: "approved", b: "changes" })).toBe("Review the last one");
+    expect(reviewLeft(files.slice(0, 1), {})).toBe("Review the rendering");
   });
 
   it("puts the words together: what to change first, then comments on approved ones, then the general words", () => {

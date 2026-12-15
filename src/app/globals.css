@@ -10402,6 +10402,26 @@ textarea.pkd-select {
   font-size: var(--text-xs);
   font-weight: 500;
 }
+/* Something was said of this rendering: how many, in the corner the version leaves free. */
+.dw-file-said {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: var(--r-tag);
+  background: var(--signal);
+  color: var(--ink);
+  font-family: var(--font-fig);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.dw-frow-said {
+  color: var(--muted);
+}
 /* A PDF shown by its first page says so, so it is not taken for a photo. */
 .dw-file-mark {
   position: absolute;
@@ -11162,6 +11182,12 @@ textarea.pkd-select {
 .dw-doc-open[aria-disabled="true"] {
   opacity: 0.5;
 }
+/* What was said of the rendering, beside it. */
+.dw-remarks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .dw-doc-versions ol {
   margin: 8px 0 0;
   padding: 0;
@@ -11240,6 +11266,11 @@ textarea.pkd-select {
   }
   .dw-doc-side {
     border-left: 1px solid var(--sand);
+  }
+  /* Many comments scroll by themselves: the picture they are about stays in sight. */
+  .dw-remarks .dw-step-note-list {
+    max-height: 40dvh;
+    overflow-y: auto;
   }
 }
 
@@ -12712,6 +12743,10 @@ textarea.pkd-select {
   padding: 10px 24px;
   font-size: var(--text-base);
   font-weight: 600;
+}
+.dw-apv-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .dw-apv-btn-ask {
   background: var(--terra);

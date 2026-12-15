@@ -25,6 +25,7 @@ import {
   composeWords,
   reviewAnswer,
   reviewDecisions,
+  reviewLeft,
   reviewSentence,
   reviewState,
   type Decision,
@@ -614,14 +615,22 @@ export function ApprovalPage({ token, wallId }: { token?: string; wallId?: strin
             </div>
           )}
           <div className="dw-apv-buttons">
-            <button
-              type="button"
-              className={`btn-primary dw-apv-btn${state.done && state.changes > 0 ? " dw-apv-btn-ask" : ""}`}
-              disabled={busy || !state.done}
-              onClick={() => void send()}
-            >
-              {guest ? "Send my answer" : "Record the answer"}
-            </button>
+            {/* While some are still to look at, the button leads to them: a blocked
+                "Send my answer" looked like a broken one (the team's first test, 15 Dec). */}
+            {state.done ? (
+              <button
+                type="button"
+                className={`btn-primary dw-apv-btn${state.changes > 0 ? " dw-apv-btn-ask" : ""}`}
+                disabled={busy}
+                onClick={() => void send()}
+              >
+                {busy ? "Sending…" : guest ? "Send my answer" : "Record the answer"}
+              </button>
+            ) : (
+              <button type="button" className="btn-primary dw-apv-btn" disabled={busy} onClick={() => setViewing(state.next ?? 0)}>
+                {reviewLeft(files, draft.marks)}
+              </button>
+            )}
             {state.changes === 0 && !state.done && (
               <button type="button" className="btn-secondary dw-apv-btn" disabled={busy} onClick={() => void send(true)}>
                 Approve all {files.length} renderings
