@@ -27,7 +27,8 @@ import { shortDateTime } from "@/lib/walls/format";
 import { isPdf } from "@/lib/walls/pdf";
 import { goesToo } from "@/lib/walls/file-comments";
 import { useWallShell } from "./wall-context";
-import { WallFileComments, useRemarks } from "./wall-file-comments";
+import { WallFileComments, useCommentsOpen, useRemarks } from "./wall-file-comments";
+import { WallMarkedPicture, useDraftMarks } from "./wall-marks";
 import { WallPdfPages, usePdfDocument } from "./wall-pdf-pages";
 import { WallUpload } from "./wall-upload";
 
@@ -84,6 +85,28 @@ export function WallDocumentView({
   const shown = doc.versions.find((v) => v.id === shownId) ?? doc.current;
   const several = doc.versions.length > 1 || doc.current.version_no > 1;
 
+  // THE PEN: over a rendering that is a picture, while the project takes
+  // comments. It is on for ONE version; going to another puts it down.
+  const commentsOpen = useCommentsOpen();
+  const isRendering = doc.current.kind === "rendering";
+  const picture = !!shown.view_path && !isPdf(shown.mime_type);
+  const [penOn, setPenOn] = useState<string | null>(null);
+  const drawing = penOn === shown.id && isRendering && picture && commentsOpen;
+  const [draft, setDraft] = useDraftMarks(shown.id);
+  const stage = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  // Every drawing made on this version, or the one that was asked for.
+  const [hidden, setHidden] = useState(false);
+  const [seenId, setSeenId] = useState<string | null>(null);
+  const drawn = isRendering ? remarksOf(doc.docId).filter((r) => r.file_id === shown.id && r.marks) : [];
+  const seen = drawn.find((r) => r.id === seenId) ?? null;
+  const marks = (seen ? [seen] : hidden ? [] : drawn).flatMap((r) => r.marks ?? []);
+  function penDown() {
+    setPenOn(null);
+    // On a phone the comment is under the picture: back to it, to be sent.
+    side.current?.querySelector(".dw-remarks")?.scrollIntoView({ block: "nearest" });
+  }
+
   useEffect(() => {
     const d = dialog.current;
     if (!d || d.open) return;
@@ -98,6 +121,13 @@ export function WallDocumentView({
   const { prev, next } = near;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (drawing) {
+        // Escape puts the pen down; the next one closes the sheet. The arrows wait.
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        setPenOn(null);
+        return;
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "ArrowLeft" && prev) onGo(prev);
@@ -107,7 +137,7 @@ export function WallDocumentView({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [prev, next, onGo]);
+  }, [prev, next, onGo, drawing]);
 
   const wanted = [shown.storage_path, shown.view_path].filter(Boolean).join("|");
   const ahead = preload.join("|");
@@ -179,17 +209,26 @@ export function WallDocumentView({
       tabIndex={-1}
       aria-label={shown.file_name}
       onClose={onClose}
+      onCancel={(e) => {
+        // A phone's back gesture is the same as Escape: the pen first.
+        if (!drawing) return;
+        e.preventDefault();
+        setPenOn(null);
+      }}
       onClick={(e) => {
         // A tap on the dimmed page around the sheet closes it.
-        if (e.target === dialog.current) dialog.current?.close();
+        if (e.target === dialog.current && !drawing) dialog.current?.close();
       }}
     >
       <div className="dw-doc-sheet">
         <div
+          ref={stage}
           className="dw-doc-stage"
+          data-drawing={drawing || undefined}
           data-kind={shown.view_path ? "image" : "tile"}
           data-pdf={paged || undefined}
           onTouchStart={(e) => {
+            if (drawing) return;
             const t = e.touches[0];
             touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
           }}
@@ -209,7 +248,18 @@ export function WallDocumentView({
           {paged ? (
             <WallPdfPages key={shown.id} pdf={pdf} name={shown.file_name} first={view} />
           ) : shown.view_path ? (
-            view ? (
+            view && isRendering ? (
+              <WallMarkedPicture
+                key={shown.id}
+                src={view}
+                alt={shown.file_name}
+                marks={marks}
+                draft={draft}
+                drawing={drawing}
+                onDraft={setDraft}
+                onDone={penDown}
+              />
+            ) : view ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={view} alt={shown.file_name} />
             ) : (
@@ -221,7 +271,19 @@ export function WallDocumentView({
               <span className="dw-doc-noview">No preview for this kind of file.</span>
             </>
           )}
-          {near.of > 1 && near.at > 0 && (
+          {drawn.length > 0 && !drawing && (
+            <button
+              type="button"
+              className="dw-mk-toggle"
+              onClick={() => {
+                setHidden(seen ? true : !hidden);
+                setSeenId(null);
+              }}
+            >
+              {hidden && !seen ? "Show drawings" : "Hide drawings"}
+            </button>
+          )}
+          {!drawing && near.of > 1 && near.at > 0 && (
             <>
               <button
                 type="button"
@@ -256,7 +318,7 @@ export function WallDocumentView({
           )}
         </div>
 
-        <div className="dw-doc-side">
+        <div className="dw-doc-side" ref={side}>
           <header className="dw-doc-head">
             <h2 className="dw-doc-name">{shown.file_name}</h2>
             <button type="button" className="dw-link" onClick={() => dialog.current?.close()}>
@@ -299,8 +361,34 @@ export function WallDocumentView({
             </p>
           )}
 
-          {doc.current.kind === "rendering" && (
-            <WallFileComments key={doc.docId} docId={doc.docId} fileId={shown.id} several={several} />
+          {isRendering && (
+            <WallFileComments
+              key={doc.docId}
+              docId={doc.docId}
+              fileId={shown.id}
+              several={several}
+              draft={draft}
+              onDraft={setDraft}
+              onDraw={
+                picture && view && !drawing
+                  ? () => {
+                      setPenOn(shown.id);
+                      stage.current?.scrollIntoView({ block: "start" });
+                    }
+                  : undefined
+              }
+              seen={seen?.id ?? null}
+              onSent={() => setPenOn(null)}
+              onSee={(r) => {
+                setPenOn(null);
+                setHidden(false);
+                setSeenId(r?.id ?? null);
+                if (!r) return;
+                // Said of another version: that one comes on screen with it.
+                setShownId(r.file_id);
+                stage.current?.scrollIntoView({ block: "start" });
+              }}
+            />
           )}
 
           <section className="dw-doc-versions" aria-label="Versions">

@@ -1,6 +1,8 @@
 // Display Walls — the shapes the module's functions hand back
 // (supabase/migrations/20261202140000_display_walls_reads.sql).
 
+import type { WallMark } from "./marks";
+
 export type StepStatus = "pending" | "in_progress" | "completed" | "skipped";
 
 export interface WallBoardRow {
@@ -389,17 +391,20 @@ export interface WallAccountHit {
 
 export type StepAction = "complete" | "skip" | "reopen" | "start" | "assign";
 
-/** One note of a step: signed, and changed only by who wrote it. */
 /** Something said of one rendering, at one version; signed, and only its author's to change. */
 export interface WallFileComment {
   id: string;
   file_id: string;
   author_id: string;
+  /** Empty only when a drawing speaks for it. */
   body: string;
+  /** What was drawn over the picture with it; null when nothing was. */
+  marks: WallMark[] | null;
   edited_at: string | null;
   created_at: string;
 }
 
+/** One note of a step: signed, and changed only by who wrote it. */
 export interface WallStepNote {
   id: string;
   wall_id: string;

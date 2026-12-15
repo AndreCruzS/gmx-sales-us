@@ -104,7 +104,7 @@ select throws_ok(
   '42501', 'You are not in Display Walls', 'and adds none');
 reset role;
 select is(
-  has_function_privilege('anon', 'public.wall_file_comment_add(uuid, text)', 'execute'), false,
+  has_function_privilege('anon', 'public.wall_file_comment_add(uuid, text, jsonb)', 'execute'), false,
   'nobody without a session calls it');
 
 update walls set completed_at = now(), completed_by = 'c0000000-0000-0000-0000-000000000021'

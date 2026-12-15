@@ -6,6 +6,9 @@
 // approved. Any member of the module writes one; only its author changes or
 // removes it. The team's own: the dealer's approval page never has them.
 //
+// A comment may carry a DRAWING over the picture (wall-marks.tsx): the pen is
+// started here, and what was drawn goes with the comment when it is added.
+//
 // The project page hands them down here, so each list of files does not have
 // to carry them.
 
@@ -14,6 +17,7 @@ import { addFileComment, editFileComment, removeFileComment } from "@/lib/walls/
 import { personName } from "@/lib/walls/events";
 import { remarksByDoc, type FileRemark } from "@/lib/walls/file-comments";
 import { shortDateTime } from "@/lib/walls/format";
+import type { WallMark } from "@/lib/walls/marks";
 import type { WallFile, WallFileComment } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 
@@ -43,6 +47,11 @@ export function WallFileCommentsProvider({
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/** The project still takes comments, and so drawings. */
+export function useCommentsOpen(): boolean {
+  return useContext(Ctx)?.open ?? false;
+}
+
 /** What was said of a document, every version of it. */
 export function useRemarks(): (docId: string) => FileRemark[] {
   const shared = useContext(Ctx);
@@ -57,18 +66,34 @@ export function WallFileComments({
   docId,
   fileId,
   several,
+  draft,
+  onDraft,
+  onDraw,
+  onSent,
+  seen,
+  onSee,
 }: {
   docId: string;
   /** The version on screen: what is said now is said of it. */
   fileId: string;
   /** The document has versions: each comment says which one it was said of. */
   several: boolean;
+  /** What was drawn over this version and not sent yet. */
+  draft: WallMark[];
+  onDraft: (next: WallMark[]) => void;
+  /** Starts the pen; absent where there is no picture to draw on. */
+  onDraw?: () => void;
+  /** It was added: the pen is put down, and the drawing shows as the comment's. */
+  onSent: () => void;
+  /** The comment whose drawing stands alone on the picture, if one was asked for. */
+  seen: string | null;
+  onSee: (r: FileRemark | null) => void;
 }) {
   const { access, people } = useWallShell();
   const shared = useContext(Ctx);
   const [text, setText] = useState(() => unsent.get(docId) ?? "");
   const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const [words, setWords] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!shared) return null;
@@ -98,12 +123,14 @@ export function WallFileComments({
   }
   const add = () =>
     run(async () => {
-      await addFileComment(fileId, text);
+      await addFileComment(fileId, text, draft);
       type("");
+      onDraft([]);
+      onSent();
     }, "The comment was not added");
   const save = (id: string) =>
     run(async () => {
-      await editFileComment(id, draft);
+      await editFileComment(id, words);
       setEditing(null);
     }, "The comment was not saved");
   const remove = (id: string) =>
@@ -135,7 +162,7 @@ export function WallFileComments({
                     disabled={busy}
                     onClick={() => {
                       setEditing(r.id);
-                      setDraft(r.body);
+                      setWords(r.body);
                       setError(null);
                     }}
                   >
@@ -149,16 +176,16 @@ export function WallFileComments({
                     className="field"
                     rows={3}
                     aria-label="Your comment"
-                    value={draft}
+                    value={words}
                     maxLength={4000}
                     autoFocus
-                    onChange={(e) => setDraft(e.target.value)}
+                    onChange={(e) => setWords(e.target.value)}
                   />
                   <div className="dw-step-notes-do">
                     <button
                       type="button"
                       className="dw-upload-btn"
-                      disabled={busy || !draft.trim() || draft.trim() === r.body.trim()}
+                      disabled={busy || (!words.trim() && !r.marks) || words.trim() === r.body.trim()}
                       onClick={() => void save(r.id)}
                     >
                       {busy ? "Saving…" : "Save"}
@@ -177,7 +204,17 @@ export function WallFileComments({
                   </div>
                 </>
               ) : (
-                <p className="dw-comment-body">{r.body}</p>
+                r.body && <p className="dw-comment-body">{r.body}</p>
+              )}
+              {r.marks && (
+                <button
+                  type="button"
+                  className="dw-link dw-mk-see"
+                  aria-pressed={seen === r.id}
+                  onClick={() => onSee(seen === r.id ? null : r)}
+                >
+                  {seen === r.id ? "Show every drawing" : "See this drawing"}
+                </button>
               )}
             </li>
           ))}
@@ -194,10 +231,28 @@ export function WallFileComments({
             placeholder="What should change in this rendering?"
             onChange={(e) => type(e.target.value)}
           />
+          {draft.length > 0 && (
+            <p className="dw-mk-ready">
+              Your drawing goes with this comment.
+              <button type="button" className="dw-link" disabled={busy} onClick={() => onDraft([])}>
+                Discard it
+              </button>
+            </p>
+          )}
           <div className="dw-step-notes-do">
-            <button type="button" className="dw-upload-btn" disabled={busy || !text.trim()} onClick={() => void add()}>
+            <button
+              type="button"
+              className="dw-upload-btn"
+              disabled={busy || (!text.trim() && draft.length === 0)}
+              onClick={() => void add()}
+            >
               {busy && !editing ? "Adding…" : "Add comment"}
             </button>
+            {onDraw && (
+              <button type="button" className="dw-upload-btn" disabled={busy} onClick={onDraw}>
+                Draw on the picture
+              </button>
+            )}
             <span className="t-hint">The team sees it; the dealer does not.</span>
           </div>
         </>
