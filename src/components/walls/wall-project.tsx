@@ -24,6 +24,7 @@ import {
   deleteWall,
   fetchComments,
   fetchStepNotes,
+  fetchFileComments,
   fetchDetail,
   fetchEvents,
   finishWall,
@@ -35,7 +36,7 @@ import { deleteTyped, deleteWarning } from "@/lib/walls/delete";
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
 import { canFinish, deadlineStanding, installationOpen, isNewWall, readyToFinish } from "@/lib/walls/logic";
-import type { WallComment, WallDetail, WallEvent, WallStepNote } from "@/lib/walls/types";
+import type { WallComment, WallDetail, WallEvent, WallFileComment, WallStepNote } from "@/lib/walls/types";
 import { WallChatButton, WallChatPanel } from "./wall-chat";
 import { WallApproved, WallChangesAsked, WallRounds, WallSent } from "./wall-approval";
 import { WallApprovalGuests, useApprovalGuests } from "./wall-approval-guests";
@@ -54,6 +55,7 @@ import { WallProduction } from "./wall-production";
 import { WallShippingAlert } from "./wall-shipping-alert";
 import { WallRail } from "./wall-rail";
 import { WallSignage } from "./wall-signage";
+import { WallFileCommentsProvider } from "./wall-file-comments";
 import { WallFoldersProvider } from "./wall-explorer";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
@@ -73,18 +75,20 @@ type Loaded = {
   comments: WallComment[];
   notes: WallStepNote[];
   species: string[];
+  fileComments: WallFileComment[];
 };
 
 async function fetchAll(id: string): Promise<Loaded> {
-  const [detail, events, comments, notes, species] = await Promise.all([
+  const [detail, events, comments, notes, species, fileComments] = await Promise.all([
     fetchDetail(id),
     fetchEvents(id),
     fetchComments(id),
     fetchStepNotes(id),
     // A database that has no species yet (the screens published a moment before their migration) has none.
     fetchWallSpecies(id).catch(() => [] as string[]),
+    fetchFileComments(id),
   ]);
-  return { detail, events, comments, notes, species };
+  return { detail, events, comments, notes, species, fileComments };
 }
 
 export function WallProject({ id }: { id: string }) {
@@ -249,6 +253,13 @@ export function WallProject({ id }: { id: string }) {
     <WallOnProject steps={steps}>
     {/* Every drawer on the page reads the project's folders from here. */}
     <WallFoldersProvider folders={folders}>
+    {/* And whatever opens a rendering reads what was said of it from here. */}
+    <WallFileCommentsProvider
+      comments={data.fileComments}
+      files={files}
+      open={!wall.completed_at && !wall.archived_at}
+      reload={load}
+    >
     <div className="dw-page dw-project">
       <Link href="/walls" className="dw-link dw-back">
         ‹ Projects
@@ -538,6 +549,7 @@ export function WallProject({ id }: { id: string }) {
         <WallChatPanel key={wall.id} wallId={wall.id} code={wall.code} name={wall.account_name} onClose={closeChat} />
       )}
     </div>
+    </WallFileCommentsProvider>
     </WallFoldersProvider>
     </WallOnProject>
   );

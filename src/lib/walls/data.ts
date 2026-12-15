@@ -42,6 +42,7 @@ import type {
   WallServiceProvider,
   WallServiceStatus,
   WallStepDef,
+  WallFileComment,
   WallStepNote,
   WallSurface,
   WallTeam,
@@ -773,6 +774,35 @@ export async function editStepNote(noteId: string, note: string): Promise<void> 
 /** Its author removes a note. */
 export async function removeStepNote(noteId: string): Promise<void> {
   must(await db().rpc("wall_step_note_remove", { p_note_id: noteId }));
+}
+
+// ── Comments on a rendering ──────────────────────────────────────────────────
+
+/** Everything said of a project's renderings, oldest first. */
+export async function fetchFileComments(wallId: string): Promise<WallFileComment[]> {
+  return must(
+    await db()
+      .from("wall_file_comments")
+      .select("id, file_id, author_id, body, edited_at, created_at")
+      .eq("wall_id", wallId)
+      .order("created_at")
+      .limit(1000),
+  ) as WallFileComment[];
+}
+
+/** Says something of one version of a rendering, signed by the session. */
+export async function addFileComment(fileId: string, body: string): Promise<void> {
+  must(await db().rpc("wall_file_comment_add", { p_file_id: fileId, p_body: body }));
+}
+
+/** Its author changes a comment. */
+export async function editFileComment(commentId: string, body: string): Promise<void> {
+  must(await db().rpc("wall_file_comment_edit", { p_comment_id: commentId, p_body: body }));
+}
+
+/** Its author removes a comment. */
+export async function removeFileComment(commentId: string): Promise<void> {
+  must(await db().rpc("wall_file_comment_remove", { p_comment_id: commentId }));
 }
 
 // ── Marketing's checklist ────────────────────────────────────────────────────
