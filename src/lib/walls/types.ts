@@ -409,6 +409,8 @@ export interface WallStepNote {
   id: string;
   wall_id: string;
   step_no: number;
+  /** The surface a site note is about (step 1); null on a note of the step itself. */
+  surface_id: string | null;
   /** Null only on a note brought over whose writer nobody recorded. */
   author_id: string | null;
   body: string;

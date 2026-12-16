@@ -534,7 +534,7 @@ export async function setService(
 // ── Surfaces ─────────────────────────────────────────────────────────────────
 
 export type SurfacePatch = Partial<
-  Pick<WallSurface, "name" | "kind" | "width_in" | "height_in" | "depth_in" | "notes">
+  Pick<WallSurface, "name" | "kind" | "width_in" | "height_in" | "depth_in">
 >;
 
 /** Adds a surface (no id) or changes one; only what really changed reaches the history. */
@@ -755,7 +755,7 @@ export async function fetchStepNotes(wallId: string): Promise<WallStepNote[]> {
   return must(
     await db()
       .from("wall_step_notes")
-      .select("id, wall_id, step_no, author_id, body, edited_at, created_at")
+      .select("id, wall_id, step_no, surface_id, author_id, body, edited_at, created_at")
       .eq("wall_id", wallId)
       .order("created_at")
       .limit(2000),
@@ -765,6 +765,11 @@ export async function fetchStepNotes(wallId: string): Promise<WallStepNote[]> {
 /** Adds a note to a step, signed by the session. */
 export async function addStepNote(wallId: string, stepNo: number, note: string): Promise<void> {
   must(await db().rpc("wall_step_note_add", { p_wall_id: wallId, p_step_no: stepNo, p_note: note }));
+}
+
+/** Adds a site note to a surface, signed by the session. */
+export async function addSurfaceNote(surfaceId: string, note: string): Promise<void> {
+  must(await db().rpc("wall_surface_note_add", { p_surface_id: surfaceId, p_note: note }));
 }
 
 /** Its author changes a note. */

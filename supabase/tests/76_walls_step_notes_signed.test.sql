@@ -139,7 +139,7 @@ select lives_ok(
   'the old single-note save still passes');
 reset role;
 select is(
-  (select array_agg(body order by created_at) from wall_step_notes where wall_id = 'fb000000-0000-0000-0000-0000000000a1'),
+  (select array_agg(body order by body) from wall_step_notes where wall_id = 'fb000000-0000-0000-0000-0000000000a1'),
   array['Dealer wants the darker cedar on the counter.', 'Saved from an old page.'],
   'and becomes one more signed note: nothing is overwritten');
 

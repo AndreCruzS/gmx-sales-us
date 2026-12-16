@@ -5,11 +5,14 @@
 // wrote it and when, and only its author changes or removes it. Whoever has
 // the step adds one; everybody in the module reads them.
 //
+// A SURFACE'S SITE NOTES on step 1 are the same list (Alex, 15 Dec): given a
+// `surface`, what is added here is about it.
+//
 // It began (Alex Mattos, 10 Dec) as one note per step that whoever had the
 // step overwrote. What was written then is the first note of its step now.
 
 import { useState } from "react";
-import { addStepNote, editStepNote, removeStepNote } from "@/lib/walls/data";
+import { addStepNote, addSurfaceNote, editStepNote, removeStepNote } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { shortDateTime } from "@/lib/walls/format";
 import type { WallStepNote } from "@/lib/walls/types";
@@ -18,6 +21,7 @@ import { useWallShell } from "./wall-context";
 export function WallStepNotes({
   wallId,
   stepNo,
+  surface,
   notes,
   canAdd,
   locked,
@@ -25,7 +29,9 @@ export function WallStepNotes({
 }: {
   wallId: string;
   stepNo: number;
-  /** This step's notes, oldest first. */
+  /** Site notes: the surface they are about. */
+  surface?: { id: string; name: string };
+  /** This step's notes (or this surface's), oldest first. */
   notes: WallStepNote[];
   /** Has the step, on a project that still takes changes. */
   canAdd: boolean;
@@ -60,7 +66,8 @@ export function WallStepNotes({
 
   const add = () =>
     run(async () => {
-      await addStepNote(wallId, stepNo, text);
+      if (surface) await addSurfaceNote(surface.id, text);
+      else await addStepNote(wallId, stepNo, text);
       setText("");
     }, "The note was not added");
   const save = (id: string) =>
@@ -75,12 +82,16 @@ export function WallStepNotes({
     }, "The note was not removed");
 
   return (
-    <section className="dw-own dw-step-notes" aria-label="Notes of this step">
-      <h3 className="dw-label">Notes</h3>
+    <section
+      className={surface ? "dw-step-notes dw-site-notes" : "dw-own dw-step-notes"}
+      aria-label={surface ? `Site notes of ${surface.name}` : "Notes of this step"}
+    >
+      {surface ? <h4 className="dw-label">Site notes</h4> : <h3 className="dw-label">Notes</h3>}
       {notes.length > 0 && (
         <ol className="dw-step-note-list">
           {notes.map((n) => {
-            const mine = !!me && n.author_id === me;
+            // One with no name on record is for whoever has the step (the database agrees).
+            const mine = n.author_id ? n.author_id === me : canAdd;
             return (
               <li key={n.id}>
                 <p className="dw-comment-by">
@@ -150,10 +161,14 @@ export function WallStepNotes({
         <>
           <textarea
             className="field dw-notes"
-            aria-label="Add a note"
+            aria-label={surface ? `Add a site note to ${surface.name}` : "Add a note"}
             value={text}
             maxLength={4000}
-            placeholder="What the next person needs to know about this step"
+            placeholder={
+              surface
+                ? "Outlets, columns, what is on the wall today…"
+                : "What the next person needs to know about this step"
+            }
             onChange={(e) => setText(e.target.value)}
           />
           <div className="dw-step-notes-do">

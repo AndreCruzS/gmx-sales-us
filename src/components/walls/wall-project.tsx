@@ -460,7 +460,14 @@ export function WallProject({ id }: { id: string }) {
               {def.key === "general" && <WallGeneral wall={wall} onChanged={refresh} />}
               {/* The surfaces are step 1's (8 Dec): whoever asks for a wall has the photos and the measures. */}
               {def.key === "general" && (
-                <WallSurfaces wall={wall} surfaces={surfaces} files={files} onChanged={refresh} />
+                <WallSurfaces
+                  wall={wall}
+                  surfaces={surfaces}
+                  files={files}
+                  stepNo={step.step_no}
+                  notes={data.notes}
+                  onChanged={refresh}
+                />
               )}
               {/* Said on step 1, corrected by Design & Rendering as the wall is drawn. */}
               {(def.key === "general" || def.key === "renderings") && (
