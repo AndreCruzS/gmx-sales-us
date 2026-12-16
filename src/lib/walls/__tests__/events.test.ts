@@ -784,6 +784,13 @@ describe("a step's note", () => {
     expect(says({ had: true, has: false })).toBe("Alex Mattos cleared the notes of 2 · Surfaces & Measurements");
   });
 
+  it("a site note says its surface, not the step", () => {
+    const on = (params: Record<string, unknown>) => says({ one: true, surface: "Endcap", ...params });
+    expect(on({ had: false, has: true })).toBe("Alex Mattos added a site note to “Endcap”");
+    expect(on({ had: true, has: true })).toBe("Alex Mattos changed a site note of “Endcap”");
+    expect(on({ had: true, has: false })).toBe("Alex Mattos removed a site note from “Endcap”");
+  });
+
   it("since notes are signed, says one was added, changed or removed", () => {
     expect(says({ had: false, has: true, one: true })).toBe("Alex Mattos added a note to 2 · Surfaces & Measurements");
     expect(says({ had: true, has: true, one: true })).toBe("Alex Mattos changed a note of 2 · Surfaces & Measurements");

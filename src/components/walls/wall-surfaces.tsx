@@ -18,12 +18,13 @@ import { removeSurface, saveSurface, type SurfacePatch } from "@/lib/walls/data"
 import { canManageKind, canWriteKind, documents } from "@/lib/walls/files";
 import { formatMeasure } from "@/lib/walls/measure";
 import { serialQueue } from "@/lib/walls/queue";
-import type { WallFile, WallInfo, WallSurface } from "@/lib/walls/types";
+import type { WallFile, WallInfo, WallStepNote, WallSurface } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallDownloadAll } from "./wall-download-all";
 import { WallFileGrid } from "./wall-file-grid";
 import { MeasureField } from "./wall-measure-field";
 import { isLocked } from "./wall-files";
+import { WallStepNotes } from "./wall-step-notes";
 import { WallUpload } from "./wall-upload";
 
 const KIND_WORD: Record<WallSurface["kind"], string> = {
@@ -32,6 +33,14 @@ const KIND_WORD: Record<WallSurface["kind"], string> = {
   facade: "Facade",
   custom: "Custom",
 };
+
+/** " with its 2 photos and its note": what removing a surface takes with it. */
+function goesToo(photos: number, notes: number): string {
+  const n = (count: number, word: string) => (count === 0 ? "" : count === 1 ? `its ${word}` : `its ${count} ${word}s`);
+  const what = [n(photos, "photo"), n(notes, "site note")].filter(Boolean);
+  return what.length ? ` with ${what.join(" and ")}` : "";
+}
+
 type Measure = "width_in" | "height_in" | "depth_in";
 const MEASURES: [Measure, string][] = [
   ["width_in", "Width"],
@@ -43,11 +52,16 @@ export function WallSurfaces({
   wall,
   surfaces,
   files,
+  stepNo,
+  notes,
   onChanged,
 }: {
   wall: WallInfo;
   surfaces: WallSurface[];
   files: WallFile[];
+  /** Step 1's number here, and its notes: the site notes are among them. */
+  stepNo: number;
+  notes: WallStepNote[];
   onChanged: () => Promise<void>;
 }) {
   const { access, defs } = useWallShell();
@@ -103,6 +117,7 @@ export function WallSurfaces({
         const editable = canMeasure || (canAdd && mine);
         const photos = docs.filter((d) => d.current.surface_id === s.id);
         const othersPhotos = files.some((f) => f.surface_id === s.id && f.created_by !== me);
+        const siteNotes = notes.filter((n) => n.surface_id === s.id);
         const removable = canMeasure || (editable && !othersPhotos);
         return (
           <article key={s.id} className="dw-surface">
@@ -127,7 +142,7 @@ export function WallSurfaces({
               {removable &&
                 (asking === s.id ? (
                   <span className="dw-doc-ask">
-                    Remove “{s.name}”{photos.length ? ` and its ${photos.length === 1 ? "photo" : `${photos.length} photos`}` : ""}?
+                    Remove “{s.name}”{goesToo(photos.length, siteNotes.length)}?
                     <button
                       type="button"
                       className="dw-link dw-danger"
@@ -152,20 +167,6 @@ export function WallSurfaces({
                 {MEASURES.map(([key, label]) => (
                   <MeasureField key={key} label={label} value={s[key]} onSave={(v) => void save(s, { [key]: v })} />
                 ))}
-                <label className="dw-field dw-field-wide">
-                  <span className="dw-label">Site notes</span>
-                  <textarea
-                    className="field"
-                    rows={2}
-                    key={s.notes ?? ""}
-                    defaultValue={s.notes ?? ""}
-                    placeholder="Outlets, columns, what is on the wall today…"
-                    onBlur={(e) => {
-                      const notes = e.target.value.trim() || null;
-                      if (notes !== (s.notes ?? null)) void save(s, { notes });
-                    }}
-                  />
-                </label>
               </div>
             ) : (
               <dl className="dw-facts">
@@ -175,14 +176,19 @@ export function WallSurfaces({
                     <dd className="dw-measure-fact">{formatMeasure(s[key])}</dd>
                   </div>
                 ))}
-                {s.notes && (
-                  <div className="dw-fact-wide">
-                    <dt>Site notes</dt>
-                    <dd>{s.notes}</dd>
-                  </div>
-                )}
               </dl>
             )}
+
+            {/* Signed and always in sight, as the notes of a step (Alex, 15 Dec). */}
+            <WallStepNotes
+              wallId={wall.id}
+              stepNo={stepNo}
+              surface={s}
+              notes={siteNotes}
+              canAdd={canAdd}
+              locked={locked}
+              onChanged={onChanged}
+            />
 
             <div className="dw-surface-photos">
               <header className="dw-drawer-head">
@@ -243,7 +249,7 @@ export function WallSurfaces({
           )}
         </div>
       )}
-      {surfaces.length > 0 && canMeasure && <p className="t-hint">Each field saves when you leave it.</p>}
+      {surfaces.length > 0 && canMeasure && <p className="t-hint">Each field saves when you leave it; a site note is kept once you press Add note.</p>}
       {error && (
         <p className="dw-error" role="alert">
           {error}

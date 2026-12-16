@@ -455,6 +455,15 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       const did = p.has === false ? "cleared" : p.had === true ? "changed" : "wrote";
       // Since 11 Dec a step keeps a list of signed notes ("one"); before, a single one.
       if (p.one === true) {
+        // A site note says the surface it is about, not the step (16 Dec).
+        if (p.surface) {
+          const on = `“${String(p.surface)}”`;
+          return p.has === false
+            ? `${who} removed a site note from ${on}`
+            : p.had === true
+              ? `${who} changed a site note of ${on}`
+              : `${who} added a site note to ${on}`;
+        }
         return p.has === false
           ? `${who} removed a note from ${step}`
           : p.had === true
