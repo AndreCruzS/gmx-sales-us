@@ -66,24 +66,29 @@ export function isOverdue(w: WallBoardRow, defs: WallStepDef[], now: Date): bool
 export interface WallKpis {
   total: number;
   priority: number;
-  /** Still on the very first step: opened, not yet moved forward. */
+  /** Opened, and nobody has taken it up yet (isNewWall). */
   fresh: number;
+  /** Taken up and not finished: the new ones are counted apart. */
   inProgress: number;
   done: number;
   overdue: number;
 }
 
 /**
- * NEW (Andre, 3 Dec): a project is new from the moment it is opened until it
- * moves forward and leaves the very first step. The first step is the lowest
- * step number the organisation has, never a step's name.
+ * NEW (Andre, 3 Dec; widened by Alex, 16 Dec): a project is new from the moment
+ * it is opened until somebody takes it up. It is new on the very first step
+ * (the lowest step number the organisation has), and still new on Design &
+ * Rendering while nobody is with that step: the information is in, and no one
+ * has started. The first name put there moves it to "In progress".
  */
 export function isNewWall(
-  w: Lifecycle & Pick<WallBoardRow, "current_step_no">,
-  defs: readonly Pick<WallStepDef, "step_no">[],
+  w: Lifecycle & Pick<WallBoardRow, "current_step_no" | "current_people">,
+  defs: readonly Pick<WallStepDef, "step_no" | "key">[],
 ): boolean {
   if (defs.length === 0 || wallState(w) !== "open") return false;
-  return w.current_step_no === Math.min(...defs.map((d) => d.step_no));
+  if (w.current_step_no === Math.min(...defs.map((d) => d.step_no))) return true;
+  const key = defs.find((d) => d.step_no === w.current_step_no)?.key;
+  return key === "renderings" && w.current_people.length === 0;
 }
 
 export type WallStat = keyof WallKpis;
@@ -99,7 +104,8 @@ const STAT_TEST: Record<WallStat, (r: WallBoardRow, defs: WallStepDef[], now: Da
   fresh: (r, defs) => isNewWall(r, defs),
   // the priorities still to chase: a finished one is done, not waiting
   priority: (r) => r.priority && !r.completed_at,
-  inProgress: (r) => !r.completed_at,
+  // a project is new OR in progress, never both (Alex, 16 Dec)
+  inProgress: (r, defs) => !r.completed_at && !isNewWall(r, defs),
   done: (r) => !!r.completed_at,
   overdue: (r, defs, now) => isOverdue(r, defs, now),
 };
