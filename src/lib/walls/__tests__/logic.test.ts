@@ -155,7 +155,7 @@ describe("kpis", () => {
     // "f" is a priority wall that is finished: it counts as done, and no longer
     // as a priority to chase (the sidebar's count says the same).
     expect(k).toEqual({ total: 5, fresh: 0, priority: 1, inProgress: 3, done: 2, overdue: 1 });
-    expect(k.done + k.inProgress).toBe(k.total);
+    expect(k.fresh + k.done + k.inProgress).toBe(k.total);
   });
 });
 
@@ -395,7 +395,22 @@ describe("a new project", () => {
   it("is new while it stands on the very first step", () => {
     expect(isNewWall(row({ current_step_no: first }), DEFS)).toBe(true);
   });
-  it("stops being new the moment it moves forward", () => {
+  describe("on Design & Rendering", () => {
+    const defs = DEFS.map((d) => (d.step_no === 2 ? { ...d, key: "renderings" } : d));
+    const on = (over: Partial<WallBoardRow>) => row({ current_step_no: 2, ...over });
+    it("is still new while nobody is with the step", () => {
+      expect(isNewWall(on({}), defs)).toBe(true);
+    });
+    it("is in progress, not new, from the first name put there", () => {
+      const rows = [on({ id: "untouched" }), on({ id: "taken", current_people: ["m-alex"] })];
+      expect(wallsByStat(rows, "fresh", defs, NOW).map((r) => r.id)).toEqual(["untouched"]);
+      expect(wallsByStat(rows, "inProgress", defs, NOW).map((r) => r.id)).toEqual(["taken"]);
+    });
+    it("is not new further on, with nobody on the step", () => {
+      expect(isNewWall(row({ current_step_no: 3 }), defs)).toBe(false);
+    });
+  });
+  it("is not new on any other step it moves to", () => {
     expect(isNewWall(row({ current_step_no: first + 1 }), DEFS)).toBe(false);
   });
   it("is not new once finished, archived, or waiting only to be finished", () => {
@@ -435,7 +450,7 @@ describe("a figure pressed is a filter", () => {
   it("each figure keeps the projects it counts", () => {
     expect(ids("fresh")).toEqual(["new"]);
     expect(ids("priority")).toEqual(["prio"]);
-    expect(ids("inProgress")).toEqual(["new", "prio", "late"]);
+    expect(ids("inProgress")).toEqual(["prio", "late"]);
     expect(ids("done")).toEqual(["done", "done-prio"]);
     expect(ids("overdue")).toEqual(["late"]);
   });

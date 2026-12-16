@@ -293,7 +293,14 @@ export function WallProject({ id }: { id: string }) {
           {!wall.completed_at && !wall.archived_at && ready && (
             <span className="tag dw-tag-act">Ready to finish</span>
           )}
-          {isNewWall({ ...wall, current_step_no: allClosed ? null : current }, defs) && (
+          {isNewWall(
+            {
+              ...wall,
+              current_step_no: allClosed ? null : current,
+              current_people: steps.find((x) => x.step_no === current)?.people.map((x) => x.id) ?? [],
+            },
+            defs,
+          ) && (
             <span className="tag dw-tag-new">New</span>
           )}
           <button
