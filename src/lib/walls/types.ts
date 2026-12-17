@@ -68,13 +68,9 @@ export interface WallInfo {
   target_deadline: string | null;
   next_action: string | null;
   display_type: string | null;
-  /** Step 1: what the dealer asked for, in the rep's words. */
-  request_notes: string | null;
   /** Step 6: the print shop's own order number and the day it promised the pieces. */
   print_order_no: string | null;
   print_expected_on: string | null;
-  /** Step 7: what happened in Production, in the team's words. */
-  production_notes: string | null;
   created_at: string;
   created_by: string | null;
   owner_id: string | null;
@@ -261,8 +257,6 @@ export interface WallDelivery {
 export interface WallInstallation {
   installed_on: string | null;
   installed_by: string | null;
-  /** "The store installed it", "Jorge in January": what is known of it. */
-  notes: string | null;
   updated_by: string | null;
   updated_at: string;
 }

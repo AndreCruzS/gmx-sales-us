@@ -11,17 +11,63 @@
 // It began (Alex Mattos, 10 Dec) as one note per step that whoever had the
 // step overwrote. What was written then is the first note of its step now.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addStepNote, addSurfaceNote, editStepNote, removeStepNote } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import { shortDateTime } from "@/lib/walls/format";
 import type { WallStepNote } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 
+/** A note is cut at six lines, and only when that hides more than two of them. */
+const CUT_AT = 6;
+const CUT_OVER = 8;
+
+/**
+ * A note's words. A very long one shows its first lines and "Read more"
+ * (Andre, 17 Dec); how long is measured on the screen it is read on, so a
+ * phone cuts what a desk shows whole.
+ */
+function NoteWords({ body }: { body: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const seen = new ResizeObserver(() => {
+      // The whole height of the words, cut or not.
+      const line = parseFloat(getComputedStyle(el).lineHeight);
+      setLong(line > 0 && el.scrollHeight > line * CUT_OVER + 1);
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [body]);
+
+  return (
+    <>
+      <p
+        ref={ref}
+        className={`dw-notes-read${long && !open ? " dw-note-cut" : ""}`}
+        style={long && !open ? { WebkitLineClamp: CUT_AT } : undefined}
+      >
+        {body}
+      </p>
+      {long && (
+        <button type="button" className="dw-link dw-note-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Read more"}
+        </button>
+      )}
+    </>
+  );
+}
+
 export function WallStepNotes({
   wallId,
   stepNo,
   surface,
+  title = "Notes",
+  placeholder = "What the next person needs to know about this step",
   notes,
   canAdd,
   locked,
@@ -31,6 +77,9 @@ export function WallStepNotes({
   stepNo: number;
   /** Site notes: the surface they are about. */
   surface?: { id: string; name: string };
+  /** What the step calls them, and what they are for. */
+  title?: string;
+  placeholder?: string;
   /** This step's notes (or this surface's), oldest first. */
   notes: WallStepNote[];
   /** Has the step, on a project that still takes changes. */
@@ -84,9 +133,9 @@ export function WallStepNotes({
   return (
     <section
       className={surface ? "dw-step-notes dw-site-notes" : "dw-own dw-step-notes"}
-      aria-label={surface ? `Site notes of ${surface.name}` : "Notes of this step"}
+      aria-label={surface ? `Site notes of ${surface.name}` : `${title} of this step`}
     >
-      {surface ? <h4 className="dw-label">Site notes</h4> : <h3 className="dw-label">Notes</h3>}
+      {surface ? <h4 className="dw-label">Site notes</h4> : <h3 className="dw-label">{title}</h3>}
       {notes.length > 0 && (
         <ol className="dw-step-note-list">
           {notes.map((n) => {
@@ -150,7 +199,7 @@ export function WallStepNotes({
                     </div>
                   </>
                 ) : (
-                  <p className="dw-notes-read">{n.body}</p>
+                  <NoteWords body={n.body} />
                 )}
               </li>
             );
@@ -165,9 +214,7 @@ export function WallStepNotes({
             value={text}
             maxLength={4000}
             placeholder={
-              surface
-                ? "Outlets, columns, what is on the wall today…"
-                : "What the next person needs to know about this step"
+              surface ? "Outlets, columns, what is on the wall today…" : placeholder
             }
             onChange={(e) => setText(e.target.value)}
           />

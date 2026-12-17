@@ -4,7 +4,7 @@ import { USUAL, missingUsual } from "../usual";
 
 const detail = (over: Record<string, unknown> = {}): WallDetail =>
   ({
-    wall: { contact_name: null, contact_phone: null, contact_email: null, production_notes: null },
+    wall: { contact_name: null, contact_phone: null, contact_email: null },
     steps: [],
     surfaces: [],
     files: [],
@@ -59,6 +59,7 @@ describe("missingUsual — what a step usually has, asked before it is completed
     expect(missingUsual("takeoff", detail())).toEqual(["a take-off file", "the take-off approved"]);
     expect(missingUsual("signage", detail())).toEqual(["a sign piece"]);
     expect(missingUsual("production", detail())).toEqual(["Production's notes"]);
+    expect(missingUsual("production", detail(), true)).toEqual([]);
   });
   it("Shipping: how it travels, where to, and its documents", () => {
     expect(missingUsual("shipping", detail())).toEqual([

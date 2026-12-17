@@ -64,10 +64,16 @@ import { WallStepPanel } from "./wall-step-panel";
 import { WallSurfaces } from "./wall-surfaces";
 import { WallTakeoffFields } from "./wall-takeoff";
 
-// The steps that keep a note of their own on the step (Alex, 10 Dec). General,
-// Production, Shipping and Installation already have a notes field among their
-// own fields, and are not given a second one.
-const STEPS_WITH_NOTES = new Set(["renderings", "approval", "marketing", "takeoff", "signage"]);
+// Every step keeps its notes the same way, signed and added one by one (Andre,
+// 17 Dec). These say what theirs are for, in the words their old boxes had.
+const NOTES_OF: Record<string, { title?: string; placeholder: string }> = {
+  general: {
+    title: "Request notes",
+    placeholder: "What the dealer asked for: which walls, which species, by when, anything they said",
+  },
+  production: { placeholder: "Where the wall wood came from, what left Miami, what the store provides…" },
+  installation: { placeholder: "The store installed it itself, who goes and when, what is still missing…" },
+};
 
 type Loaded = {
   detail: WallDetail | null;
@@ -200,6 +206,21 @@ export function WallProject({ id }: { id: string }) {
   const selected = picked ?? current;
   const step = steps.find((s) => s.step_no === selected);
   const def = defs.find((d) => d.step_no === selected);
+  // The step's own notes; a surface's site notes are shown with the surface.
+  const ownNotes = data.notes.filter((n) => n.step_no === selected && !n.surface_id);
+  const stepNotes =
+    step && def ? (
+      <WallStepNotes
+        key={`notes-${wall.id}-${step.step_no}`}
+        wallId={wall.id}
+        stepNo={step.step_no}
+        {...NOTES_OF[def.key]}
+        notes={ownNotes}
+        canAdd={!lockedFor(wall, def.key) && mineStep(access, def)}
+        locked={lockedFor(wall, def.key)}
+        onChanged={refresh}
+      />
+    ) : null;
   const allClosed = steps.every((s) => s.status === "completed" || s.status === "skipped");
   // Installation is optional (9 Dec): a project is ready to finish once every
   // OTHER step is closed, and a finished one says so while Installation is open.
@@ -433,6 +454,7 @@ export function WallProject({ id }: { id: string }) {
                 steps={steps}
                 def={def}
                 detail={data.detail}
+                noted={ownNotes.length > 0}
                 // What the dealer asked to change stands at the top of step 2.
                 lead={def.key === "renderings" ? <WallChangesAsked rounds={rounds} /> : null}
                 sendSays={def.key === "renderings" && guests.data?.can_manage ? inviteSentence(
@@ -458,6 +480,8 @@ export function WallProject({ id }: { id: string }) {
               />
               {/* By the step's KEY, never its number: an organisation may reorder its steps. */}
               {def.key === "general" && <WallGeneral wall={wall} onChanged={refresh} />}
+              {/* The brief every later step reads: right under the fields, before the surfaces. */}
+              {def.key === "general" && stepNotes}
               {/* The surfaces are step 1's (8 Dec): whoever asks for a wall has the photos and the measures. */}
               {def.key === "general" && (
                 <WallSurfaces
@@ -525,18 +549,7 @@ export function WallProject({ id }: { id: string }) {
                   onChanged={refresh}
                 />
               )}
-              {/* The steps that had no notes of their own (Alex, 10 Dec); the other four keep theirs. */}
-              {STEPS_WITH_NOTES.has(def.key) && (
-                <WallStepNotes
-                  key={`notes-${wall.id}-${step.step_no}`}
-                  wallId={wall.id}
-                  stepNo={step.step_no}
-                  notes={data.notes.filter((n) => n.step_no === step.step_no)}
-                  canAdd={!lockedFor(wall, def.key) && mineStep(access, def)}
-                  locked={lockedFor(wall, def.key)}
-                  onChanged={refresh}
-                />
-              )}
+              {def.key !== "general" && stepNotes}
               <WallStepFiles wall={wall} stepKey={def.key} files={files} onChanged={refresh} />
               {(def.key === "renderings" || def.key === "approval") && <WallRounds rounds={rounds} files={files} />}
               {def.key === "production" ? (

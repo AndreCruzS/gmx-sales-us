@@ -275,7 +275,6 @@ export async function updateWall(
     display_type: string | null;
     target_deadline: string | null;
     next_action: string | null;
-    request_notes: string | null;
     priority: boolean;
     archived: boolean;
   }>,
@@ -380,15 +379,10 @@ export async function setPrintOrder(
   must(await db().rpc("wall_print_order_set", { p_wall_id: wallId, p_patch: patch }));
 }
 
-/** Step 7: what happened in Production. Empty clears it. */
-export async function setProductionNote(wallId: string, note: string | null): Promise<void> {
-  must(await db().rpc("wall_production_note", { p_wall_id: wallId, p_note: note ?? "" }));
-}
-
-/** Installation: the day, the crew, a note — any of them. */
+/** Installation: the day, the crew, either or both. */
 export async function setInstallation(
   wallId: string,
-  patch: Partial<{ installed_on: string | null; installed_by: string | null; notes: string | null }>,
+  patch: Partial<{ installed_on: string | null; installed_by: string | null }>,
 ): Promise<void> {
   must(await db().rpc("wall_installation_set", { p_wall_id: wallId, p_patch: patch }));
 }
