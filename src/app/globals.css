@@ -9361,6 +9361,16 @@ textarea.pkd-select {
   white-space: pre-wrap;
 }
 
+/* A very long note, cut at its first lines until "Read more". */
+.dw-note-cut {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dw-step-note-list .dw-note-more {
+  margin-top: 4px;
+}
+
 /* A step's notes: the box, then one line with the button and what stands. */
 .dw-step-notes .dw-field {
   align-self: stretch;
@@ -9879,9 +9889,6 @@ textarea.pkd-select {
 .dw-fig-field {
   font-family: var(--font-fig);
   font-variant-numeric: tabular-nums;
-}
-.dw-production-notes {
-  margin-bottom: 18px;
 }
 /* A button of its own width, wherever its section would stretch it. */
 .dw-sheet-btn {

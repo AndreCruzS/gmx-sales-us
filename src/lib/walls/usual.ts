@@ -11,7 +11,8 @@
 import { checklistApproved } from "./checklist";
 import type { WallDetail } from "./types";
 
-type Usual = { what: string; has: (d: WallDetail) => boolean };
+/** `noted`: the step has a note of its own (they are read apart from the project). */
+type Usual = { what: string; has: (d: WallDetail, noted: boolean) => boolean };
 
 const said = (v: unknown) => typeof v === "string" && v.trim().length > 0;
 const hasFile = (d: WallDetail, ...kinds: string[]) => d.files.some((f) => kinds.includes(f.kind));
@@ -46,7 +47,7 @@ export const USUAL: Record<string, Usual[]> = {
     { what: "the take-off approved", has: (d) => d.takeoff?.status === "approved" },
   ],
   signage: [{ what: "a sign piece", has: (d) => (d.signage ?? []).length > 0 }],
-  production: [{ what: "Production's notes", has: (d) => said(d.wall.production_notes) }],
+  production: [{ what: "Production's notes", has: (_, noted) => noted }],
   shipping: [
     { what: "the carrier", has: (d) => said(d.delivery?.carrier) },
     { what: "the BOL number", has: (d) => said(d.delivery?.bol_number) },
@@ -62,8 +63,8 @@ export const USUAL: Record<string, Usual[]> = {
 };
 
 /** What the step usually has and this project does not, in the order of the list. */
-export function missingUsual(stepKey: string, detail: WallDetail): string[] {
-  return (USUAL[stepKey] ?? []).filter((u) => !u.has(detail)).map((u) => u.what);
+export function missingUsual(stepKey: string, detail: WallDetail, noted = false): string[] {
+  return (USUAL[stepKey] ?? []).filter((u) => !u.has(detail, noted)).map((u) => u.what);
 }
 
 /** "a surface, its measures and a photo": the missing things as the end of a sentence. */

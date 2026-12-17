@@ -48,6 +48,7 @@ export function WallStepPanel({
   steps,
   def,
   detail,
+  noted,
   lead,
   sendSays,
   afterSend,
@@ -62,6 +63,8 @@ export function WallStepPanel({
   def: WallStepDef;
   /** The whole project: what the step usually has is read from it. */
   detail: WallDetail;
+  /** The step has a note of its own. */
+  noted: boolean;
   /** What stands at the top of the step, under its name (the dealer's request on step 2). */
   lead?: ReactNode;
   /** Step 2: who outside gets the approval page's link when the renderings are sent, said before the click. */
@@ -115,7 +118,7 @@ export function WallStepPanel({
           ? "There is no rendering to answer for yet."
           : null;
   // What the step usually has and this project does not: asked before closing.
-  const missing = act === "answer" ? [] : missingUsual(def.key, detail);
+  const missing = act === "answer" ? [] : missingUsual(def.key, detail, noted);
   // "Changes requested" opens Design & Rendering again: its people get the dealer's words.
   const designDef = defs.find((d) => d.key === "renderings");
   const designStep = steps.find((s) => s.step_no === designDef?.step_no);
