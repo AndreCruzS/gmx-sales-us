@@ -1,4 +1,4 @@
-// Display Walls — the take-off's status and its approval lines (step 5).
+// Display Walls — the take-off's status and its approval lines (step 4).
 //
 // A take-off is being REVISED or is APPROVED, and under it sits a short list
 // of lines somebody signs: "Approved by · Architecture", "Sent to Produce by ·

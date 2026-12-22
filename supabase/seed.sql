@@ -1111,18 +1111,18 @@ declare
   v_t      timestamptz;
   v_actor  uuid;
   v_actors uuid[] := array[
-    -- Step 2 is Design's (Kelcy). Step 3, Dealer Approval, was closed by nobody
+    -- Step 2 is Design's (Kelcy), 4 the take-off's and 5 Marketing's (22 Dec). Step 3, Dealer Approval, was closed by nobody
     -- here: on these walls it stands as on a project brought over.
     'c0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000022',
-    null, 'c0000000-0000-0000-0000-000000000020',
-    'c0000000-0000-0000-0000-000000000021', 'c0000000-0000-0000-0000-000000000020',
+    null, 'c0000000-0000-0000-0000-000000000021',
+    'c0000000-0000-0000-0000-000000000020', 'c0000000-0000-0000-0000-000000000020',
     'c0000000-0000-0000-0000-000000000020', 'c0000000-0000-0000-0000-000000000020',
     'c0000000-0000-0000-0000-000000000023']::uuid[];
 begin
   for w in
     select * from (values
       ('fb000000-0000-0000-0000-0000000000a1'::uuid, 'CI-------', 3, 4),
-      ('fb000000-0000-0000-0000-0000000000a2'::uuid, 'CCCSI----', 5, 20),
+      ('fb000000-0000-0000-0000-0000000000a2'::uuid, 'CCCIS----', 5, 20),
       ('fb000000-0000-0000-0000-0000000000a3'::uuid, 'CCCCCCCCC', 6, 10),
       ('fb000000-0000-0000-0000-0000000000a4'::uuid, 'I--------', 1, 2)
     ) as t(id, plan, gap, tail)

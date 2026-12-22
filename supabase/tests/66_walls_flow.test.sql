@@ -60,7 +60,7 @@ select is(
      from wall_step_definitions d join wall_teams t on t.id = d.team_id
     where d.org_id = '11111111-1111-1111-1111-111111111111'),
   array['1:general/sales', '2:renderings/design', '3:approval/sales',
-        '4:marketing/marketing', '5:takeoff/technical_ops', '6:signage/marketing_production',
+        '4:takeoff/technical_ops', '5:marketing/marketing', '6:signage/marketing_production',
         '7:production/warehouse', '8:shipping/logistics', '9:installation/installation'],
   'the nine steps: the surfaces are step 1''s, Design & Rendering is 2, Dealer Approval is 3');
 select is(
@@ -306,7 +306,7 @@ select is(
   (select array[status::text, finished_by::text] from wall_steps
     where wall_id = pg_temp.w('a') and step_no = 3),
   array['completed', 'c0000000-0000-0000-0000-000000000004'], 'Dealer Approval is completed by who said so');
-select is(pg_temp.status(pg_temp.w('a'), 4), 'in_progress', 'and Marketing starts');
+select is(pg_temp.status(pg_temp.w('a'), 4), 'in_progress', 'and Take-Off starts');
 select is(
   (select array[step_no::text, params ->> 'round'] from wall_events
     where wall_id = pg_temp.w('a') and kind = 'approval_approved'),
@@ -426,7 +426,7 @@ select lives_ok(
   'and step 2 is then completed with nothing sent, and no rendering asked for');
 reset role;
 select is(pg_temp.three(pg_temp.w('d')) || pg_temp.status(pg_temp.w('d'), 4), 'CCSin_progress',
-  'Marketing starts');
+  'Take-Off starts');
 
 -- ── A finished project ───────────────────────────────────────────────────────
 

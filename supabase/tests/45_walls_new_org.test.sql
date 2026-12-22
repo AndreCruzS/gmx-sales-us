@@ -24,7 +24,7 @@ select is(
      from wall_step_definitions d join wall_teams t on t.id = d.team_id
     where d.org_id = '33333333-3333-3333-3333-333333333333'),
   array['1:general/sales', '2:renderings/design', '3:approval/sales',
-        '4:marketing/marketing', '5:takeoff/technical_ops', '6:signage/marketing_production',
+        '4:takeoff/technical_ops', '5:marketing/marketing', '6:signage/marketing_production',
         '7:production/warehouse', '8:shipping/logistics', '9:installation/installation'],
   'and the nine steps, each with its team');
 select is(

@@ -37,7 +37,7 @@ select is(
 select is(
   (select array_agg(key order by step_no) from wall_step_definitions
     where org_id = '11111111-1111-1111-1111-111111111111'),
-  array['general', 'renderings', 'approval', 'marketing', 'takeoff', 'signage',
+  array['general', 'renderings', 'approval', 'takeoff', 'marketing', 'signage',
         'production', 'shipping', 'installation'],
   'nine steps: the surfaces are step 1''s and Dealer Approval is a step of its own (8 Dec)');
 select is(

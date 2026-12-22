@@ -177,7 +177,7 @@ export interface WallService {
   updated_at: string;
 }
 
-/** Step 5: one line somebody signs under the take-off. */
+/** Step 4: one line somebody signs under the take-off. */
 export interface WallTakeoffLine {
   id: string;
   position: number;
@@ -305,7 +305,7 @@ export interface WallDetail {
   services: WallService[];
   /** Null until somebody says a day or a crew. */
   installation: WallInstallation | null;
-  /** Step 5: the take-off's status and its approval lines. */
+  /** Step 4: the take-off's status and its approval lines. */
   takeoff: WallTakeoff;
   /** Null until somebody writes something of the delivery. */
   delivery: WallDelivery | null;

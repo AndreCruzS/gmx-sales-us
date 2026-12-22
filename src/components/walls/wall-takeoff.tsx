@@ -1,6 +1,6 @@
 "use client";
 
-// STEP 5'S OWN FIELDS: where the take-off stands, and who has signed it.
+// STEP 4'S OWN FIELDS: where the take-off stands, and who has signed it.
 //
 // The take-off is being REVISED or is APPROVED — said by the Take-Off team (or
 // an admin) with one tap. Under it, the APPROVAL LINES: a short list somebody

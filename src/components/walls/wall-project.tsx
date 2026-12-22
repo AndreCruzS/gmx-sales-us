@@ -8,7 +8,7 @@
 // closes the page. Each step shows what ITS team works with: step 1 the
 // general fields, the request notes and the surfaces with their measures,
 // step 2 the drawings and renderings it sends for approval, step 3 what the
-// dealer was sent and answered, step 5 the take-off's status and approvals,
+// dealer was sent and answered, step 4 the take-off's status and approvals,
 // step 6 the sign pieces, Production its two services, Shipping the delivery,
 // Installation its day and crew — and every step the documents of its
 // drawers. "Files" in the head lays every document of the wall out at once.

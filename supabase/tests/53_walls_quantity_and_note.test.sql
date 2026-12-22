@@ -118,8 +118,8 @@ select is(
 select is(
   (select array[step_no::text, params ->> 'note', params ->> 'status'] from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'takeoff_note_set'),
-  array['5', 'Approved by the client', 'approved'],
-  'the history has it on step 5, with the status it was written under');
+  array['4', 'Approved by the client', 'approved'],
+  'the history has it on step 4, with the status it was written under');
 select lives_ok(
   $$ select wall_takeoff_note('fb000000-0000-0000-0000-0000000000a1', 'Approved by the client') $$,
   'the same note again is taken');

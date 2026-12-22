@@ -2,7 +2,7 @@
 
 // "APPROVED", beside Marketing's checklist (Alex Mattos, 9 Dec 2026).
 //
-// Under the Checklist drawer of step 4, one line for each checklist: whether
+// Under the Checklist drawer of the Marketing step, one line for each checklist: whether
 // the version that stands was approved, by whom and when — or that it was not
 // yet, and that a version before it was. Whoever may add to the drawer records
 // the approval, naming who gave it: the people who usually approve are not all

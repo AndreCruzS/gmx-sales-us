@@ -1,7 +1,7 @@
 // Display Walls — MARKETING'S CHECKLIST and its approval (Alex Mattos, 9 Dec 2026).
 //
 // After the take-off is sent, Marketing goes through everything once more and
-// writes it in a spreadsheet: the checklist, a drawer of step 4. Beside it
+// writes it in a spreadsheet: the checklist, a drawer of the Marketing step. Beside it
 // somebody records that it was seen and APPROVED — by whom, as a NAME (the
 // people who usually approve are not all in the module), with who recorded it
 // and when. The approval is of ONE VERSION: a new version is not approved.
