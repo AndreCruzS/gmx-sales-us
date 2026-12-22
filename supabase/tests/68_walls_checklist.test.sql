@@ -2,7 +2,7 @@
 --
 -- MARKETING'S CHECKLIST. After the take-off is sent Marketing goes through
 -- everything once more and writes it in a spreadsheet: that spreadsheet has
--- its own drawer on step 4, and beside it somebody records that it was seen
+-- its own drawer on step 5, and beside it somebody records that it was seen
 -- and APPROVED — by whom (a name: the people who approve are not all in the
 -- module), who recorded it and when. The approval is of ONE VERSION: a new
 -- version is not approved.
@@ -37,7 +37,7 @@ values ('fd680000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-1111111
 
 -- Kelcy is given the Marketing step of the wall.
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
-select wall_step_people_set('fb000000-0000-0000-0000-0000000000a1', 4,
+select wall_step_people_set('fb000000-0000-0000-0000-0000000000a1', 5,
   array['c0000000-0000-0000-0000-000000000022']::uuid[]);
 reset role;
 
@@ -53,7 +53,7 @@ select is(
   (select array[step_no::text, params ->> 'kind'] from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'file_added'
       and params ->> 'name' = 'Checklist.xlsx'),
-  array['4', 'checklist'], 'the history has it on step 4, in its drawer');
+  array['5', 'checklist'], 'the history has it on step 5, in its drawer');
 select lives_ok(
   $$ select wall_folder_create('fb000000-0000-0000-0000-0000000000a1', 'checklist', null, 'Rounds') $$,
   'the drawer takes folders like any other');
@@ -112,7 +112,7 @@ select ok(
 select is(
   (select array[step_no::text, params ->> 'name', params ->> 'by', params ->> 'version'] from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'checklist_approved'),
-  array['4', 'Checklist.xlsx', 'Alexandra', '1'], 'the history says which checklist, and by whom');
+  array['5', 'Checklist.xlsx', 'Alexandra', '1'], 'the history says which checklist, and by whom');
 select throws_ok(
   $$ select wall_checklist_approve('fd680000-0000-0000-0000-000000000001', 'Keicyane') $$,
   '23514', 'This version is already approved', 'a version is approved once');

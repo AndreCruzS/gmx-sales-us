@@ -147,13 +147,27 @@ export async function removeMember(membershipId: string): Promise<void> {
   must(await db().rpc("wall_member_remove", { p_membership_id: membershipId }));
 }
 
+// The steps as THIS PAGE read them. Two steps traded numbers on 22 Dec 2026
+// (Take-Off 4, Marketing 5), and they may again: a page left open keeps the
+// numbers it loaded. So every call that names a step by number also says the
+// key the page believes that number has, and the database refuses the call
+// when they no longer agree ("The steps changed order. Reload the page…").
+let stepsRead: readonly WallStepDef[] = [];
+
+/** The key this page believes a step number has; null before the steps are read. */
+function keyOf(stepNo: number): string | null {
+  return stepsRead.find((d) => d.step_no === stepNo)?.key ?? null;
+}
+
 export async function fetchStepDefs(): Promise<WallStepDef[]> {
-  return must(
+  const defs = must(
     await db()
       .from("wall_step_definitions")
       .select("step_no, key, name, team_id, sla_days")
       .order("step_no"),
   ) as WallStepDef[];
+  stepsRead = defs;
+  return defs;
 }
 
 export async function fetchTeams(): Promise<WallTeam[]> {
@@ -212,6 +226,7 @@ export async function stepAction(
       p_step_no: stepNo,
       p_action: action,
       p_reason: reason ?? null,
+      p_key: keyOf(stepNo),
     }),
   );
 }
@@ -223,6 +238,7 @@ export async function setStepPeople(wallId: string, stepNo: number, ids: string[
       p_wall_id: wallId,
       p_step_no: stepNo,
       p_people: ids,
+      p_key: keyOf(stepNo),
     }),
   );
 }
@@ -387,7 +403,7 @@ export async function setInstallation(
   must(await db().rpc("wall_installation_set", { p_wall_id: wallId, p_patch: patch }));
 }
 
-/** Step 5: the take-off is being revised, or is approved. Back to Revising clears the ticks. */
+/** Step 4: the take-off is being revised, or is approved. Back to Revising clears the ticks. */
 export async function setTakeoffStatus(wallId: string, status: TakeoffStatus): Promise<void> {
   must(await db().rpc("wall_takeoff_status", { p_wall_id: wallId, p_status: status }));
 }
@@ -508,7 +524,12 @@ export async function addYard(y: { name: string; city: string; state: string }):
 /** The day the step's team promises to deliver by; null takes it back. */
 export async function setStepDue(wallId: string, stepNo: number, due: string | null): Promise<void> {
   must(
-    await db().rpc("wall_step_due", { p_wall_id: wallId, p_step_no: stepNo, p_due: due as string }),
+    await db().rpc("wall_step_due", {
+      p_wall_id: wallId,
+      p_step_no: stepNo,
+      p_due: due as string,
+      p_key: keyOf(stepNo),
+    }),
   );
 }
 
@@ -758,7 +779,14 @@ export async function fetchStepNotes(wallId: string): Promise<WallStepNote[]> {
 
 /** Adds a note to a step, signed by the session. */
 export async function addStepNote(wallId: string, stepNo: number, note: string): Promise<void> {
-  must(await db().rpc("wall_step_note_add", { p_wall_id: wallId, p_step_no: stepNo, p_note: note }));
+  must(
+    await db().rpc("wall_step_note_add", {
+      p_wall_id: wallId,
+      p_step_no: stepNo,
+      p_note: note,
+      p_key: keyOf(stepNo),
+    }),
+  );
 }
 
 /** Adds a site note to a surface, signed by the session. */

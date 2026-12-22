@@ -11559,6 +11559,7 @@ export type Database = {
       wall_step_action: {
         Args: {
           p_action: string
+          p_key?: string | null
           p_reason?: string
           p_step_no: number
           p_wall_id: string
@@ -11578,11 +11579,11 @@ export type Database = {
         Returns: undefined
       }
       wall_step_people_set: {
-        Args: { p_people: string[]; p_step_no: number; p_wall_id: string }
+        Args: { p_key?: string | null; p_people: string[]; p_step_no: number; p_wall_id: string }
         Returns: undefined
       }
       wall_step_due: {
-        Args: { p_due: string; p_step_no: number; p_wall_id: string }
+        Args: { p_due: string; p_key?: string | null; p_step_no: number; p_wall_id: string }
         Returns: undefined
       }
       wall_surface_remove: { Args: { p_surface_id: string }; Returns: string[] }

@@ -5,7 +5,7 @@
 -- needs — the yard's name and town, its banner, its region, who the people are
 -- — through functions that check she is in the module, and nothing more.
 --
--- Uses the four seeded walls (fb…a1 on step 3, a2 on step 5, a3 finished, a4
+-- Uses the four seeded walls (fb…a1 on step 3, a2 on step 4, a3 finished, a4
 -- in the other org).
 
 begin;
@@ -74,7 +74,7 @@ select is(
   (select string_agg(s ->> 'status', ',' order by (s ->> 'no')::int)
      from wall_board() b, jsonb_array_elements(b.steps) s
     where b.id = 'fb000000-0000-0000-0000-0000000000a2'),
-  'completed,completed,completed,skipped,in_progress,pending,pending,pending,pending',
+  'completed,completed,completed,in_progress,skipped,pending,pending,pending,pending',
   'the nine steps ride along, in order');
 select is(
   (select current_step_no from wall_board() where id = 'fb000000-0000-0000-0000-0000000000a3'),
@@ -98,7 +98,7 @@ select is(
   jsonb_array_length(wall_detail('fb000000-0000-0000-0000-0000000000a1') -> 'steps'),
   9, 'and carries the nine steps');
 select is(
-  wall_detail('fb000000-0000-0000-0000-0000000000a2') -> 'steps' -> 3 ->> 'skip_reason',
+  wall_detail('fb000000-0000-0000-0000-0000000000a2') -> 'steps' -> 4 ->> 'skip_reason',
   'No marketing material for this wall', 'with the reason a step was skipped');
 select is(
   wall_detail('fb000000-0000-0000-0000-0000000000a4'), null,

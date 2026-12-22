@@ -1,6 +1,6 @@
 -- Display Walls · tests 50 (20261205130000_wall_takeoff.sql).
 --
--- Step 5 keeps the take-off's STATUS (revising, approved) and its APPROVAL
+-- Step 4 keeps the take-off's STATUS (revising, approved) and its APPROVAL
 -- LINES: a short list somebody signs. A wall gets its lines from the
 -- organisation's defaults when the Take-Off step first starts, once. The
 -- step's team (or an admin) says the status and edits the list; a line is
@@ -48,7 +48,7 @@ select is(
   '{"status": "revising", "status_at": null, "status_by": null, "status_note": null, "lines": []}'::jsonb,
   'a new wall has a take-off being revised, with no line yet');
 
-select wall_step_action((select id from _w where k = 'a'), 5, 'start');
+select wall_step_action((select id from _w where k = 'a'), 4, 'start');
 select is(
   (select array_agg(action || ' / ' || label order by position) from wall_takeoff_lines
     where wall_id = (select id from _w where k = 'a')),
@@ -62,8 +62,8 @@ select is(
 insert into _l
 select 'l' || position, id from wall_takeoff_lines where wall_id = (select id from _w where k = 'a');
 
-select wall_step_action((select id from _w where k = 'a'), 5, 'skip', 'testing');
-select wall_step_action((select id from _w where k = 'a'), 5, 'reopen');
+select wall_step_action((select id from _w where k = 'a'), 4, 'skip', 'testing');
+select wall_step_action((select id from _w where k = 'a'), 4, 'reopen');
 select is(
   (select count(*) from wall_takeoff_lines where wall_id = (select id from _w where k = 'a')),
   4::bigint, 'a step that starts again does not get the lines twice');
@@ -81,7 +81,7 @@ select is(
 select is(
   (select array[step_no::text, params ->> 'from', params ->> 'to'] from wall_events
     where wall_id = (select id from _w where k = 'a') and kind = 'takeoff_status_set'),
-  array['5', 'revising', 'approved'], 'the history has it on step 5');
+  array['4', 'revising', 'approved'], 'the history has it on step 4');
 select lives_ok(
   $$ select wall_takeoff_status((select id from _w where k = 'a'), 'approved') $$,
   'saying the same again is taken');
@@ -126,7 +126,7 @@ select isnt(
 select is(
   (select array[step_no::text, params ->> 'action', params ->> 'label'] from wall_events
     where wall_id = (select id from _w where k = 'a') and kind = 'takeoff_ticked'),
-  array['5', 'Approved by', 'Architecture'], 'the history says which line');
+  array['4', 'Approved by', 'Architecture'], 'the history says which line');
 select lives_ok(
   $$ select wall_takeoff_tick((select id from _l where k = 'l1'), true) $$,
   'ticking it again is taken');

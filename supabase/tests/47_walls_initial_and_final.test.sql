@@ -42,7 +42,7 @@ values ('fd470000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-1111111
 
 -- Kelcy is given the Marketing step of the wall: its drawers are hers to write.
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
-select wall_step_people_set('fb000000-0000-0000-0000-0000000000a1', 4,
+select wall_step_people_set('fb000000-0000-0000-0000-0000000000a1', 5,
   array['c0000000-0000-0000-0000-000000000022']::uuid[]);
 reset role;
 
@@ -57,7 +57,7 @@ select is(
   (select array[step_no::text, params ->> 'kind'] from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'file_added'
       and params ->> 'name' = 'Print ready.png'),
-  array['4', 'final_marketing'], 'the history has it on step 4, in its drawer');
+  array['5', 'final_marketing'], 'the history has it on step 5, in its drawer');
 
 reset role;
 select tests.authenticate_as('david@installer.test', 'gmx-us');
@@ -91,7 +91,7 @@ select is(
   (select array[step_no::text, params ->> 'name', params ->> 'from', params ->> 'to',
                 params ->> 'doc_id'] from wall_events
     where wall_id = 'fb000000-0000-0000-0000-0000000000a1' and kind = 'file_moved'),
-  array['4', 'Brochure rev.png', 'marketing', 'final_marketing', 'fd470000-0000-0000-0000-000000000002'],
+  array['5', 'Brochure rev.png', 'marketing', 'final_marketing', 'fd470000-0000-0000-0000-000000000002'],
   'the history says what moved, from where to where, by the name it has now');
 select is(
   (select actor_id from wall_events
