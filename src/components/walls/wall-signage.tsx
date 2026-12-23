@@ -20,6 +20,7 @@ import { fetchSignageTypes, removeSignageItem, saveSignageItem } from "@/lib/wal
 import { documents } from "@/lib/walls/files";
 import { sizeLabel } from "@/lib/walls/measure";
 import { serialQueue } from "@/lib/walls/queue";
+import { isPlaque, plaqueName } from "@/lib/walls/plaques";
 import { SIGN_ARRIVALS, arrivalLabel, countersLine, parseQuantity, signName } from "@/lib/walls/signage";
 import { canWriteStep } from "@/lib/walls/steps";
 import type { WallFile, WallInfo, WallSignageItem } from "@/lib/walls/types";
@@ -88,6 +89,10 @@ export function WallSignage({
 
   const locked = isLocked(wall);
   const canWrite = canWriteStep(access, defs, "signage", wall);
+  // A signed checklist is locked: what a piece IS no longer changes here, only
+  // where it stands on its way (its label, its rendering, its arrival).
+  const signsLocked = !!wall.signs_locked_at;
+  const canSpec = canWrite && !signsLocked;
   const art = useMemo(() => documents(files.filter((f) => f.kind === "signage_art")), [files]);
 
   useEffect(() => {
@@ -178,7 +183,7 @@ export function WallSignage({
                 <h3 className="dw-surface-title">{signName(item)}</h3>
               )}
               {!canWrite && item.type && <span className="tag">{item.type}</span>}
-              {canWrite &&
+              {canSpec &&
                 (asking === item.id ? (
                   <span className="dw-doc-ask">
                     Remove “{signName(item)}”?{mine.length > 0 && " Its artwork stays, in the Artwork drawer."}
@@ -223,8 +228,47 @@ export function WallSignage({
                 )}
               </div>
               <div className="dw-sign-fields">
+                {/* A metal plaque is said by what it is (the checklist, Marketing's step). */}
+                {isPlaque(item) && (
+                  <p className="dw-own-line dw-sign-plaque">
+                    <span className="dw-label">Plaque</span>{" "}
+                    {plaqueName({
+                      plaque_species: item.plaque_species ?? null,
+                      plaque_profile: item.plaque_profile ?? null,
+                      plaque_coating: item.plaque_coating ?? null,
+                      plaque_texture: item.plaque_texture ?? null,
+                    })}
+                  </p>
+                )}
                 {canWrite ? (
                   <>
+                    {!canSpec && (
+                      <dl className="dw-facts">
+                        {item.type && (
+                          <div>
+                            <dt>Type</dt>
+                            <dd>{item.type}</dd>
+                          </div>
+                        )}
+                        {(item.width_in !== null || item.height_in !== null) && (
+                          <div>
+                            <dt>Size</dt>
+                            <dd className="dw-measure-fact">{sizeLabel(item.width_in, item.height_in)}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>Quantity</dt>
+                          <dd className="dw-measure-fact">{item.quantity}</dd>
+                        </div>
+                        {item.content && (
+                          <div className="dw-fact-wide">
+                            <dt>Content &amp; specs</dt>
+                            <dd className="dw-notes-read">{item.content}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    )}
+                    {canSpec && (
                     <div className="dw-fields">
                       <div className="dw-field dw-field-pick" role="group" aria-label="Type">
                         <span className="dw-label">Type</span>
@@ -255,6 +299,7 @@ export function WallSignage({
                       />
                       {text(item, "content", "Content & specs", "What it says, material, finish…", true)}
                     </div>
+                    )}
                     <div className="dw-service-who">
                       <span className="dw-label">Arrival</span>
                       <div className="chip-row dw-service-row" role="radiogroup" aria-label={`${signName(item)}: where it stands`}>
@@ -306,7 +351,7 @@ export function WallSignage({
         );
       })}
 
-      {canWrite && (
+      {canSpec && (
         <div className="dw-surface-add">
           <button
             type="button"
@@ -317,6 +362,12 @@ export function WallSignage({
             Add a piece
           </button>
         </div>
+      )}
+      {canWrite && signsLocked && (
+        <p className="t-hint">
+          The sign checklist is signed and locked: a piece&rsquo;s label, rendering and arrival still change here. To
+          change a sign, a signature is taken back on Marketing&rsquo;s step.
+        </p>
       )}
       {items.length > 0 && <WallPieceSheet wall={wall} items={items} art={art} />}
       {items.length > 0 && canWrite && (

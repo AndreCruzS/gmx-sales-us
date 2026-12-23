@@ -71,6 +71,9 @@ export interface WallInfo {
   /** Step 6: the print shop's own order number and the day it promised the pieces. */
   print_order_no: string | null;
   print_expected_on: string | null;
+  /** The sign checklist is signed and locked: when the last signature was given, and whose it was. */
+  signs_locked_at?: string | null;
+  signs_locked_by?: string | null;
   created_at: string;
   created_by: string | null;
   owner_id: string | null;
@@ -221,6 +224,18 @@ export interface WallSignageItem {
   arrival: "in_production" | "not_arrived" | "arrived" | "arrived_with_error" | "shipped_to_client";
   /** How many of it are made: a whole number from 1. */
   quantity: number;
+  /** A metal plaque says what it is by these four (plaques.ts); a store's sign has none. */
+  plaque_species?: string | null;
+  plaque_profile?: string | null;
+  plaque_coating?: string | null;
+  plaque_texture?: string | null;
+  /** The take-off's own words for it, when it was read from one. */
+  said?: string | null;
+  /** The reading was a guess: somebody is to look at it. */
+  needs_check?: boolean;
+  source?: "hand" | "takeoff";
+  /** The file Design made for it. */
+  art_file_id?: string | null;
   created_by: string | null;
   created_at: string;
 }

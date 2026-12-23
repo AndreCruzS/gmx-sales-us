@@ -12,6 +12,7 @@
 // ("This step belongs to another team") and is thrown as is.
 
 import type { ApprovalGuests, GuestRole, InviteResult, RoundDecision } from "./approval-page";
+import type { Json } from "@/lib/database.types";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   contentTypeOf,
@@ -24,7 +25,8 @@ import {
   unsigned,
 } from "./files";
 import { makeCopies } from "./image";
-import { isPdf, makePdfCopies } from "./pdf";
+import { isPdf, loadPdfjs, makePdfCopies } from "./pdf";
+import type { PageText, ReadSign } from "./takeoff-read";
 import type { InviteOutcome } from "./invite-link";
 import type { WallMark } from "./marks";
 import type { Roster } from "./people";
@@ -460,9 +462,47 @@ export async function saveSignageItem(
     content: string | null;
     arrival: string;
     quantity: number;
+    plaque_species: string | null;
+    plaque_profile: string | null;
+    plaque_coating: string | null;
+    plaque_texture: string | null;
+    needs_check: boolean;
+    art_file_id: string | null;
   }>,
 ): Promise<void> {
   must(await db().rpc("wall_signage_save", { p_wall_id: wallId, p_item_id: itemId as string, p_patch: patch }));
+}
+
+/** The signs read out of a take-off (takeoff-read.ts), written in one go. Returns how many. */
+export async function readSignsIn(wallId: string, rows: readonly ReadSign[], fileName: string): Promise<number> {
+  return must(
+    await db().rpc("wall_signs_read", { p_wall_id: wallId, p_rows: rows as unknown as Json, p_file: fileName }),
+  ) as number;
+}
+
+/** A stored PDF's text, a page after the other, each piece with where it sits (for takeoff-read.ts). */
+export async function pdfPageTexts(storagePath: string): Promise<PageText[][]> {
+  const urls = await signedUrls([storagePath]);
+  const url = urls[storagePath];
+  if (!url) throw new Error("That file could not be opened");
+  const pdfjs = await loadPdfjs();
+  const task = pdfjs.getDocument({ url });
+  const doc = await task.promise;
+  try {
+    const pages: PageText[][] = [];
+    for (let n = 1; n <= doc.numPages; n += 1) {
+      const page = await doc.getPage(n);
+      const text = await page.getTextContent();
+      pages.push(
+        text.items.flatMap((i) =>
+          "str" in i && i.str.trim() ? [{ s: i.str, x: i.transform[4] as number, y: i.transform[5] as number }] : [],
+        ),
+      );
+    }
+    return pages;
+  } finally {
+    await task.destroy();
+  }
 }
 
 /** Removes a piece; its artwork goes back to the Artwork drawer. */

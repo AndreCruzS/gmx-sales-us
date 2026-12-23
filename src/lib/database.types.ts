@@ -11556,6 +11556,10 @@ export type Database = {
         Args: { p_item_id: string; p_patch: Json; p_wall_id: string }
         Returns: string
       }
+      wall_signs_read: {
+        Args: { p_file?: string | null; p_rows: Json; p_wall_id: string }
+        Returns: number
+      }
       wall_step_action: {
         Args: {
           p_action: string
