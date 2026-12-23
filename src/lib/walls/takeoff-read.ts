@@ -136,7 +136,7 @@ export function readPlaque(name: string): Omit<ReadSign, "quantity" | "said" | "
     }
   }
   let coating = "None";
-  for (const c of longestFirst(coatingsOf(species).filter((x) => x !== "None"))) {
+  for (const c of longestFirst(coatingsOf(species).filter((x) => x !== "None" && x !== "Natural"))) {
     const left = take(rest, c);
     if (left !== null) {
       coating = c;
@@ -144,7 +144,8 @@ export function readPlaque(name: string): Omit<ReadSign, "quantity" | "said" | "
       break;
     }
   }
-  // "Natural" alone is three things in this house: read bare, and looked at.
+  // "Natural" alone is three things in this house, though there is a plaque that
+  // says just that: read bare, and looked at.
   const natural = take(rest, "Natural");
   if (natural !== null && coating === "None") {
     rest = natural;
