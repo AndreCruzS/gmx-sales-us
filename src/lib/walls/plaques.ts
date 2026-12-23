@@ -8,14 +8,17 @@
 // four words, each offered only where it exists. This is NOT the product
 // catalogue (that one lives elsewhere): it is which plaque artworks exist.
 //
-// Generated from the sheet as it stood on 23 Dec 2026. A profile or a coating
-// added to the sheet is added here.
+// Generated from the sheet as it stood on 23 Dec 2026, and the four NATURAL
+// coatings of the Thermo woods, which the sheet leaves out and which are right
+// (Andre, the same day): their art is in the folder beside the others'. Pearl
+// is new and has no art yet; it is offered, and the screens say it has none. A
+// profile or a coating added to the sheet is added here.
 
 export type PlaqueCollection = "Thermo" | "Accoya" | "Hardwood";
 
 /** The coatings a collection's plaques come in. "None" is the bare wood. */
 export const PLAQUE_COATINGS: Record<PlaqueCollection, readonly string[]> = {
-  Thermo: ["None", "Ayous Natural", "Bangkirai", "Conditioner", "Deep Black", "Ebony", "Oak", "Pearl", "Teak", "Walnut", "White Oak"],
+  Thermo: ["None", "Natural", "Ash Natural", "Ayous Natural", "Clear Radiata Natural", "Scandinavian Natural", "Bangkirai", "Conditioner", "Deep Black", "Ebony", "Oak", "Pearl", "Teak", "Walnut", "White Oak"],
   Accoya: ["None", "Conditioner", "Natural", "Ash Natural", "Ayous Natural", "Clear Radiata Natural", "Scandinavian Natural"],
   Hardwood: ["None"],
 };

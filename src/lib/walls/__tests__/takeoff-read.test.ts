@@ -85,6 +85,11 @@ describe("a plaque from its name", () => {
       plaque_coating: "None",
       needs_check: true,
     });
+    expect(readPlaque("Ash Scandinavian Natural Shiplap")).toMatchObject({
+      plaque_species: "Ash",
+      plaque_coating: "Scandinavian Natural",
+      needs_check: false,
+    });
     // "Ayous Natural" IS a coating, on another wood.
     expect(readPlaque("Ash Ayous Natural Shiplap")).toMatchObject({
       plaque_species: "Ash",
