@@ -121,6 +121,8 @@ export function WallSignChecklist({
   const design = useMemo(() => designFiles(files), [files]);
   const used = useMemo(() => new Set(items.map((i) => i.art_file_id).filter(Boolean)), [items]);
   const fromTakeoff = items.filter((i) => i.source === "takeoff").length;
+  // Rows that cannot be ordered as they stand: a profile not chosen, a size not said, a reading not looked at.
+  const troubled = items.filter((i) => rowTrouble(i) !== null).length;
 
   // The picture of each sign: the file Design made for it.
   const artOf = (item: WallSignageItem) => (item.art_file_id ? files.find((f) => f.id === item.art_file_id) : undefined);
@@ -577,6 +579,12 @@ export function WallSignChecklist({
       )}
 
       {/* ── The signatures ── */}
+      {!locked && troubled > 0 && lines.length > 0 && (
+        <p className="dw-chk-warn" role="status">
+          {troubled} sign{troubled === 1 ? "" : "s"} still need{troubled === 1 ? "s" : ""} a look before this is signed:
+          what is signed is what is ordered.
+        </p>
+      )}
       <h4 className="dw-label dw-lines-head">
         Signed{signed.of > 0 && <span className="dw-drawer-n">{signed.signed} of {signed.of}</span>}
       </h4>

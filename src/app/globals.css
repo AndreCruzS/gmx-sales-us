@@ -10071,6 +10071,12 @@ textarea.pkd-select {
 .dw-chk-read {
   background: var(--wash);
 }
+.dw-chk-warn {
+  margin-top: 16px;
+  padding: 8px 12px;
+  background: var(--warn-tint);
+  font-size: var(--text-sm);
+}
 .dw-chk-files {
   display: flex;
   flex-direction: column;
