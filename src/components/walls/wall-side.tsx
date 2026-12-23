@@ -9,9 +9,12 @@
 // HISTORY is what happened: every step closed, skipped or reopened, every
 // field changed, with the person and the time. It is never cut short (the
 // prototype kept the last 40 lines and lost the rest for good) and nobody
-// writes it by hand.
+// writes it by hand. It is READ A PAGE AT A TIME, newest first, as every list
+// in the app (Andre, 23 Dec 2026): a project a month old has two hundred
+// lines, and they pushed the page down past anything else.
 
 import { useRef, useState } from "react";
+import { Pager, usePaged, usePageSize } from "@/components/pager";
 import { postComment } from "@/lib/walls/data";
 import { personName, renderWallEvent } from "@/lib/walls/events";
 import { shortDateTime } from "@/lib/walls/format";
@@ -177,20 +180,36 @@ export function WallComments({
 
 export function WallHistory({ events }: { events: WallEvent[] }) {
   const { people, defs } = useWallShell();
+  const size = usePageSize(20, 10);
+  const { slice, page, pages, from, setPage, total } = usePaged(events, size);
   return (
     <section className="dw-history" aria-label="History">
       <h2 className="t-section">History</h2>
       {events.length === 0 ? (
         <p className="t-hint">Nothing has happened yet.</p>
       ) : (
-        <ol className="dw-history-list">
-          {events.map((e) => (
-            <li key={e.id}>
-              <time dateTime={e.created_at}>{shortDateTime(e.created_at)}</time>
-              <span>{renderWallEvent(e, { people, defs })}</span>
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="dw-history-list">
+            {slice.map((e) => (
+              <li key={e.id}>
+                <time dateTime={e.created_at}>{shortDateTime(e.created_at)}</time>
+                <span>{renderWallEvent(e, { people, defs })}</span>
+              </li>
+            ))}
+          </ol>
+          {pages > 1 && (
+            <Pager
+              className="dw-pager"
+              page={page}
+              pages={pages}
+              from={from}
+              shown={slice.length}
+              total={total}
+              status={`${from + 1}–${from + slice.length} of ${total} · page ${page + 1} of ${pages}`}
+              onPage={setPage}
+            />
+          )}
+        </>
       )}
     </section>
   );
