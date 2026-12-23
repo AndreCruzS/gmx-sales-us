@@ -19,6 +19,7 @@ import {
   extOf,
   fileAddFolder,
   isImage,
+  isVideo,
   MAX_BYTES,
   type SignedCache,
   storagePaths,
@@ -27,6 +28,7 @@ import {
 import { makeCopies } from "./image";
 import { isPdf, loadPdfjs, makePdfCopies } from "./pdf";
 import type { PageText, ReadSign } from "./takeoff-read";
+import { makeVideoCopies } from "./video";
 import type { InviteOutcome } from "./invite-link";
 import type { WallMark } from "./marks";
 import type { Roster } from "./people";
@@ -655,9 +657,13 @@ export async function uploadWallFile(input: {
 
   const id = crypto.randomUUID();
   const type = contentTypeOf(file.name, file.type);
-  // A picture gives its two copies; a PDF gives the same two, of its first page.
+  // A picture gives its two copies; a PDF gives the same two, of its first
+  // page; a video, of one frame a moment in.
   const picture = isImage(type) ? await makeCopies(file) : null;
-  const copies = picture ?? (isPdf(type) ? await makePdfCopies(file) : null);
+  const copies =
+    picture ??
+    (isPdf(type) ? await makePdfCopies(file) : null) ??
+    (isVideo(type) ? await makeVideoCopies(file) : null);
   const paths = storagePaths(orgId, wallId, id, extOf(file.name, file.type), copies !== null);
 
   const sent: string[] = [];
