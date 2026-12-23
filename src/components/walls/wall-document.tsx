@@ -16,6 +16,7 @@ import { moveWallFile, removeWallFile, signedUrls } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
 import {
   FILE_KINDS,
+  isVideo,
   downloadUrl,
   extOf,
   moveTarget,
@@ -89,7 +90,8 @@ export function WallDocumentView({
   // comments. It is on for ONE version; going to another puts it down.
   const commentsOpen = useCommentsOpen();
   const isRendering = doc.current.kind === "rendering";
-  const picture = !!shown.view_path && !isPdf(shown.mime_type);
+  const video = isVideo(shown.mime_type);
+  const picture = !!shown.view_path && !isPdf(shown.mime_type) && !video;
   const [penOn, setPenOn] = useState<string | null>(null);
   const drawing = penOn === shown.id && isRendering && picture && commentsOpen;
   const [draft, setDraft] = useDraftMarks(shown.id);
@@ -225,8 +227,9 @@ export function WallDocumentView({
           ref={stage}
           className="dw-doc-stage"
           data-drawing={drawing || undefined}
-          data-kind={shown.view_path ? "image" : "tile"}
+          data-kind={shown.view_path || video ? "image" : "tile"}
           data-pdf={paged || undefined}
+          data-video={video || undefined}
           onTouchStart={(e) => {
             if (drawing) return;
             const t = e.touches[0];
@@ -247,6 +250,14 @@ export function WallDocumentView({
         >
           {paged ? (
             <WallPdfPages key={shown.id} pdf={pdf} name={shown.file_name} first={view} />
+          ) : video ? (
+            // A video plays here, wearing its frame until it does. One this
+            // browser cannot play still has its Download below.
+            original ? (
+              <video key={shown.id} src={original} poster={view} controls playsInline preload="metadata" aria-label={shown.file_name} />
+            ) : (
+              <span className="dw-file-wait" aria-hidden="true" />
+            )
           ) : shown.view_path ? (
             view && isRendering ? (
               <WallMarkedPicture

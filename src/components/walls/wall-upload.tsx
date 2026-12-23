@@ -17,7 +17,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { ensureWallFolders, uploadWallFile } from "@/lib/walls/data";
-import { ACCEPT, FILE_KINDS, pickUploads, planFolderUpload } from "@/lib/walls/files";
+import { ACCEPT, FILE_KINDS, pickUploads, planFolderUpload, takesVideo } from "@/lib/walls/files";
 import { keyedOnce } from "@/lib/walls/folders";
 import type { WallFileKind } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
@@ -67,7 +67,7 @@ export function WallUpload({
   const [left, setLeft] = useState<string[]>([]);
   const [empty, setEmpty] = useState(false);
   const busy = items.some((i) => i.state === "waiting" || i.state === "uploading");
-  const text = label ?? (FILE_KINDS[kind].images ? "Add photos" : "Add files");
+  const text = label ?? (takesVideo(kind) ? "Add photos or video" : FILE_KINDS[kind].images ? "Add photos" : "Add files");
   const at = items.filter((i) => i.state === "done" || i.state === "error").length + 1;
 
   const [tooDeep, setTooDeep] = useState<number | null>(null);
