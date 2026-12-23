@@ -54,6 +54,7 @@ import { mineStep } from "@/lib/walls/with";
 import { WallProduction } from "./wall-production";
 import { WallShippingAlert } from "./wall-shipping-alert";
 import { WallRail } from "./wall-rail";
+import { WallSignChecklist } from "./wall-sign-checklist";
 import { WallSignage } from "./wall-signage";
 import { WallFileCommentsProvider } from "./wall-file-comments";
 import { WallFoldersProvider } from "./wall-explorer";
@@ -513,6 +514,15 @@ export function WallProject({ id }: { id: string }) {
               {/* Marketing's steps see what was approved, and the drawings, before their own things. */}
               {(def.key === "marketing" || def.key === "takeoff" || def.key === "signage") && (
                 <WallApproved wall={wall} detail={{ ...data.detail, rounds }} stepKey={def.key} />
+              )}
+              {def.key === "marketing" && (
+                <WallSignChecklist
+                  wall={wall}
+                  items={data.detail.signage ?? []}
+                  takeoff={data.detail.takeoff ?? null}
+                  files={files}
+                  onChanged={refresh}
+                />
               )}
               {def.key === "signage" && (
                 <>

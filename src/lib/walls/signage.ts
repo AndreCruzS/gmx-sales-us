@@ -9,6 +9,7 @@
 // The rules are the database's (wall_signage_*); what is here is the words
 // and the counting.
 
+import { plaqueName } from "./plaques";
 import type { WallSignageItem } from "./types";
 
 export type SignArrival = WallSignageItem["arrival"];
@@ -26,9 +27,29 @@ export function arrivalLabel(key: unknown): string {
   return SIGN_ARRIVALS.find((a) => a.key === key)?.label ?? String(key);
 }
 
-/** What a piece is called: the store's label, else its type, else its place in the list. */
-export function signName(item: { store_label?: unknown; label?: unknown; type?: unknown; position?: unknown }): string {
-  const said = [item.store_label, item.label, item.type]
+/**
+ * What a piece is called: the store's label, else what plaque it is, else its
+ * type, else its place in the list.
+ */
+export function signName(item: {
+  store_label?: unknown;
+  label?: unknown;
+  type?: unknown;
+  position?: unknown;
+  plaque_species?: string | null;
+  plaque_profile?: string | null;
+  plaque_coating?: string | null;
+  plaque_texture?: string | null;
+}): string {
+  const plaque = item.plaque_species
+    ? plaqueName({
+        plaque_species: item.plaque_species,
+        plaque_profile: item.plaque_profile ?? null,
+        plaque_coating: item.plaque_coating ?? null,
+        plaque_texture: item.plaque_texture ?? null,
+      })
+    : "";
+  const said = [item.store_label, item.label, plaque, item.type]
     .map((v) => (typeof v === "string" ? v.trim() : ""))
     .find(Boolean);
   return said || `Piece ${String(item.position ?? "?")}`;

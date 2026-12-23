@@ -433,8 +433,34 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       if (f.quantity) clauses.push(`quantity ${String(f.quantity.from ?? "—")} → ${String(f.quantity.to ?? "—")}`);
       if (f.content) clauses.push("content");
       if (f.arrival) clauses.push(`arrival ${arrivalLabel(f.arrival.from)} → ${arrivalLabel(f.arrival.to)}`);
+      // What plaque it is, word by word.
+      for (const [key, word] of [
+        ["plaque_species", "species"],
+        ["plaque_profile", "profile"],
+        ["plaque_coating", "coating"],
+        ["plaque_texture", "texture"],
+      ] as const) {
+        const c = f[key];
+        if (c) clauses.push(`${word} ${text(c.from)} → ${text(c.to)}`);
+      }
+      if (f.art_file_id) clauses.push("artwork");
+      // A reading settled and nothing else: said as that.
+      if (f.needs_check && clauses.length === 0) {
+        return f.needs_check.to
+          ? `${who} marked the sign “${signName(p)}” to be checked`
+          : `${who} checked the sign “${signName(p)}”`;
+      }
       return `${who} changed the sign “${signName(p)}”: ${clauses.join(", ") || "nothing"}`;
     }
+    case "signs_read": {
+      const n = Number(p.count ?? 0);
+      const from = p.file ? ` from “${String(p.file)}”` : " from the take-off";
+      return `${who} read ${n} sign${n === 1 ? "" : "s"}${from} into the checklist`;
+    }
+    case "signs_locked":
+      return `The sign checklist was signed by everybody and locked (${Number(p.signs ?? 0)} signs)`;
+    case "signs_unlocked":
+      return "The sign checklist was opened again";
     case "service_changed":
       return `${who} ${serviceChange(p.service, p.fields)}`;
     case "species_set":

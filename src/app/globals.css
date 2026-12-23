@@ -9958,6 +9958,168 @@ textarea.pkd-select {
   }
 }
 
+/* ── The sign checklist (Marketing's step): two tables and the signatures ──
+   A row reads as a line of the checklist; the one being edited opens under
+   itself, on the wash. Nothing here scrolls sideways by itself: a chip's
+   panel must not be clipped (chip-select.tsx). */
+.dw-chk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 14px;
+}
+.dw-chk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+.dw-chk-table th {
+  padding: 6px 10px 6px 0;
+  border-bottom: var(--rule-strong);
+  font-family: var(--font-fig);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dw-chk-table td {
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid var(--sand);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.dw-chk-n,
+.dw-chk-fig {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dw-chk-n {
+  width: 34px;
+  color: var(--muted);
+}
+.dw-chk-quiet {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.dw-chk-do {
+  text-align: right;
+  white-space: nowrap;
+}
+.dw-chk-do .dw-link {
+  margin-left: 14px;
+}
+.dw-chk-flag {
+  display: inline-block;
+  padding: 2px 8px;
+  background: var(--warn-tint);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  white-space: normal;
+}
+.dw-chk-art {
+  width: 150px;
+}
+.dw-chk-art img {
+  display: block;
+  max-width: 140px;
+  max-height: 44px;
+  object-fit: contain;
+}
+.dw-chk-table tr[data-open] td {
+  border-bottom: 0;
+  background: var(--wash);
+}
+.dw-chk-edit td {
+  padding: 4px 12px 14px 34px;
+  background: var(--wash);
+}
+.dw-chk-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 22px;
+}
+.dw-chk-picks .dw-field-wide {
+  flex: 1 1 320px;
+}
+.dw-chk-qty {
+  width: 96px;
+}
+.dw-chk-said {
+  margin-top: 10px;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+.dw-chk-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 10px;
+}
+.dw-chk-lock,
+.dw-chk-read {
+  padding: 10px 14px;
+  background: var(--warn-tint);
+  font-size: var(--text-md);
+}
+.dw-chk-read {
+  background: var(--wash);
+}
+.dw-chk-warn {
+  margin-top: 16px;
+  padding: 8px 12px;
+  background: var(--warn-tint);
+  font-size: var(--text-sm);
+}
+.dw-chk-files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+@media (max-width: 720px) {
+  /* A phone keeps what says which sign it is; the collection is the species'. */
+  .dw-chk-plaques th:nth-child(2),
+  .dw-chk-plaques tr:not(.dw-chk-edit) td:nth-child(2) {
+    display: none;
+  }
+  .dw-chk-do {
+    white-space: normal;
+  }
+  .dw-chk-do .dw-link {
+    display: block;
+    margin: 4px 0 0;
+  }
+  .dw-chk-table {
+    font-size: var(--text-sm);
+  }
+  .dw-chk-table th,
+  .dw-chk-table td {
+    padding-right: 6px;
+  }
+  .dw-chk-n {
+    width: 22px;
+  }
+  .dw-chk-art {
+    width: 72px;
+  }
+  .dw-chk-art img {
+    max-width: 66px;
+  }
+  .dw-chk-edit td {
+    padding-left: 8px;
+  }
+}
+
 /* Comments and history */
 .dw-comments,
 .dw-history {
