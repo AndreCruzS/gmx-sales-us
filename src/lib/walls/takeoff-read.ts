@@ -101,11 +101,13 @@ export function readProfile(species: string, words: string): { profile: string |
   const w = plain(words);
   if (!w) return { profile: null, sure: false };
   const exact = has.find((p) => plain(p) === w);
-  if (exact) return { profile: exact, sure: true };
   // The take-off's "T&G Nickel Gap" (or plain "Nickel Gap") is the V-joint one, by habit.
+  // Where a species also has a profile called just that (Clear Radiata), the plain words
+  // could be either: the habit is kept, and a person looks at it.
   if (/^(t g )?nickel gap$/.test(w) && has.includes("T&G V-Joint - Nickel Gap")) {
-    return { profile: "T&G V-Joint - Nickel Gap", sure: true };
+    return { profile: "T&G V-Joint - Nickel Gap", sure: !exact };
   }
+  if (exact) return { profile: exact, sure: true };
   return { profile: null, sure: false };
 }
 

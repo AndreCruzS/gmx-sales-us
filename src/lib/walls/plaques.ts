@@ -11,8 +11,11 @@
 // Generated from the sheet as it stood on 23 Dec 2026, and the four NATURAL
 // coatings of the Thermo woods, which the sheet leaves out and which are right
 // (Andre, the same day): their art is in the folder beside the others'. Pearl
-// is new and has no art yet; it is offered, and the screens say it has none. A
-// profile or a coating added to the sheet is added here.
+// is new and has no art yet; it is offered, and the screens say it has none.
+// Clear Radiata's plain "Nickel Gap" is not on the sheet either: its art is in the
+// folder (smooth only) and was printed in order 84617, so it is in (Andre, the
+// same day; to take it out again, drop its line below). A profile or a coating
+// added to the sheet is added here.
 
 export type PlaqueCollection = "Thermo" | "Accoya" | "Hardwood";
 
@@ -97,6 +100,7 @@ export const PLAQUE_SPECIES: Record<string, { collection: PlaqueCollection; prof
       "Fluteline",
       "Flutetone",
       "Nature Line",
+      "Nickel Gap",
       "Profile #1",
       "Profile #2",
       "Profile #3",
