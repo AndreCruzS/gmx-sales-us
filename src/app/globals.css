@@ -10030,6 +10030,35 @@ textarea.pkd-select {
   max-height: 44px;
   object-fit: contain;
 }
+/* A metal plaque as it is printed, 4 by 3; the one being edited, big enough to read. */
+.dw-chk-plq {
+  width: 84px;
+}
+.dw-chk-plq a {
+  display: block;
+}
+.dw-chk-plq img {
+  display: block;
+  width: 72px;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--sand);
+  background: #fff;
+}
+.dw-chk-big {
+  display: block;
+  width: 300px;
+  max-width: 100%;
+  margin: 6px 0 14px;
+  border: 1px solid var(--sand);
+  background: #fff;
+}
+.dw-plq-missing {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.dw-plq-go {
+  align-self: flex-start;
+}
 .dw-chk-table tr[data-open] td {
   border-bottom: 0;
   background: var(--wash);
@@ -10088,9 +10117,23 @@ textarea.pkd-select {
 }
 @media (max-width: 720px) {
   /* A phone keeps what says which sign it is; the collection is the species'. */
-  .dw-chk-plaques th:nth-child(2),
-  .dw-chk-plaques tr:not(.dw-chk-edit) td:nth-child(2) {
+  .dw-chk-coll {
     display: none;
+  }
+  /* The coating and the texture stay; the picture says them again, small. */
+  .dw-chk-plq {
+    width: 44px;
+  }
+  .dw-chk-plq img {
+    width: 40px;
+  }
+  .dw-chk-plaques th,
+  .dw-chk-plaques td {
+    padding-right: 4px;
+    letter-spacing: 0;
+  }
+  .dw-chk-plaques th:nth-child(2) {
+    font-size: 0;
   }
   .dw-chk-do {
     white-space: normal;

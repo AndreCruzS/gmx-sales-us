@@ -30,6 +30,7 @@ import {
 import { personName } from "@/lib/walls/events";
 import { shortDate } from "@/lib/walls/format";
 import { sizeLabel } from "@/lib/walls/measure";
+import { plaqueKey } from "@/lib/walls/plaque-order";
 import {
   PLAQUE_SPECIES_NAMES,
   PLAQUE_TEXTURES,
@@ -53,6 +54,7 @@ import { canWriteStep } from "@/lib/walls/steps";
 import { canTick, canUntick, lineName } from "@/lib/walls/takeoff";
 import { readSummary, readTakeoffSigns, type ReadSign } from "@/lib/walls/takeoff-read";
 import type { WallFile, WallInfo, WallSignageItem, WallTakeoff, WallTakeoffLine } from "@/lib/walls/types";
+import { usePlaqueArt } from "./use-plaque-art";
 import { useWallShell } from "./wall-context";
 import { SizeField } from "./wall-size-field";
 
@@ -144,6 +146,15 @@ export function WallSignChecklist({
       stale = true;
     };
   }, [thumbs]);
+
+  // Each metal plaque as it is printed; one with no art says so.
+  const lib = usePlaqueArt(plaques);
+  const plaqueArt = (item: WallSignageItem) => {
+    const a = lib.art[plaqueKey(item) ?? ""];
+    return a ? { src: lib.urls[a.thumb_path], pdf: lib.urls[a.art_path] } : null;
+  };
+  const noArt = (item: WallSignageItem) =>
+    lib.known && !lib.failed && plaqueKey(item) !== null && Object.keys(lib.art).length > 0 && !plaqueArt(item);
 
   function run(fn: () => Promise<unknown>) {
     setPending((n) => n + 1);
@@ -335,7 +346,8 @@ export function WallSignChecklist({
           <thead>
             <tr>
               <th />
-              <th>Collection</th>
+              <th>Plaque</th>
+              <th className="dw-chk-coll">Collection</th>
               <th>Species</th>
               <th>Profile</th>
               <th>Coating</th>
@@ -350,7 +362,23 @@ export function WallSignChecklist({
               const row = (
                 <tr key={item.id} data-open={open === item.id || undefined}>
                   <td className="dw-chk-n">{two(i + 1)}</td>
-                  <td className="dw-chk-quiet">{collectionOf(species) ?? "—"}</td>
+                  <td className="dw-chk-plq">
+                    {plaqueArt(item)?.src ? (
+                      <a
+                        href={plaqueArt(item)?.pdf}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`The art of ${signName(item)}, as it is printed`}
+                      >
+                        {/* A signed link to our own bucket, already the right size. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={plaqueArt(item)?.src} alt="" loading="lazy" />
+                      </a>
+                    ) : (
+                      noArt(item) && <span className="dw-chk-quiet">No art yet</span>
+                    )}
+                  </td>
+                  <td className="dw-chk-quiet dw-chk-coll">{collectionOf(species) ?? "—"}</td>
                   <td>{species}</td>
                   <td>{item.plaque_profile ?? <span className="dw-chk-quiet">Not chosen</span>}</td>
                   <td>{item.plaque_coating ?? "None"}</td>
@@ -372,7 +400,11 @@ export function WallSignChecklist({
               return [
                 row,
                 <tr key={`${item.id}-edit`} className="dw-chk-edit">
-                  <td colSpan={8}>
+                  <td colSpan={9}>
+                    {plaqueArt(item)?.src && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className="dw-chk-big" src={plaqueArt(item)?.src} alt={signName(item)} />
+                    )}
                     <div className="dw-chk-picks">
                       <div className="dw-field dw-field-pick" role="group" aria-label="Species">
                         <span className="dw-label">Species</span>
@@ -422,7 +454,7 @@ export function WallSignChecklist({
                     </div>
                     {saidLine(item)}
                     <p className="t-hint">
-                      Only the profiles {species || "this species"} is made in are offered. Several carry “nickel gap” or
+                      {`Only the profiles ${species || "this species"} is made in are offered.`} Several carry “nickel gap” or
                       “V-joint” in the name: the drawing on the plaque is the profile&rsquo;s.
                     </p>
                     <div className="dw-chk-acts">
