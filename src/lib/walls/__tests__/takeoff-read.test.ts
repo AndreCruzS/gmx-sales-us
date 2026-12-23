@@ -79,6 +79,11 @@ describe("a plaque from its name", () => {
     expect(readProfile("Ipe", "T&G Nickel Gap")).toEqual({ profile: null, sure: false });
     expect(readProfile("Ayous", "nickel gap - square back")).toEqual({ profile: "Nickel Gap - Square Back", sure: true });
   });
+  it("marks a plain “Nickel Gap” where the species also has a profile called just that", () => {
+    expect(readProfile("Clear Radiata", "Nickel Gap")).toEqual({ profile: "T&G V-Joint - Nickel Gap", sure: false });
+    expect(readProfile("Clear Radiata", "T&G Nickel Gap")).toEqual({ profile: "T&G V-Joint - Nickel Gap", sure: true });
+    expect(readProfile("Ayous", "Nickel Gap")).toEqual({ profile: "T&G V-Joint - Nickel Gap", sure: true });
+  });
   it("reads “Natural” bare, and marks it: it is not one thing", () => {
     expect(readPlaque("Scandinavian Natural T&G Nickel Gap")).toMatchObject({
       plaque_profile: "T&G V-Joint - Nickel Gap",
