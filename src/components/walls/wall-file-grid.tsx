@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { signedUrls } from "@/lib/walls/data";
 import { personName } from "@/lib/walls/events";
-import { extOf, neighbours, shownWhole, sizeLabel, type WallDocument } from "@/lib/walls/files";
+import { extOf, isVideo, neighbours, shownWhole, sizeLabel, type WallDocument } from "@/lib/walls/files";
 import { shortDate } from "@/lib/walls/format";
 import { isPdf } from "@/lib/walls/pdf";
 import { commentCount } from "@/lib/walls/file-comments";
@@ -176,6 +176,7 @@ export function WallFileGrid({
                   </>
                 )}
                 {f.thumb_path && isPdf(f.mime_type) && <span className="dw-file-mark">PDF</span>}
+                {f.thumb_path && isVideo(f.mime_type) && <span className="dw-file-mark">Video</span>}
                 {versioned && <span className="dw-file-version">v{f.version_no}</span>}
                 {remarksOf(d.docId).length > 0 && (
                   <span className="dw-file-said" role="img" aria-label={commentCount(remarksOf(d.docId).length)}>

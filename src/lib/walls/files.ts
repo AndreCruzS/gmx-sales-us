@@ -55,6 +55,19 @@ export const MAX_BYTES = 52_428_800;
 // Extensions beside the types: Windows hands a .heic over with no type at all.
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
 /**
+ * A VIDEO OF THE PLACE (asked on 23 Dec 2026: "eu tenho um arquivo de vídeo
+ * pra o pessoal ver o ambiente, só que só vai foto"). Step 1's two drawers of
+ * photos take a short video beside them: what a phone or WhatsApp hands over.
+ * The bucket's 50 MB a file holds for it as for anything else.
+ */
+const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm";
+const VIDEO_KINDS: ReadonlySet<WallFileKind> = new Set<WallFileKind>(["surface_photo", "before_photo"]);
+
+/** Does this drawer take a video beside its photos? */
+export function takesVideo(kind: WallFileKind): boolean {
+  return VIDEO_KINDS.has(kind);
+}
+/**
  * THE WORKING FORMATS (Andre, 9 Dec): what Design and Marketing actually work
  * in. A drawer of documents takes them as they are — no preview, a named tile,
  * Download — so a folder handed over arrives whole. Known by the extension:
@@ -70,7 +83,10 @@ const DOC_ACCEPT =
   WORK_EXTS.map((e) => `.${e}`).join(",");
 
 export const ACCEPT = Object.fromEntries(
-  (Object.keys(FILE_KINDS) as WallFileKind[]).map((k) => [k, FILE_KINDS[k].images ? IMAGE_ACCEPT : DOC_ACCEPT]),
+  (Object.keys(FILE_KINDS) as WallFileKind[]).map((k) => [
+    k,
+    takesVideo(k) ? `${IMAGE_ACCEPT},${VIDEO_ACCEPT}` : FILE_KINDS[k].images ? IMAGE_ACCEPT : DOC_ACCEPT,
+  ]),
 ) as Record<WallFileKind, string>;
 
 const EXT_BY_MIME: Record<string, string> = {
@@ -83,6 +99,9 @@ const EXT_BY_MIME: Record<string, string> = {
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
   "application/vnd.ms-excel": "xls",
   "text/csv": "csv",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
 };
 const MIME_BY_EXT: Record<string, string> = {
   ...Object.fromEntries(Object.entries(EXT_BY_MIME).map(([mime, ext]) => [ext, mime])),
@@ -222,6 +241,10 @@ export function shownWhole(file: { kind: WallFileKind; mime_type: string }): boo
 
 export function isImage(mime: string): boolean {
   return mime.startsWith("image/");
+}
+
+export function isVideo(mime: string): boolean {
+  return mime.startsWith("video/");
 }
 
 export function storagePaths(

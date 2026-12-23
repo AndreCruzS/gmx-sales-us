@@ -12,6 +12,7 @@ import {
   fileAddFolder,
   filesByStep,
   isImage,
+  isVideo,
   moveTarget,
   neighbours,
   pickUploads,
@@ -19,6 +20,8 @@ import {
   shownWhole,
   sizeLabel,
   storagePaths,
+  takesFile,
+  takesVideo,
   unsigned,
 } from "../files";
 import type { WallAccess, WallFile, WallFileKind, WallStepDef } from "../types";
@@ -133,6 +136,28 @@ describe("the drawers", () => {
     expect(ACCEPT.takeoff).toContain("application/pdf");
     expect(ACCEPT.takeoff).toContain(".xlsx");
     expect(ACCEPT.surface_photo).toContain(".heic");
+  });
+
+  it("take a video of the place beside step 1's photos, and nowhere else", () => {
+    expect(takesVideo("surface_photo")).toBe(true);
+    expect(takesVideo("before_photo")).toBe(true);
+    expect(ACCEPT.surface_photo).toContain("video/mp4");
+    expect(ACCEPT.before_photo).toContain(".mov");
+    for (const k of Object.keys(FILE_KINDS) as (keyof typeof FILE_KINDS)[]) {
+      if (k === "surface_photo" || k === "before_photo") continue;
+      expect(takesVideo(k)).toBe(false);
+      expect(ACCEPT[k]).not.toContain("video/");
+      expect(ACCEPT[k]).not.toContain(".mp4");
+    }
+    expect(takesFile("surface_photo", { name: "WhatsApp Video 2026-12-23 at 10.31.34.mp4", type: "video/mp4" })).toBe(true);
+    // Windows hands a .mov over with no type at all.
+    expect(takesFile("surface_photo", { name: "IMG_0012.MOV", type: "" })).toBe(true);
+    expect(takesFile("completed_photo", { name: "walkthrough.mp4", type: "video/mp4" })).toBe(false);
+    expect(takesFile("rendering", { name: "walkthrough.mp4", type: "video/mp4" })).toBe(false);
+    expect(contentTypeOf("IMG_0012.MOV", "")).toBe("video/quicktime");
+    expect(extOf("clip.mp4", "video/mp4")).toBe("mp4");
+    expect(isVideo("video/quicktime")).toBe(true);
+    expect(isVideo("image/jpeg")).toBe(false);
     expect(MAX_BYTES).toBe(52_428_800);
   });
 
