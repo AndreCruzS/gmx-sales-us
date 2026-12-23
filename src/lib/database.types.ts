@@ -8257,6 +8257,59 @@ export type Database = {
           },
         ]
       }
+      wall_plaques: {
+        Row: {
+          art_path: string
+          coating: string
+          created_at: string
+          file_name: string
+          id: string
+          org_id: string
+          profile: string
+          size_bytes: number
+          species: string
+          texture: string
+          thumb_path: string
+          updated_at: string
+        }
+        Insert: {
+          art_path: string
+          coating?: string
+          created_at?: string
+          file_name: string
+          id?: string
+          org_id: string
+          profile: string
+          size_bytes: number
+          species: string
+          texture?: string
+          thumb_path: string
+          updated_at?: string
+        }
+        Update: {
+          art_path?: string
+          coating?: string
+          created_at?: string
+          file_name?: string
+          id?: string
+          org_id?: string
+          profile?: string
+          size_bytes?: number
+          species?: string
+          texture?: string
+          thumb_path?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wall_plaques_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wall_signage_types: {
         Row: {
           created_at: string

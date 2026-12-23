@@ -14,6 +14,7 @@
 import type { ApprovalGuests, GuestRole, InviteResult, RoundDecision } from "./approval-page";
 import type { Json } from "@/lib/database.types";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/page";
 import {
   contentTypeOf,
   extOf,
@@ -27,6 +28,7 @@ import {
 } from "./files";
 import { makeCopies } from "./image";
 import { isPdf, loadPdfjs, makePdfCopies } from "./pdf";
+import type { PlaqueArt } from "./plaque-order";
 import type { PageText, ReadSign } from "./takeoff-read";
 import { makeVideoCopies } from "./video";
 import type { InviteOutcome } from "./invite-link";
@@ -957,6 +959,55 @@ export async function signedUrls(paths: string[]): Promise<Record<string, string
   const out: Record<string, string> = {};
   for (const p of paths) if (signed[p]) out[p] = signed[p].url;
   return out;
+}
+
+// ── The metal plaques' art ───────────────────────────────────────────────────
+
+const PLAQUES = "plaques";
+const signedPlaques: SignedCache = {};
+
+/** The art of these plaques (plaqueKey's keys); one with no art is simply not in the answer. */
+export async function fetchPlaqueArt(keys: readonly string[]): Promise<PlaqueArt[]> {
+  if (keys.length === 0) return [];
+  const words = keys.map((k) => k.split("|"));
+  const col = (i: number) => [...new Set(words.map((w) => w[i]))];
+  // Asked by the four lists, so a few neighbours come too; paged, as they may pass a thousand.
+  const rows = await fetchAllPages<PlaqueArt>((from, to) =>
+    db()
+      .from("wall_plaques")
+      .select("species, profile, coating, texture, art_path, thumb_path")
+      .in("species", col(0))
+      .in("profile", col(1))
+      .in("coating", col(2))
+      .in("texture", col(3))
+      .order("id")
+      .range(from, to),
+  );
+  const wanted = new Set(keys);
+  return rows.filter((r) => wanted.has([r.species, r.profile, r.coating, r.texture].join("|")));
+}
+
+/** Links to the plaques' art, good for an hour and kept while they are. */
+export async function plaqueUrls(paths: string[]): Promise<Record<string, string>> {
+  const now = Date.now();
+  const missing = unsigned(signedPlaques, paths, now);
+  if (missing.length > 0) {
+    const { data, error } = await db().storage.from(PLAQUES).createSignedUrls(missing, HOUR);
+    if (error || !data) throw new Error(error?.message ?? "The plaques could not be opened");
+    for (const row of data) {
+      if (row.path && row.signedUrl) signedPlaques[row.path] = { url: row.signedUrl, until: now + HOUR * 1000 };
+    }
+  }
+  const out: Record<string, string> = {};
+  for (const p of paths) if (signedPlaques[p]) out[p] = signedPlaques[p].url;
+  return out;
+}
+
+/** A plaque's PDF, whole. */
+export async function plaqueBytes(path: string): Promise<Uint8Array> {
+  const { data, error } = await db().storage.from(PLAQUES).download(path);
+  if (error || !data) throw new Error(error?.message ?? "a plaque could not be opened");
+  return new Uint8Array(await data.arrayBuffer());
 }
 
 // ── The shipping alert ───────────────────────────────────────────────────────

@@ -60,6 +60,7 @@ import { WallFileCommentsProvider } from "./wall-file-comments";
 import { WallFoldersProvider } from "./wall-explorer";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
+import { WallPlaqueOrder } from "./wall-plaque-order";
 import { WallPrintOrder } from "./wall-print-order";
 import { WallStepPanel } from "./wall-step-panel";
 import { WallSurfaces } from "./wall-surfaces";
@@ -527,6 +528,11 @@ export function WallProject({ id }: { id: string }) {
               {def.key === "signage" && (
                 <>
                   <WallPrintOrder wall={wall} onChanged={refresh} />
+                  <WallPlaqueOrder
+                    wall={wall}
+                    items={data.detail.signage ?? []}
+                    onChecklist={() => setPicked(defs.find((d) => d.key === "marketing")?.step_no ?? null)}
+                  />
                   <WallSignage wall={wall} items={data.detail.signage ?? []} files={files} onChanged={refresh} />
                 </>
               )}
