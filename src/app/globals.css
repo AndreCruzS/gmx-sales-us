@@ -9935,7 +9935,8 @@ textarea.pkd-select {
 .dw-ord .dw-chk-acts {
   margin-top: 0;
 }
-.dw-ord .dw-chk-acts .dw-upload-btn {
+.dw-ord .dw-chk-acts > * {
+  align-self: center;
   margin-top: 0;
 }
 .dw-ord-in summary {

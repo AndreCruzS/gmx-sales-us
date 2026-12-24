@@ -234,7 +234,7 @@ export function WallOrders({
           maxLength={80}
           key={`q-${o.quote_no ?? ""}-${refused}`}
           defaultValue={o.quote_no ?? ""}
-          placeholder="The print shop’s own number"
+          placeholder="The printer’s number"
           onBlur={(e) => {
             const next = e.target.value.trim() || null;
             if (next !== (o.quote_no ?? null)) void save(o, { quote_no: next });
