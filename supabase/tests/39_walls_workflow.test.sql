@@ -178,9 +178,9 @@ select throws_ok(
   $$ select wall_finish((select id from _w where k = 'a')) $$,
   '23514', null, 'a wall with open steps cannot be finished');
 select wall_step_action((select id from _w where k = 'a'), 5, 'complete');
--- Step 6 is not completed without its print order (9 Dec): said here, tested in file 65.
-select wall_print_order_set((select id from _w where k = 'a'),
-  '{"print_order_no": "1523", "print_expected_on": "2026-12-20"}');
+-- Step 6 is not completed without its print orders quoted: said here, tested in files 65 and 87.
+select wall_order_save((select id from _w where k = 'a'), null,
+  '{"kind": "metal", "sent_on": "2026-12-10", "quote_no": "1523", "ready_on": "2026-12-20"}');
 select wall_step_action((select id from _w where k = 'a'), 6, 'complete');
 select is(
   (select status::text from wall_steps

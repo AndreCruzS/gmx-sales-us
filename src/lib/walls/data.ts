@@ -43,13 +43,14 @@ import type {
   WallComment,
   WallDetail,
   WallEvent,
+  WallFileComment,
   WallFileKind,
+  WallOrderKind,
   WallPerson,
   WallServiceKey,
   WallServiceProvider,
   WallServiceStatus,
   WallStepDef,
-  WallFileComment,
   WallStepNote,
   WallSurface,
   WallTeam,
@@ -393,12 +394,34 @@ export async function answerApproval(
   );
 }
 
-/** Step 6: the print shop's order number and the day it promised the pieces, either or both. */
-export async function setPrintOrder(
-  wallId: string,
-  patch: Partial<{ print_order_no: string | null; print_expected_on: string | null }>,
-): Promise<void> {
-  must(await db().rpc("wall_print_order_set", { p_wall_id: wallId, p_patch: patch }));
+/** Step 6: every piece of the signed checklist that is in no order goes to one of its kind. */
+export async function makeOrders(wallId: string): Promise<void> {
+  must(await db().rpc("wall_orders_make", { p_wall_id: wallId }));
+}
+
+export type OrderPatch = Partial<{
+  kind: WallOrderKind;
+  name: string | null;
+  pieces: string | null;
+  sent_on: string | null;
+  quote_no: string | null;
+  ready_on: string | null;
+  price: string | null;
+  items: { id: string; quantity: number }[];
+}>;
+
+/** An order is changed, or, with no id, a new one is made. */
+export async function saveOrder(wallId: string, orderId: string | null, patch: OrderPatch): Promise<void> {
+  must(await db().rpc("wall_order_save", { p_wall_id: wallId, p_order_id: orderId, p_patch: patch as Json }));
+}
+
+/** It arrived that day, and its pieces with it; null when it did not after all. */
+export async function orderArrived(orderId: string, on: string | null): Promise<void> {
+  must(await db().rpc("wall_order_arrived", { p_order_id: orderId, p_on: on }));
+}
+
+export async function removeOrder(orderId: string): Promise<void> {
+  must(await db().rpc("wall_order_remove", { p_order_id: orderId }));
 }
 
 /** Installation: the day, the crew, either or both. */

@@ -8,6 +8,7 @@
 import { speciesChange } from "./species";
 import { DELIVERY_FIELDS, deliveryFieldLabel } from "./delivery";
 import { FILE_KINDS } from "./files";
+import { orderKindLabel, piecesLabel } from "./orders";
 import { fullDate } from "./format";
 import { inches } from "./measure";
 import { serviceLabel, statusLabel } from "./production";
@@ -19,6 +20,27 @@ import type { WallEvent, WallFileKind, WallPerson, WallStepDef } from "./types";
 export interface EventContext {
   people: WallPerson[];
   defs: WallStepDef[];
+}
+
+/** What changed in a print order: "sent DW-007-1 to the printer, 10 Dec 2026"; its price is said, never how much. */
+function orderChanges(order: string, raw: unknown): string {
+  const f = (raw ?? {}) as Record<string, { from?: unknown; to?: unknown; said?: unknown } | undefined>;
+  const day = (v: unknown) => (v ? fullDate(String(v)) : "—");
+  // Its sending alone is an act, not a field.
+  if (f.sent_on && Object.keys(f).length === 1) {
+    if (!f.sent_on.to) return `said ${order} was not sent to the printer after all`;
+    if (!f.sent_on.from) return `sent ${order} to the printer, ${day(f.sent_on.to)}`;
+  }
+  const said = [
+    f.kind && `now ${orderKindLabel(f.kind.to).toLowerCase()}`,
+    f.name && (f.name.to ? `called “${String(f.name.to)}”` : "its name cleared"),
+    f.pieces && (f.pieces.to ? piecesLabel(Number(f.pieces.to)) : "how many pieces cleared"),
+    f.sent_on && `sent ${day(f.sent_on.to)}`,
+    f.quote_no && `quote ${f.quote_no.to ? `“${String(f.quote_no.to)}”` : "—"}`,
+    f.ready_on && `ready ${day(f.ready_on.to)}`,
+    f.price && (f.price.said ? "its price said" : "its price cleared"),
+  ].filter(Boolean);
+  return `changed the print order ${order}: ${said.join(", ") || "nothing"}`;
 }
 
 /** "Alex Mattos". wall_people() already falls back to the mailbox for a person
@@ -247,6 +269,26 @@ export function renderWallEvent(e: WallEvent, ctx: EventContext): string {
       }
       return `${who} said the print order: ${clauses.join(", ") || "nothing"}`;
     }
+    case "orders_made": {
+      const made = (Array.isArray(p.orders) ? p.orders : []) as { order?: unknown; kind?: unknown; pieces?: unknown }[];
+      const what = made.map(
+        (o) => `${String(o.order ?? "")} (${orderKindLabel(o.kind).toLowerCase()}, ${piecesLabel(Number(o.pieces ?? 0))})`,
+      );
+      return `${who} made the print orders from the sign checklist: ${what.join(" and ")}`;
+    }
+    case "order_added": {
+      const n = p.pieces === null || p.pieces === undefined ? "" : `, ${piecesLabel(Number(p.pieces))}`;
+      const sent = p.sent_on ? `, sent ${fullDate(String(p.sent_on))}` : "";
+      return `${who} added the print order ${String(p.order ?? "")}: ${String(p.name ?? orderKindLabel(p.kind))}${n}${sent}`;
+    }
+    case "order_changed":
+      return `${who} ${orderChanges(String(p.order ?? ""), p.fields)}`;
+    case "order_arrived":
+      return p.on
+        ? `${who} said ${String(p.order ?? "")} arrived ${fullDate(String(p.on))}`
+        : `${who} said ${String(p.order ?? "")} has not arrived after all`;
+    case "order_removed":
+      return `${who} removed the print order ${String(p.order ?? "")}, which was not sent`;
     case "production_note_set":
       return `${who} ${p.cleared === true ? "cleared" : "wrote"} Production’s note`;
     case "wall_reopened":

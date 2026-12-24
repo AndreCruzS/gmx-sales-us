@@ -20,6 +20,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { unordered } from "@/lib/walls/orders";
 import {
   deleteWall,
   fetchComments,
@@ -60,8 +61,8 @@ import { WallFileCommentsProvider } from "./wall-file-comments";
 import { WallFoldersProvider } from "./wall-explorer";
 import { WallFiles, WallStepFiles, documentCount } from "./wall-files";
 import { WallComments, WallHistory } from "./wall-side";
+import { WallOrders } from "./wall-orders";
 import { WallPlaqueOrder } from "./wall-plaque-order";
-import { WallPrintOrder } from "./wall-print-order";
 import { WallStepPanel } from "./wall-step-panel";
 import { WallSurfaces } from "./wall-surfaces";
 import { WallTakeoffFields } from "./wall-takeoff";
@@ -527,13 +528,28 @@ export function WallProject({ id }: { id: string }) {
               )}
               {def.key === "signage" && (
                 <>
-                  <WallPrintOrder wall={wall} onChanged={refresh} />
-                  <WallPlaqueOrder
+                  <WallOrders
+                    wall={wall}
+                    orders={data.detail.orders ?? []}
+                    items={data.detail.signage ?? []}
+                    seesPrice={data.detail.sees_price === true}
+                    onChanged={refresh}
+                  />
+                  {/* The plaques' PDF is inside their order; this says where they stand until they are in one. */}
+                  {!(data.detail.orders ?? []).some((o) => o.kind === "metal") && (
+                    <WallPlaqueOrder
+                      wall={wall}
+                      items={unordered(data.detail.orders ?? [], data.detail.signage ?? [])}
+                      onChecklist={() => setPicked(defs.find((d) => d.key === "marketing")?.step_no ?? null)}
+                    />
+                  )}
+                  <WallSignage
                     wall={wall}
                     items={data.detail.signage ?? []}
-                    onChecklist={() => setPicked(defs.find((d) => d.key === "marketing")?.step_no ?? null)}
+                    orders={data.detail.orders ?? []}
+                    files={files}
+                    onChanged={refresh}
                   />
-                  <WallSignage wall={wall} items={data.detail.signage ?? []} files={files} onChanged={refresh} />
                 </>
               )}
               {def.key === "takeoff" && data.detail.takeoff && (

@@ -23,7 +23,7 @@ import { serialQueue } from "@/lib/walls/queue";
 import { isPlaque, plaqueName } from "@/lib/walls/plaques";
 import { SIGN_ARRIVALS, arrivalLabel, countersLine, parseQuantity, signName } from "@/lib/walls/signage";
 import { canWriteStep } from "@/lib/walls/steps";
-import type { WallFile, WallInfo, WallSignageItem } from "@/lib/walls/types";
+import type { WallFile, WallInfo, WallOrder, WallSignageItem } from "@/lib/walls/types";
 import { useWallShell } from "./wall-context";
 import { WallFileGrid } from "./wall-file-grid";
 import { isLocked } from "./wall-files";
@@ -69,11 +69,13 @@ function QuantityField({ value, onSave }: { value: number; onSave: (n: number) =
 export function WallSignage({
   wall,
   items,
+  orders,
   files,
   onChanged,
 }: {
   wall: WallInfo;
   items: WallSignageItem[];
+  orders: WallOrder[];
   files: WallFile[];
   onChanged: () => Promise<void>;
 }) {
@@ -369,7 +371,7 @@ export function WallSignage({
           change a sign, a signature is taken back on Marketing&rsquo;s step.
         </p>
       )}
-      {items.length > 0 && <WallPieceSheet wall={wall} items={items} art={art} />}
+      {items.length > 0 && <WallPieceSheet wall={wall} items={items} orders={orders} art={art} />}
       {items.length > 0 && canWrite && (
         <p className="t-hint">Each field saves when you leave it. “Arrived” is arrival at the Miami warehouse.</p>
       )}

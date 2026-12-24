@@ -9,18 +9,20 @@
 import { useState } from "react";
 import { signedUrls } from "@/lib/walls/data";
 import type { WallDocument } from "@/lib/walls/files";
-import { fullDate } from "@/lib/walls/format";
 import { sizeLabel } from "@/lib/walls/measure";
+import { orderCode, orderKindLabel, orderLine, ordersOfPiece } from "@/lib/walls/orders";
 import { arrivalLabel, signName } from "@/lib/walls/signage";
-import type { WallInfo, WallSignageItem } from "@/lib/walls/types";
+import type { WallInfo, WallOrder, WallSignageItem } from "@/lib/walls/types";
 
 export function WallPieceSheet({
   wall,
   items,
+  orders,
   art,
 }: {
   wall: WallInfo;
   items: WallSignageItem[];
+  orders: WallOrder[];
   art: WallDocument[];
 }) {
   const [urls, setUrls] = useState<Record<string, string> | null>(null);
@@ -72,14 +74,12 @@ export function WallPieceSheet({
             <p>
               <span className="dw-sheet-fig">{wall.code}</span>
               {" · "}Plaques &amp; Signage
-              {wall.print_order_no && (
-                <>
-                  {" "}
-                  · Print order <span className="dw-sheet-fig">{wall.print_order_no}</span>
-                </>
-              )}
-              {wall.print_expected_on && <> · expected {fullDate(wall.print_expected_on)}</>}
             </p>
+            {orders.map((o) => (
+              <p key={o.id}>
+                <span className="dw-sheet-fig">{orderCode(wall.code, o)}</span> {o.name ?? orderKindLabel(o.kind)}: {orderLine(o)}
+              </p>
+            ))}
           </header>
           <table className="dw-sheet-table">
             <thead>
@@ -90,6 +90,7 @@ export function WallPieceSheet({
                 <th>Size</th>
                 <th>Qty</th>
                 <th>Content &amp; specs</th>
+                <th>Order</th>
                 <th>Arrival</th>
               </tr>
             </thead>
@@ -108,6 +109,7 @@ export function WallPieceSheet({
                     <td className="dw-sheet-fig">{sizeLabel(item.width_in, item.height_in) || "—"}</td>
                     <td className="dw-sheet-fig">{item.quantity}</td>
                     <td>{item.content ?? ""}</td>
+                    <td className="dw-sheet-fig">{ordersOfPiece(wall.code, orders, item.id) || "—"}</td>
                     <td>{arrivalLabel(item.arrival)}</td>
                   </tr>
                 );

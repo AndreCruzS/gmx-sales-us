@@ -113,6 +113,39 @@ describe("renderWallEvent", () => {
       "Gabriela Sousa was told by e-mail that the project is theirs",
     );
   });
+  it("the print orders (24 Dec): what was made, sent, quoted and arrived, and never how much", () => {
+    const o = (kind: string, params: Record<string, unknown>) => line(ev(kind, { step_no: 6, params: { order: "DW-007-1", ...params } }));
+    expect(
+      o("orders_made", {
+        orders: [
+          { order: "DW-007-1", kind: "metal", pieces: 16 },
+          { order: "DW-007-2", kind: "black", pieces: 1 },
+        ],
+      }),
+    ).toBe(
+      "Alex Mattos made the print orders from the sign checklist: DW-007-1 (metal plaques, 16 pieces) and DW-007-2 (black signs, 1 piece)",
+    );
+    expect(o("order_added", { kind: "black", name: null, pieces: null, sent_on: null })).toBe(
+      "Alex Mattos added the print order DW-007-1: Black signs",
+    );
+    expect(o("order_added", { kind: "metal", name: "The broken one", pieces: 1, sent_on: "2026-12-20" })).toBe(
+      "Alex Mattos added the print order DW-007-1: The broken one, 1 piece, sent 20 Dec 2026",
+    );
+    expect(o("order_changed", { fields: { sent_on: { from: null, to: "2026-12-10" } } })).toBe(
+      "Alex Mattos sent DW-007-1 to the printer, 10 Dec 2026",
+    );
+    expect(o("order_changed", { fields: { sent_on: { from: "2026-12-10", to: null } } })).toBe(
+      "Alex Mattos said DW-007-1 was not sent to the printer after all",
+    );
+    expect(
+      o("order_changed", {
+        fields: { quote_no: { from: null, to: "14316" }, ready_on: { from: null, to: "2026-12-18" }, price: { said: true } },
+      }),
+    ).toBe("Alex Mattos changed the print order DW-007-1: quote “14316”, ready 18 Dec 2026, its price said");
+    expect(o("order_arrived", { on: "2026-12-18" })).toBe("Alex Mattos said DW-007-1 arrived 18 Dec 2026");
+    expect(o("order_arrived", { on: null })).toBe("Alex Mattos said DW-007-1 has not arrived after all");
+    expect(o("order_removed", {})).toBe("Alex Mattos removed the print order DW-007-1, which was not sent");
+  });
   it("the end of the line (9 Dec): the print order, Production's note, a finish before Installation", () => {
     expect(
       line(

@@ -15,7 +15,8 @@ import { mailTemplate, type MailRow } from "@/lib/mail/template";
 import { sentName } from "./approval";
 import { personName, stepLabel } from "./events";
 import { fullDate } from "./format";
-import type { WallEvent, WallInfo, WallPerson, WallRound, WallStepDef } from "./types";
+import { orderCode, orderKindLabel, orderLine } from "./orders";
+import type { WallEvent, WallInfo, WallOrder, WallPerson, WallRound, WallStepDef } from "./types";
 
 type Mail = { subject: string; text: string; html: string };
 
@@ -260,17 +261,15 @@ export function quietReason(e: unknown): string {
 }
 
 /**
- * What Plaques & Signage hands Production (Gabriela, 8 Dec): the print shop's
- * order number, which Juan answers to, and the day he promised the pieces.
- * Null when neither was said (a step 6 that was skipped).
+ * What Plaques & Signage hands Production (Gabriela, 8 Dec): the orders, each
+ * with the print shop's number, which Juan answers to, and the day it is ready.
+ * Never a price. Null when there is none (a step 6 that was skipped).
  */
-export function printOrderHanded(
-  wall: Pick<WallInfo, "print_order_no" | "print_expected_on">,
-): { heading: string; rows: MailRow[] } | null {
-  const rows: MailRow[] = [];
-  if (wall.print_order_no?.trim()) rows.push({ label: "Print order", value: wall.print_order_no.trim(), data: true });
-  if (wall.print_expected_on) {
-    rows.push({ label: "Expected delivery", value: fullDate(wall.print_expected_on), data: true });
-  }
+export function ordersHanded(code: string, orders: readonly WallOrder[]): { heading: string; rows: MailRow[] } | null {
+  const rows = orders.map((o) => ({
+    label: `${orderCode(code, o)} · ${o.name ?? orderKindLabel(o.kind)}`,
+    value: orderLine(o),
+    data: true,
+  }));
   return rows.length ? { heading: "From Plaques & Signage", rows } : null;
 }

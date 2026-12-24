@@ -2,9 +2,9 @@
 --
 -- THE END OF THE LINE, as Gabriela works it (meeting of 8 Dec 2026):
 --
--- · Step 6 says THE PRINT ORDER — the print shop's own number and the day it
---   promises the pieces — and cannot be completed without both: Production is
---   handed a project it can ask the printer about.
+-- · Step 6 cannot be completed without a PRINT ORDER quoted by the print shop —
+--   its number and the day the pieces are ready: Production is handed a project
+--   it can ask the printer about. (The orders themselves: file 87.)
 -- · Production keeps a note of what happened (where the wood came from).
 -- · The delivery says what the freight cost and carries a tracking link.
 -- · Installation is OPTIONAL: a project is finished once every other step is
@@ -16,7 +16,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(63);
+select plan(54);
 
 create temp table _w (k text primary key, id uuid);
 grant select, insert on _w to authenticated;
@@ -34,7 +34,7 @@ begin
     end if;
     continue when i = 3;
     if i = 6 then
-      perform public.wall_print_order_set(p_wall, '{"print_order_no": "1523", "print_expected_on": "2026-12-20"}');
+      perform public.wall_order_save(p_wall, null, '{"kind": "metal", "sent_on": "2026-12-10", "quote_no": "1523", "ready_on": "2026-12-20"}');
     end if;
     perform public.wall_step_action(p_wall, i, 'complete');
   end loop;
@@ -49,75 +49,34 @@ reset role;
 
 -- ── The print order ──────────────────────────────────────────────────────────
 
-select tests.authenticate_as('kelcy@maximowood.com', 'gmx-us');
-select throws_ok(
-  $$ select wall_print_order_set(pg_temp.w('a'), '{"print_order_no": "1730"}') $$,
-  '42501', null, 'somebody who has no part in step 6 does not say the print order');
-reset role;
-
-select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
-select lives_ok(
-  $$ select wall_print_order_set(pg_temp.w('a'), '{"print_order_no": "  1730 ", "print_expected_on": "2026-12-16"}') $$,
-  'the print shop''s number and the day it promised are said');
-select is(
-  (select print_order_no || ' / ' || print_expected_on from walls where id = pg_temp.w('a')),
-  '1730 / 2026-12-16', 'kept, tidied');
-select is(
-  (select (select string_agg(key, ',' order by key) from jsonb_object_keys(params -> 'fields') key)
-     from wall_events where wall_id = pg_temp.w('a') and kind = 'print_order_set'),
-  'print_expected_on,print_order_no', 'and in the history of step 6');
-select wall_print_order_set(pg_temp.w('a'), '{"print_order_no": "1730", "print_expected_on": "2026-12-16"}');
-select is(
-  (select count(*) from wall_events where wall_id = pg_temp.w('a') and kind = 'print_order_set'),
-  1::bigint, 'saying the same again leaves no second line');
-select throws_ok(
-  $$ select wall_print_order_set(pg_temp.w('a'), '{"print_colour": "red"}') $$,
-  '23514', null, 'an unknown field is refused');
-select throws_ok(
-  $$ select wall_print_order_set(pg_temp.w('a'), '{"print_expected_on": "next Wednesday"}') $$,
-  '23514', null, 'and a day that is not one');
-select wall_step_people_set(pg_temp.w('a'), 6, array['c0000000-0000-0000-0000-000000000001']::uuid[]);
-reset role;
-select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
-select lives_ok(
-  $$ select wall_print_order_set(pg_temp.w('a'), '{"print_expected_on": "2026-12-18"}') $$,
-  'somebody with step 6 corrects the day');
-reset role;
-
 -- Step 6 is not completed without it.
 select tests.authenticate_as('gabriela.sousa@gmxgroup.com', 'gmx-us');
 select throws_ok(
   $$ select wall_step_action(pg_temp.w('b'), 6, 'complete') $$,
   '23514', null, 'step 6 is not completed with no print order said');
-select wall_print_order_set(pg_temp.w('b'), '{"print_order_no": "1731"}');
+insert into _w values ('o', wall_order_save(pg_temp.w('b'), null, '{"kind": "metal", "sent_on": "2026-12-10", "quote_no": "1731"}'));
 select throws_ok(
   $$ select wall_step_action(pg_temp.w('b'), 6, 'complete') $$,
   '23514', null, 'nor with its number alone');
-select wall_print_order_set(pg_temp.w('b'), '{"print_expected_on": "2026-12-17"}');
+select wall_order_save(pg_temp.w('b'), pg_temp.w('o'), '{"ready_on": "2026-12-17"}');
 select lives_ok(
   $$ select wall_step_action(pg_temp.w('b'), 6, 'complete') $$,
   'with the number and the day, it is');
 select is(pg_temp.status(pg_temp.w('b'), 7), 'in_progress', 'and Production starts');
--- Once the step is completed the order is corrected, never emptied: that
+-- Once the step is completed the quote is corrected, never emptied: that
 -- would be the way round the rule.
 select throws_ok(
-  $$ select wall_print_order_set(pg_temp.w('b'), '{"print_order_no": ""}') $$,
+  $$ select wall_order_save(pg_temp.w('b'), pg_temp.w('o'), '{"quote_no": ""}') $$,
   '23514', null, 'the number of a completed step 6 is not emptied');
 select throws_ok(
-  $$ select wall_print_order_set(pg_temp.w('b'), '{"print_expected_on": null}') $$,
+  $$ select wall_order_save(pg_temp.w('b'), pg_temp.w('o'), '{"ready_on": null}') $$,
   '23514', null, 'nor its day');
 select lives_ok(
-  $$ select wall_print_order_set(pg_temp.w('b'), '{"print_order_no": "1731-B"}') $$,
+  $$ select wall_order_save(pg_temp.w('b'), pg_temp.w('o'), '{"quote_no": "1731-B"}') $$,
   'but corrected, when the print shop renumbers it');
-select wall_print_order_set(pg_temp.w('b'), '{"print_order_no": "1731"}');
 select lives_ok(
   $$ select wall_step_action(pg_temp.w('c'), 6, 'skip', 'This wall has no signage') $$,
   'a project with no signage still skips step 6, with no print order');
-select is(
-  (select array[d ->> 'print_order_no', d ->> 'print_expected_on']
-     from (select wall_detail(pg_temp.w('b')) -> 'wall' as d) x),
-  array['1731', '2026-12-17'], 'the page reads the print order');
-
 -- The order's own document has a drawer on step 6.
 select is(private.wall_file_step_key('print_order'), 'signage', 'the print order''s document belongs to step 6');
 select throws_ok(
@@ -245,8 +204,8 @@ select throws_ok(
   $$ select wall_signage_save(pg_temp.w('b'), null, '{}') $$,
   '23514', null, 'so are the sign pieces');
 select throws_ok(
-  $$ select wall_print_order_set(pg_temp.w('b'), '{"print_order_no": "9"}') $$,
-  '23514', null, 'the print order');
+  $$ select wall_order_save(pg_temp.w('b'), pg_temp.w('o'), '{"quote_no": "9"}') $$,
+  '23514', null, 'the print orders');
 select throws_ok(
   $$ select wall_production_note(pg_temp.w('b'), 'too late') $$,
   '23514', null, 'Production''s note');
@@ -293,7 +252,7 @@ select is(
   (select completed_at from walls where id = pg_temp.w('e')), null,
   'reopening a step un-finishes the project, as it always did');
 
-select ok(not has_function_privilege('anon', 'public.wall_print_order_set(uuid, jsonb)', 'execute')
+select ok(not has_function_privilege('anon', 'public.wall_order_save(uuid, uuid, jsonb)', 'execute')
       and not has_function_privilege('anon', 'public.wall_production_note(uuid, text)', 'execute'),
   'nobody signed out says a print order or a note');
 

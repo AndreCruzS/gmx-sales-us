@@ -17,7 +17,7 @@
 //
 // A WORD BEFORE COMPLETING: a step that lacks what it usually has (usual.ts)
 // asks first, naming what is missing, and lets the person go on. Only two
-// things block: step 6's print order and a rendering to send.
+// things block: step 6's print orders and a rendering to send.
 
 import { useState, type ReactNode } from "react";
 import { nothingToSend, waitingRound } from "@/lib/walls/approval";
@@ -33,7 +33,7 @@ import { nameList, personName } from "@/lib/walls/events";
 import { daysLabel, shortDate } from "@/lib/walls/format";
 import { closingAct, deadlineStanding, nextToStart, stepActions } from "@/lib/walls/logic";
 import type { WallDetail, WallInfo, WallStep, WallStepDef } from "@/lib/walls/types";
-import { printOrderMissing } from "@/lib/walls/steps";
+import { ordersMissing } from "@/lib/walls/orders";
 import { missingSentence, missingUsual } from "@/lib/walls/usual";
 import { changesSentence, startSentence, turnAudience, turnSentence, withIds } from "@/lib/walls/with";
 import { useWallShell } from "./wall-context";
@@ -105,13 +105,13 @@ export function WallStepPanel({
   // Starting THIS step out of turn tells its own people.
   const startSays = startSentence(turnAudience(step, def, people, me), people);
 
-  // How this step is closed, and the two rules that block it: step 6 says its
-  // print order first; nothing is sent, or answered, without a rendering.
+  // How this step is closed, and the two rules that block it: step 6 has
+  // every print order quoted; nothing is sent, or answered, without a rendering.
   const act = closingAct(def, steps, defs);
   const hasRendering = nothingToSend(detail.files) === null;
   const blocked =
     def.key === "signage"
-      ? printOrderMissing(wall)
+      ? ordersMissing(wall.code, detail.orders ?? [])
       : act === "send"
         ? nothingToSend(detail.files)
         : act === "answer" && !waitingRound(detail.rounds ?? []) && !hasRendering
