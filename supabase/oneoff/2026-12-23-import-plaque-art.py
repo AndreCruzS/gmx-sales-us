@@ -78,6 +78,8 @@ def printed(page):
             after = lines[i + 1] if i + 1 < len(lines) and ":" not in lines[i + 1] else ""
             said[m.group(1).lower()] = [m.group(2), (m.group(2) + " " + after).strip()]
     wood = [BY_SPECIES[norm(l)] for l in lines if norm(l) in BY_SPECIES]
+    if not wood and any(norm(l) == "species" for l in lines):
+        return "no wood"
     if "profile" not in said or len(set(wood)) != 1:
         return None
     return wood[0], said["profile"], said.get("color", ["None"]), said.get("texture", ["None"])
@@ -92,6 +94,7 @@ def name_key(name):
     """A file's name as four words, with the slips Marketing's names are known to carry."""
     base = re.sub(r"\.pdf$", "", os.path.basename(name), flags=re.I)
     base = re.sub(r"\s*\(\d+\)$", "", base).replace("Flluteline", "Fluteline")
+    base = re.sub(r"(Profile #5) ([35])4(?=_)", r"\1 \2-4", base)  # "#5 34" is 3/4, "#5 54" is 5/4
     parts = base.split("_")
     if len(parts) != 4:
         return None
@@ -132,6 +135,8 @@ def read(name, data):
     said = printed(doc[0])
     if said is None:
         return None, "its words could not be read"
+    if said == "no wood":
+        return None, "it is printed with no species: the art has to be corrected"
     species, profile, color, texture = said
     ref = SPECIES[species]
     p, c, t = choose(profile, ref["profiles"]), choose(color, ref["coatings"]), choose(texture, TEXTURES)
