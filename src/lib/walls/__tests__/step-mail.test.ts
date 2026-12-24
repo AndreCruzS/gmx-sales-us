@@ -4,17 +4,22 @@ import {
   changesOwed,
   givenMail,
   ownerOwed,
-  printOrderHanded,
+  ordersHanded,
   quietReason,
   renderingsHanded,
   turnMail,
   turnOwed,
   whatStarted,
 } from "../step-mail";
-import type { WallEvent, WallInfo, WallStepDef } from "../types";
+import type { WallEvent, WallInfo, WallOrder, WallStepDef } from "../types";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+
+const order = (over: Partial<WallOrder>): WallOrder => ({
+  id: "o", order_no: 1, kind: "metal", name: null, pieces: null, sent_on: null, quote_no: null, ready_on: null,
+  arrived_on: null, price: null, items: [], created_by: null, created_at: "2026-12-24T12:00:00Z", ...over,
+});
 
 const wall = (over: Partial<WallInfo> = {}): WallInfo =>
   ({
@@ -191,15 +196,20 @@ describe("turnMail: what the step before handed over (9 Dec)", () => {
     expect(m.text).toContain("From Plaques & Signage\nPrint order: 1730\nExpected delivery: 16 Dec 2026");
     expect(m.html).toContain("1730");
   });
-  it("printOrderHanded is those two rows, or nothing when neither was said", () => {
-    expect(printOrderHanded({ print_order_no: "1730", print_expected_on: "2026-12-16" })).toEqual({
+  it("ordersHanded is a row an order, with no price anywhere, or nothing when there is none", () => {
+    const handed = ordersHanded("DW-007", [
+      order({ order_no: 1, kind: "metal", sent_on: "2026-12-10", quote_no: "14316", ready_on: "2026-12-18", price: 145.52 }),
+      order({ order_no: 2, kind: "black", name: "The missing three", sent_on: "2026-12-14" }),
+    ]);
+    expect(handed).toEqual({
       heading: "From Plaques & Signage",
       rows: [
-        { label: "Print order", value: "1730", data: true },
-        { label: "Expected delivery", value: "16 Dec 2026", data: true },
+        { label: "DW-007-1 · Metal plaques", value: "Quote 14316, ready 18 Dec 2026", data: true },
+        { label: "DW-007-2 · The missing three", value: "Sent 14 Dec 2026, awaiting the quote", data: true },
       ],
     });
-    expect(printOrderHanded({ print_order_no: null, print_expected_on: null })).toBeNull();
+    expect(JSON.stringify(handed)).not.toContain("145");
+    expect(ordersHanded("DW-007", [])).toBeNull();
   });
 });
 

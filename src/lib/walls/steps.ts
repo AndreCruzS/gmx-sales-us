@@ -21,19 +21,6 @@ export function lockedFor(wall: Pick<WallInfo, "archived_at" | "completed_at">, 
   return !!wall.completed_at && key !== "installation";
 }
 
-/**
- * What step 6 still needs before it can be completed, as the sentence the page
- * shows — the one rule that blocks a completion (wall_step_action refuses the
- * same). Null once the print order's number and its expected delivery are said.
- */
-export function printOrderMissing(wall: Pick<WallInfo, "print_order_no" | "print_expected_on">): string | null {
-  const no = !wall.print_order_no?.trim();
-  const day = !wall.print_expected_on;
-  if (!no && !day) return null;
-  const what = no && day ? "its number and its expected delivery" : no ? "its number" : "its expected delivery";
-  return `Say the print order first: ${what}.`;
-}
-
 /** The step's team, the module's admins and whoever is with the step, while the step's things are open. The database decides again. */
 export function canWriteStep(
   access: WallAccess,

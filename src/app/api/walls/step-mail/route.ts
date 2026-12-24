@@ -8,7 +8,7 @@ import {
   changesOwed,
   givenMail,
   ownerOwed,
-  printOrderHanded,
+  ordersHanded,
   quietReason,
   renderingsHanded,
   turnMail,
@@ -209,11 +209,11 @@ export async function POST(req: Request) {
             because: whatStarted(events, started!, defs, people),
             toTeam,
             link,
-            // Production is handed the print order: the number it asks the print
+            // Production is handed the print orders: the numbers it asks the print
             // shop by. Dealer Approval is handed the round: what was sent.
             handed:
               def!.key === "production"
-                ? printOrderHanded(detail.wall)
+                ? ordersHanded(detail.wall.code, detail.orders ?? [])
                 : def!.key === "approval"
                   ? renderingsHanded(waitingRound(detail.rounds ?? []))
                   : null,

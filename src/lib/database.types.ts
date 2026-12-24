@@ -11623,8 +11623,20 @@ export type Database = {
         }
         Returns: undefined
       }
-      wall_print_order_set: {
-        Args: { p_patch: Json; p_wall_id: string }
+      wall_orders_make: {
+        Args: { p_wall_id: string }
+        Returns: number
+      }
+      wall_order_save: {
+        Args: { p_order_id: string | null; p_patch: Json; p_wall_id: string }
+        Returns: string
+      }
+      wall_order_arrived: {
+        Args: { p_on: string | null; p_order_id: string }
+        Returns: undefined
+      }
+      wall_order_remove: {
+        Args: { p_order_id: string }
         Returns: undefined
       }
       wall_production_note: {

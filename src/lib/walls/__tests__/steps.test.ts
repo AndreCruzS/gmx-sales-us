@@ -4,7 +4,6 @@ import {
   addedSince,
   canWriteStep,
   lockedFor,
-  printOrderMissing,
   renderingStatusLabel,
 } from "../steps";
 import type { WallAccess, WallFile, WallStepDef } from "../types";
@@ -121,22 +120,5 @@ describe("a finished project is open for Installation alone (9 Dec)", () => {
     expect(canWriteStep(access({ admin: true }), defs, "installation", done)).toBe(true);
     expect(canWriteStep(access({ teamIds: ["t-inst"] }), defs, "installation", done)).toBe(true);
     expect(canWriteStep(access({ teamIds: ["t-design"] }), defs, "installation", done)).toBe(false);
-  });
-});
-
-describe("printOrderMissing — what step 6 still needs before it can be completed", () => {
-  it("names what is missing", () => {
-    expect(printOrderMissing({ print_order_no: null, print_expected_on: null })).toBe(
-      "Say the print order first: its number and its expected delivery.",
-    );
-    expect(printOrderMissing({ print_order_no: "1730", print_expected_on: null })).toBe(
-      "Say the print order first: its expected delivery.",
-    );
-    expect(printOrderMissing({ print_order_no: " ", print_expected_on: "2026-12-16" })).toBe(
-      "Say the print order first: its number.",
-    );
-  });
-  it("is nothing once both are said", () => {
-    expect(printOrderMissing({ print_order_no: "1730", print_expected_on: "2026-12-16" })).toBeNull();
   });
 });

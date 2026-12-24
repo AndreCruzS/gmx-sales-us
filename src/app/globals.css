@@ -9878,6 +9878,126 @@ textarea.pkd-select {
 .dw-contact-head {
   grid-column: 1 / -1;
 }
+/* THE PRINT ORDERS (24 Dec). One ruled block an order: its code, what it is
+   of, where it stands; under it what was said of it and what is in it. */
+.dw-ords {
+  gap: 12px;
+}
+.dw-ord {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--sand);
+}
+.dw-ord-new {
+  padding: 14px;
+  border-top: 0;
+  background: var(--wash);
+}
+.dw-ord-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.dw-ord-head h4 {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.dw-ord-code,
+.dw-ord-n {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+}
+.dw-ord-code {
+  margin-right: 8px;
+}
+.dw-ord-count {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.dw-ord-state {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+/* What is waited for is marked; the rest are plain words. */
+.dw-ord-state[data-state="awaiting"] {
+  padding: 2px 8px;
+  background: var(--warn-tint);
+}
+.dw-ord-state[data-state="draft"] {
+  font-weight: 400;
+  color: var(--muted);
+}
+.dw-ord .dw-chk-acts {
+  margin-top: 0;
+}
+.dw-ord .dw-chk-acts .dw-upload-btn {
+  margin-top: 0;
+}
+.dw-ord-in summary {
+  width: fit-content;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.dw-ord-in ul,
+.dw-ord-picks {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.dw-ord-in li,
+.dw-ord-picks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--sand);
+}
+.dw-ord-pic {
+  flex: none;
+  width: 56px;
+}
+.dw-ord-in img {
+  display: block;
+  width: 56px;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--sand);
+  background: #fff;
+}
+.dw-ord-n {
+  min-width: 22px;
+  text-align: right;
+}
+.dw-ord-picks label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.dw-ord-picks input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}
+.dw-ord-qty {
+  flex: none;
+  width: 84px;
+}
 /* A button under a step's own lines keeps its own width (it stretched across
    the whole column on the take-off: "Add a line" was a bar). */
 .dw-own > .dw-upload-btn {

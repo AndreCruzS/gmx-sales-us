@@ -68,9 +68,6 @@ export interface WallInfo {
   target_deadline: string | null;
   next_action: string | null;
   display_type: string | null;
-  /** Step 6: the print shop's own order number and the day it promised the pieces. */
-  print_order_no: string | null;
-  print_expected_on: string | null;
   /** The sign checklist is signed and locked: when the last signature was given, and whose it was. */
   signs_locked_at?: string | null;
   signs_locked_by?: string | null;
@@ -307,6 +304,31 @@ export interface WallRound {
   answered_name?: string | null;
 }
 
+export type WallOrderKind = "metal" | "black" | "other";
+
+/** One order to the printer (orders.ts). */
+export interface WallOrder {
+  id: string;
+  /** Its number in the project: 1 is DW-007-1. */
+  order_no: number;
+  kind: WallOrderKind;
+  /** A word on what it is, when its kind does not say it. */
+  name: string | null;
+  /** How many pieces, for an order that lists none of the checklist's. */
+  pieces: number | null;
+  sent_on: string | null;
+  /** The print shop's own number for it. */
+  quote_no: string | null;
+  ready_on: string | null;
+  arrived_on: string | null;
+  /** Null for who may not see it, as when nobody said it (WallDetail.sees_price). */
+  price: number | null;
+  /** The sign pieces it is for, and how many of each. */
+  items: { id: string; quantity: number }[];
+  created_by: string | null;
+  created_at: string;
+}
+
 export interface WallDetail {
   wall: WallInfo;
   steps: WallStep[];
@@ -326,6 +348,10 @@ export interface WallDetail {
   delivery: WallDelivery | null;
   /** Step 6: the wall's sign pieces, in order. */
   signage: WallSignageItem[];
+  /** Step 6: the orders to the printer, in order. */
+  orders?: WallOrder[];
+  /** May the reader see what the orders cost? Step 6's people and the admins. */
+  sees_price?: boolean;
 }
 
 export interface WallStepDef {
