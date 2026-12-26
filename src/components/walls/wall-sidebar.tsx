@@ -6,13 +6,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { seesOrders } from "@/lib/walls/order-list";
 import { useWallShellMaybe } from "./wall-context";
 
-export function wallSections(pathname: string) {
+/** `orders`: the person sees the print orders (order-list.ts, seesOrders). */
+export function wallSections(pathname: string, orders = false) {
   const priority = pathname.startsWith("/walls/priority");
+  const onOrders = pathname.startsWith("/walls/orders");
   return [
-    { href: "/walls", label: "Projects", active: !priority },
+    { href: "/walls", label: "Projects", active: !priority && !onOrders },
     { href: "/walls/priority", label: "Priority", active: priority },
+    ...(orders ? [{ href: "/walls/orders", label: "Print orders", active: onOrders }] : []),
   ];
 }
 
@@ -28,7 +32,7 @@ export function WallSidebar() {
     <aside className="dw-side" aria-label="Display Walls">
       <p className="dw-eyebrow">Display Walls</p>
       <nav className="dw-side-nav">
-        {wallSections(pathname).map((s) => (
+        {wallSections(pathname, !!shell && seesOrders(shell.access, shell.defs)).map((s) => (
           <Link
             key={s.href}
             href={s.href}
@@ -37,7 +41,7 @@ export function WallSidebar() {
             aria-current={s.active ? "page" : undefined}
           >
             {s.label}
-            {counts[s.href] !== null && <span className="dw-side-count">{counts[s.href]}</span>}
+            {counts[s.href] != null && <span className="dw-side-count">{counts[s.href]}</span>}
           </Link>
         ))}
       </nav>

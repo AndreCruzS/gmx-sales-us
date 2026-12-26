@@ -206,7 +206,9 @@ export function WallProject({ id }: { id: string }) {
     steps.find((s) => s.status === "pending")?.step_no ??
     steps[steps.length - 1]?.step_no ??
     1;
-  const selected = picked ?? current;
+  // The list of print orders opens a project on step 6 ("?step=signage").
+  const asked = defs.find((d) => d.key === params.get("step"))?.step_no;
+  const selected = picked ?? asked ?? current;
   const step = steps.find((s) => s.step_no === selected);
   const def = defs.find((d) => d.step_no === selected);
   // The step's own notes; a surface's site notes are shown with the surface.

@@ -27,6 +27,7 @@ import {
   unsigned,
 } from "./files";
 import { makeCopies } from "./image";
+import { type OrderRow, type RawOrder, toOrderRows } from "./order-list";
 import { isPdf, loadPdfjs, makePdfCopies } from "./pdf";
 import type { PlaqueArt } from "./plaque-order";
 import type { QuoteReading } from "./quote-schema";
@@ -428,6 +429,21 @@ export async function orderArrived(orderId: string, on: string | null): Promise<
 
 export async function removeOrder(orderId: string): Promise<void> {
   must(await db().rpc("wall_order_remove", { p_order_id: orderId }));
+}
+
+/** Every order whose price I may see, named by its project: the database answers nobody else's. */
+export async function fetchOrders(board: readonly WallBoardRow[]): Promise<OrderRow[]> {
+  const raw = await fetchAllPages<RawOrder>(
+    (from, to) =>
+      db()
+        .from("wall_orders" as never)
+        .select(
+          "id, wall_id, order_no, kind, name, pieces, sent_on, quote_no, ready_on, arrived_on, price, quote:wall_quotes(storage_path, file_name), items:wall_order_items(item_id, quantity, item:wall_signage_items(quantity))" as never,
+        )
+        .order("id")
+        .range(from, to) as unknown as PromiseLike<{ data: RawOrder[] | null; error: { message: string } | null }>,
+  );
+  return toOrderRows(raw, board);
 }
 
 // ── The printer's quote ──────────────────────────────────────────────────────
