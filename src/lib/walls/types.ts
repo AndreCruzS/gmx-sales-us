@@ -323,6 +323,8 @@ export interface WallOrder {
   arrived_on: string | null;
   /** Null for who may not see it, as when nobody said it (WallDetail.sees_price). */
   price: number | null;
+  /** The quote's PDF; absent for who may not see a price, as when there is none. */
+  quote?: { path: string; file_name: string };
   /** The sign pieces it is for, and how many of each. */
   items: { id: string; quantity: number }[];
   created_by: string | null;
