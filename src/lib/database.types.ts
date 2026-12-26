@@ -11639,6 +11639,17 @@ export type Database = {
         Args: { p_order_id: string }
         Returns: undefined
       }
+      wall_quote_save: {
+        Args: {
+          p_file_name: string
+          p_orders: Json
+          p_path: string
+          p_quote_no: string
+          p_ready_on: string | null
+          p_wall_id: string
+        }
+        Returns: string
+      }
       wall_production_note: {
         Args: { p_note: string; p_wall_id: string }
         Returns: undefined

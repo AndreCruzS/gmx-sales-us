@@ -9,7 +9,7 @@
 // the day it is ready make it quoted; "It arrived" marks its pieces arrived.
 // The rules are the database's; the price is handed only to who may see it.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { makeOrders, orderArrived, removeOrder, saveOrder, type OrderPatch } from "@/lib/walls/data";
 import { fullDate } from "@/lib/walls/format";
 import { localDay } from "@/lib/walls/logic";
@@ -38,6 +38,7 @@ import type { WallInfo, WallOrder, WallOrderKind, WallSignageItem } from "@/lib/
 import { usePlaqueArt } from "./use-plaque-art";
 import { useWallShell } from "./wall-context";
 import { PlaquesPdf } from "./wall-plaque-order";
+import { openQuote, QuotePanel } from "./wall-quote";
 
 type Pick = { id: string; quantity: number };
 
@@ -131,6 +132,10 @@ export function WallOrders({
   const [making, setMaking] = useState<{ kind: WallOrderKind | null; name: string; pieces: string; picked: Pick[] } | null>(
     null,
   );
+  /** The quote being read or checked: its PDF, and the order it was dropped on. */
+  const [quoting, setQuoting] = useState<{ orderId: string; file: File } | null>(null);
+  const quoteInput = useRef<HTMLInputElement>(null);
+  const quoteFor = useRef<string | null>(null);
   const { art, urls } = usePlaqueArt(items);
   const busy = pending > 0;
   const canWrite = canWriteStep(access, defs, "signage", wall);
@@ -317,6 +322,31 @@ export function WallOrders({
     </dl>
   );
 
+  function pickQuote(o: WallOrder) {
+    quoteFor.current = o.id;
+    quoteInput.current?.click();
+  }
+  const openPdf = (path: string) => {
+    setError(null);
+    openQuote(path).catch((e: unknown) => setError(e instanceof Error ? e.message : "The quote could not be opened"));
+  };
+  /** Its PDF, for who sees prices; whoever writes the step puts one or another. */
+  const quoteActs = (o: WallOrder) =>
+    seesPrice && (
+      <>
+        {o.quote && (
+          <button type="button" className="dw-link" onClick={() => openPdf(o.quote!.path)}>
+            Open the quote
+          </button>
+        )}
+        {canWrite && (
+          <button type="button" className="dw-link" disabled={busy || !!quoting} onClick={() => pickQuote(o)}>
+            {o.quote ? "Replace the PDF" : "Add the quote\u2019s PDF"}
+          </button>
+        )}
+      </>
+    );
+
   const acts = (o: WallOrder) => {
     const state = orderState(o);
     const code = orderCode(wall.code, o);
@@ -367,21 +397,32 @@ export function WallOrders({
     }
     if (state === "arrived") {
       return (
-        <button type="button" className="dw-link" disabled={busy} onClick={() => void run(() => orderArrived(o.id, null))}>
-          Not arrived after all
-        </button>
+        <>
+          {quoteActs(o)}
+          <button type="button" className="dw-link" disabled={busy} onClick={() => void run(() => orderArrived(o.id, null))}>
+            Not arrived after all
+          </button>
+        </>
       );
     }
+    // What the order waits for is the button; the other is a link beside it.
+    const waitsQuote = state === "awaiting" && seesPrice && !o.quote;
     return (
       <>
+        {waitsQuote ? (
+          <button type="button" className="dw-upload-btn" disabled={busy || !!quoting} onClick={() => pickQuote(o)}>
+            Add the quote&rsquo;s PDF
+          </button>
+        ) : null}
         <button
           type="button"
-          className="dw-upload-btn"
+          className={waitsQuote ? "dw-link" : "dw-upload-btn"}
           disabled={busy}
           onClick={() => void run(() => orderArrived(o.id, localDay(new Date())))}
         >
           It arrived
         </button>
+        {!waitsQuote && quoteActs(o)}
         {state === "awaiting" && !o.quote_no && !o.ready_on && o.price === null && (
           <button type="button" className="dw-link" disabled={busy} onClick={() => void save(o, { sent_on: null })}>
             Not sent after all
@@ -403,6 +444,19 @@ export function WallOrders({
         </p>
       )}
 
+      <input
+        ref={quoteInput}
+        type="file"
+        accept="application/pdf,.pdf"
+        hidden
+        aria-label="The quote’s PDF"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file && quoteFor.current) setQuoting({ orderId: quoteFor.current, file });
+        }}
+      />
+
       {orders.map((o) => {
         const state = orderState(o);
         const inside = itemsOfOrder(o, items);
@@ -419,7 +473,21 @@ export function WallOrders({
               </span>
             </header>
             {o.name && <p className="dw-own-line">{o.name}</p>}
-            {o.sent_on && (canWrite ? fields(o) : facts(o))}
+            {quoting?.orderId === o.id && (
+              <QuotePanel
+                key={`${quoting.file.name}-${quoting.file.lastModified}`}
+                wall={wall}
+                order={o}
+                orders={orders}
+                file={quoting.file}
+                onClose={() => setQuoting(null)}
+                onSaved={async () => {
+                  await onChanged().catch(() => undefined);
+                  setQuoting(null);
+                }}
+              />
+            )}
+            {o.sent_on && quoting?.orderId !== o.id && (canWrite ? fields(o) : facts(o))}
             {picking?.id === o.id ? (
               <div>
                 <PiecePicker
@@ -452,7 +520,8 @@ export function WallOrders({
                 {inside.some(isPlaque) && (signed || o.sent_on) && (
                   <PlaquesPdf plaques={inside.filter(isPlaque)} fileOf={orderCode(wall.code, o)} account={wall.account_name} />
                 )}
-                {canWrite && <div className="dw-chk-acts">{acts(o)}</div>}
+                {canWrite && quoting?.orderId !== o.id && <div className="dw-chk-acts">{acts(o)}</div>}
+                {!canWrite && seesPrice && o.quote && <div className="dw-chk-acts">{quoteActs(o)}</div>}
               </>
             )}
           </article>
@@ -557,8 +626,8 @@ export function WallOrders({
       )}
       {canWrite && seesPrice && orders.some((o) => o.sent_on) && (
         <p className="t-hint">
-          The price is seen only by this step&rsquo;s people and the admins. A quote left in the Print order drawer is seen by
-          everybody in the project.
+          The price and the quote&rsquo;s PDF are seen only by this step&rsquo;s people and the admins. Add the PDF on its
+          order: what is in the Print order drawer is seen by everybody in the project.
         </p>
       )}
       {error && (

@@ -29,6 +29,7 @@ import {
 import { makeCopies } from "./image";
 import { isPdf, loadPdfjs, makePdfCopies } from "./pdf";
 import type { PlaqueArt } from "./plaque-order";
+import type { QuoteReading } from "./quote-schema";
 import type { PageText, ReadSign } from "./takeoff-read";
 import { makeVideoCopies } from "./video";
 import type { InviteOutcome } from "./invite-link";
@@ -89,7 +90,12 @@ export async function fetchBoard(includeArchived = false): Promise<WallBoardRow[
 }
 
 export async function fetchDetail(id: string): Promise<WallDetail | null> {
-  return (must(await db().rpc("wall_detail", { p_wall_id: id })) as WallDetail | null) ?? null;
+  const detail = (must(await db().rpc("wall_detail", { p_wall_id: id })) as WallDetail | null) ?? null;
+  if (detail?.sees_price && detail.orders?.some((o) => o.quote_no || o.ready_on || o.price !== null)) {
+    const quotes = await fetchQuotes(id);
+    detail.orders = detail.orders.map((o) => (quotes[o.id] ? { ...o, quote: quotes[o.id] } : o));
+  }
+  return detail;
 }
 
 export async function fetchPeople(): Promise<WallPerson[]> {
@@ -424,6 +430,71 @@ export async function removeOrder(orderId: string): Promise<void> {
   must(await db().rpc("wall_order_remove", { p_order_id: orderId }));
 }
 
+// ── The printer's quote ──────────────────────────────────────────────────────
+// Its PDF shows a price, so it is in a bucket and a table of its own, answered
+// only to step 6's people and the admins. wall_detail does not speak of it.
+
+const QUOTES = "wall-quotes";
+export const MAX_QUOTE_BYTES = 10 * 1024 * 1024;
+
+/** The PDF of each order that has one, by the order's id. */
+async function fetchQuotes(wallId: string): Promise<Record<string, { path: string; file_name: string }>> {
+  const rows = must(
+    await db()
+      .from("wall_orders" as never)
+      .select("id, quote:wall_quotes(storage_path, file_name)" as never)
+      .eq("wall_id", wallId)
+      .not("quote_id", "is", null),
+  ) as unknown as { id: string; quote: { storage_path: string; file_name: string } | null }[];
+  return Object.fromEntries(
+    rows.flatMap((r) => (r.quote ? [[r.id, { path: r.quote.storage_path, file_name: r.quote.file_name }]] : [])),
+  );
+}
+
+/** The PDF goes to its private place. Nothing points at it until it is saved. */
+export async function putQuote(orgId: string, wallId: string, file: File): Promise<string> {
+  if (!isPdf(contentTypeOf(file.name, file.type))) throw new Error("The quote is a PDF");
+  if (file.size === 0) throw new Error("That file is empty");
+  if (file.size > MAX_QUOTE_BYTES) throw new Error("That PDF is over 10 MB");
+  const path = `${orgId}/${wallId}/${crypto.randomUUID()}.pdf`;
+  const { error } = await db().storage.from(QUOTES).upload(path, file, { contentType: "application/pdf", upsert: false });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+/** What the PDF prints, as the model copied it. */
+export async function readQuote(path: string): Promise<QuoteReading> {
+  return (await postJson<{ reading: QuoteReading }>("/api/walls/quote-read", { path })).reading;
+}
+
+/** The PDF, its number and its day on every order it covers, each with its own price: all of it or nothing. */
+export async function saveQuote(
+  wallId: string,
+  q: { path: string; fileName: string; number: string; readyOn: string | null; orders: { id: string; price: string | null }[] },
+): Promise<void> {
+  must(
+    await db().rpc("wall_quote_save", {
+      p_wall_id: wallId,
+      p_path: q.path,
+      p_file_name: q.fileName,
+      p_quote_no: q.number,
+      p_ready_on: q.readyOn,
+      p_orders: q.orders as Json,
+    }),
+  );
+}
+
+/** A PDF that was not saved after all. A failure leaves one nothing points at. */
+export async function dropQuote(path: string): Promise<void> {
+  await db().storage.from(QUOTES).remove([path]);
+}
+
+export async function quoteUrl(path: string): Promise<string> {
+  const { data, error } = await db().storage.from(QUOTES).createSignedUrl(path, HOUR);
+  if (error || !data) throw new Error(error?.message ?? "The quote could not be opened");
+  return data.signedUrl;
+}
+
 /** Installation: the day, the crew, either or both. */
 export async function setInstallation(
   wallId: string,
@@ -741,14 +812,27 @@ export async function moveWallFile(fileId: string, kind: WallFileKind): Promise<
   must(await db().rpc("wall_file_move", { p_file_id: fileId, p_kind: kind }));
 }
 
+/** Every quote PDF of a project, the replaced ones too: its objects are under the project's own prefix. */
+async function quotePaths(wallId: string): Promise<string[]> {
+  const wall = must(await db().from("walls").select("org_id" as never).eq("id", wallId).maybeSingle()) as {
+    org_id: string;
+  } | null;
+  if (!wall) return [];
+  const prefix = `${wall.org_id}/${wallId}`;
+  const { data } = await db().storage.from(QUOTES).list(prefix, { limit: 1000 });
+  return (data ?? []).map((o) => `${prefix}/${o.name}`);
+}
+
 /**
  * Deletes the project for good, by its code as the admin typed it. Its
  * objects leave the bucket after its rows; one that stays behind is an orphan
  * nothing points at, and the database kept its path.
  */
 export async function deleteWall(wallId: string, code: string): Promise<void> {
+  const quotes = await quotePaths(wallId).catch(() => []);
   const paths = must(await db().rpc("wall_delete", { p_wall_id: wallId, p_code: code })) as string[];
   await dropObjects(paths).catch(() => undefined);
+  if (quotes.length) await db().storage.from(QUOTES).remove(quotes).catch(() => undefined);
 }
 
 // ── Folders in a drawer ──────────────────────────────────────────────────────
