@@ -13,10 +13,12 @@
 import type { ReactNode } from "react";
 import { DealerRow } from "@/components/openings/dealer-row";
 import { DealerStages } from "@/components/openings/dealer-stages";
+import { NextMoves } from "@/components/openings/next-moves";
 import { OpeningCard } from "@/components/openings/opening-card";
 import { StagePlays } from "@/components/openings/stage-plays";
 import type { DealerRowData } from "@/lib/openings/dealer-list";
 import type { ItemHelp } from "@/lib/openings/help";
+import { movesOf } from "@/lib/openings/next-moves";
 import { ordersToGo, playsOf, type PlayFacts } from "@/lib/openings/plays";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 import { cardsOf } from "@/lib/openings/view";
@@ -27,6 +29,8 @@ const NOW = new Date("2027-01-13T17:00:00Z");
 const TODAY = "2027-01-13";
 const NO_FACTS: PlayFacts = {
   lastVisit: null,
+  lastContact: null,
+  lastBuilder: null,
   lastQuote: null,
   lastSample: null,
   visits: 0,
@@ -360,6 +364,13 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
             <strong>In Retain</strong> the app learns how often the dealer orders, and tells you when an order is missing.
           </li>
         </ul>
+        <h3>What to do next</h3>
+        <p>
+          Under every dealer are the things its stage asks for, side by side. The first one is marked <strong>Do this next</strong>. It goes by what was recorded there, by you or by the office. When something is booked ahead, that comes first and nothing is marked. Swipe, or press the arrows, to see the rest.
+        </p>
+        <Shot caption="In Develop, never more than two weeks without a contact.">
+          <NextMoves stage="Develop" moves={movesOf(DEVELOPMENT, { ...DEVELOPMENT.facts, lastContact: DEVELOPMENT.facts.lastVisit }, { all: 0, late: 0 }, NOW)} booked={[]} today={TODAY} onAct={nothing} />
+        </Shot>
         <p className="help-note">What you record is what counts. A visit nobody wrote down does not show here.</p>
       </section>
 

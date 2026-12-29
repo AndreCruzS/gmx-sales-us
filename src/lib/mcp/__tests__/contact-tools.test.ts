@@ -66,7 +66,7 @@ describe("get_account without an opening", () => {
     const acc = { id: ID, name: "Acme", account_type: "DEALER", city: null, state: null, updated_at: "t" };
     const db = {
       from: (t: string) => (t === "accounts" ? chain({ data: acc, error: null }) : chain({ data: [], error: null })),
-      rpc: vi.fn(async () => rpc),
+      rpc: vi.fn((fn: string) => (fn === "account_history" ? chain({ data: [], error: null }) : Promise.resolve(rpc))),
     };
     return { db, me: {}, via: "agent", sessionId: "s" } as unknown as AgentContext;
   }
@@ -74,12 +74,12 @@ describe("get_account without an opening", () => {
 
   it("prints no opening section on null", async () => {
     const r = await getAccount(ctxFor({ data: null, error: null }), { id: ID });
-    expect(text(r as never)).not.toMatch(/Opening:|Opened on/);
+    expect(text(r as never)).not.toMatch(/Connect:|Connect done on/);
     expect(text(r as never)).toContain("Acme");
   });
   it("prints no opening section on 42501, and does not fail", async () => {
     const r = await getAccount(ctxFor({ data: null, error: { code: "42501" } }), { id: ID });
-    expect(text(r as never)).not.toMatch(/Opening:|Opened on/);
+    expect(text(r as never)).not.toMatch(/Connect:|Connect done on/);
     expect(text(r as never)).toContain("Acme");
   });
 });
@@ -108,7 +108,7 @@ describe("get_account with an opening", () => {
         t === "accounts"
           ? chain({ data: acc, error: null })
           : chain({ data: t === "next_actions" ? tasks : [], error: null }),
-      rpc: vi.fn(async () => rpc),
+      rpc: vi.fn((fn: string) => (fn === "account_history" ? chain({ data: [], error: null }) : Promise.resolve(rpc))),
     };
     return { db, me: {}, via: "agent", sessionId: "s" } as unknown as AgentContext;
   }

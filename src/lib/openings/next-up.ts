@@ -66,16 +66,16 @@ export function bookedByAccount(
 
 export function nextUp(d: StagedDealer, booked: readonly Booked[], now: Date): NextUp | null {
   const options: NextUp[] = booked.map((b) => ({ action: b.action, date: b.due_date, time: b.due_time ?? null }));
-  if (d.opening && !d.opening.opened_at) {
+  // A dealer that keeps ordering is worked by its own stage: a Connect step left
+  // there is pending on its card, not the next thing to do (Bianca, 2026-12-29).
+  if (d.opening && !d.opening.opened_at && d.stage !== "RECURRING") {
     const card = cardsOf(d.opening, now).find((c) => !c.complete);
     // A step somebody owes an answer on is not the rep's to do now.
     const open = card?.items.filter((i) => !i.done && !isWaiting(i)) ?? [];
     // The one due first; with the same day, or none, the checklist's own order.
     const checks = open.map((i) => ({
       action: ASKED[i.step_key] ?? i.label,
-      // A dealer that keeps ordering owes no deadline on its opening: what is
-      // missing there is pending, not late (Andre, 2026-12-29).
-      date: i.due_at && d.stage !== "RECURRING" ? officeDay(i.due_at) : null,
+      date: i.due_at ? officeDay(i.due_at) : null,
       time: null,
     }));
     const first = checks.sort((a, b) => key(a).localeCompare(key(b)))[0];

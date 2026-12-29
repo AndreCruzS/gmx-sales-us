@@ -7,7 +7,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SellThroughRow } from "@/lib/domain/sell-through";
 import { fetchAllPages } from "@/lib/supabase/page";
 import { bookedByAccount, byUrgency, nextUp, waitingOn, whenLabel, type Booked, type NextUp } from "./next-up";
-import { lastOf, orderRhythm, suggestionOf, type PlayFacts } from "./plays";
+import { suggestionOf } from "./next-moves";
+import { lastOf, orderRhythm, type PlayFacts } from "./plays";
 import {
   pulseOf,
   purchasesByAccount,
@@ -45,9 +46,11 @@ export type DealerRowData = StagedDealer & {
   idle: number;
 };
 
-type Seen = { primary_account_id: string; occurred_at: string; activity_type: string };
+type Seen = { account_id: string; occurred_at: string; activity_type: string };
 /** Standing in front of them; a call is not a visit. */
 const VISITS: ReadonlySet<string> = new Set(["DEALER_VISIT", "JOBSITE_VISIT", "PK_TRAINING"]);
+/** Out with a builder: on his site, or meeting him. */
+const BUILDERS: ReadonlySet<string> = new Set(["JOBSITE_VISIT", "CONTRACTOR_MEETING"]);
 const FOLLOW_UPS: ReadonlySet<string> = new Set(["PHONE_CALL", "EMAIL", "QUOTE_FOLLOWUP"]);
 /**
  * What moves a dealer on (Bianca, 2026-12-29): a visit, a call, a meeting, a PK,
@@ -65,6 +68,9 @@ const MOVES: ReadonlySet<string> = new Set([
   "SAMPLE_FOLLOWUP",
 ]);
 export type LastSeen = {
+  /** The last thing recorded, whatever it was. */
+  contact: string;
+  builder: string | null;
   /** The last of the MOVES. */
   moved: string | null;
   visit: string | null;
@@ -79,7 +85,9 @@ export function seenByAccount(rows: readonly Seen[]): Map<string, LastSeen> {
   const seen = new Map<string, LastSeen>();
   for (const v of rows) {
     // Newest first: the first of each kind is the last one there was.
-    const s = seen.get(v.primary_account_id) ?? {
+    const s = seen.get(v.account_id) ?? {
+      contact: v.occurred_at,
+      builder: null,
       moved: null,
       visit: null,
       sample: null,
@@ -88,6 +96,7 @@ export function seenByAccount(rows: readonly Seen[]): Map<string, LastSeen> {
       followUps: 0,
     };
     if (MOVES.has(v.activity_type)) s.moved ??= v.occurred_at;
+    if (BUILDERS.has(v.activity_type)) s.builder ??= v.occurred_at;
     if (VISITS.has(v.activity_type)) {
       s.visit ??= v.occurred_at;
       s.visits += 1;
@@ -95,7 +104,7 @@ export function seenByAccount(rows: readonly Seen[]): Map<string, LastSeen> {
       s.sample ??= v.occurred_at;
       s.samples += 1;
     } else if (FOLLOW_UPS.has(v.activity_type)) s.followUps += 1;
-    seen.set(v.primary_account_id, s);
+    seen.set(v.account_id, s);
   }
   return seen;
 }
@@ -129,17 +138,16 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
         .order("row_id")
         .range(from, to) as unknown as PromiseLike<{ data: SellThroughRow[] | null; error: null }>;
     }),
-    // The last visit or call at each dealer: newest first, a year back.
-    fetchAllPages<Seen>((from, to) => {
-      const q = supabase
-        .from("activities")
-        .select("primary_account_id, occurred_at, activity_type")
-        .gte("occurred_at", first(-12));
-      return (accountId ? q.eq("primary_account_id", accountId) : q)
+    // What was recorded at each dealer, whoever recorded it: newest first, a year back.
+    fetchAllPages<Seen>((from, to) =>
+      supabase
+        .rpc("account_history", { p_since: first(-12), ...(accountId ? { p_account_id: accountId } : {}) })
+        // The id too: the server orders this only by what is asked for.
+        .select("id, account_id, occurred_at, activity_type")
         .order("occurred_at", { ascending: false })
         .order("id")
-        .range(from, to);
-    }),
+        .range(from, to) as unknown as PromiseLike<{ data: Seen[] | null; error: null }>,
+    ),
     // A promise kept; one that was dropped (Eliminate) is not.
     fetchAllPages<{ account_id: string; completed_at: string; priority: string | null }>((from, to) => {
       const q = supabase
@@ -192,6 +200,8 @@ export function dealerRows(
       const seen = lastSeen.get(d.id);
       const facts: PlayFacts = {
         lastVisit: seen?.visit ?? null,
+        lastContact: seen?.contact ?? null,
+        lastBuilder: seen?.builder ?? null,
         lastSample: seen?.sample ?? null,
         visits: seen?.visits ?? 0,
         samples: seen?.samples ?? 0,

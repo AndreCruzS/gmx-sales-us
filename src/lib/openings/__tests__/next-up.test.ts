@@ -29,9 +29,8 @@ describe("what to do next", () => {
   it("is the unticked check due first", () => {
     expect(nextUp(dealer({ opening: checks }), [], now)).toEqual({ action: "Email", date: "2026-12-21", time: null });
   });
-  it("is never late on the opening of a dealer that keeps ordering", () => {
-    const next = nextUp(dealer({ stage: "RECURRING", opening: checks }), [], now);
-    expect(next).toEqual({ action: "Identify the decision maker", date: null, time: null });
+  it("leaves the Connect steps of a dealer that keeps ordering pending on their card", () => {
+    expect(nextUp(dealer({ stage: "RECURRING", opening: checks }), [], now)).toBeNull();
     expect(nextUp(dealer({ stage: "RECURRING", opening: checks }), [booked({ due_date: "2027-02-01" })], now)?.action).toBe("Visit");
     expect(cardsOf(checks, now, true)[0]).toMatchObject({ status: "Pending", late: false });
   });

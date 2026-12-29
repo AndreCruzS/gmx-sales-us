@@ -15,7 +15,7 @@ const reads = (over: Partial<DealerReads> = {}): DealerReads => ({
 const quote = (created_at: string, updated_at: string | null = null): QuoteRef => ({ account_id: "a", created_at, updated_at });
 const row = (r: Partial<DealerReads>, quotes: QuoteRef[] = [], agenda: Booked[] = []) =>
   dealerRows(reads(r), { openings: [], quotes, agenda }, "me", NOW)[0];
-const did = (activity_type: string, occurred_at: string) => seenByAccount([{ primary_account_id: "a", activity_type, occurred_at }]);
+const did = (activity_type: string, occurred_at: string) => seenByAccount([{ account_id: "a", activity_type, occurred_at }]);
 
 describe("the names of the stages (Bianca, 2026-12-29)", () => {
   it("are Connect, Develop and Retain", () => {

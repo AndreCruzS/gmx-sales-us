@@ -16,9 +16,11 @@ import { displayAccountName } from "@/lib/format";
 import { rowLine, rowNext, type DealerRowData } from "@/lib/openings/dealer-list";
 import { whenLabel, type Booked } from "@/lib/openings/next-up";
 import { STAGES, openingAge, type Stage } from "@/lib/openings/stages";
-import { ordersToGo, playsOf, talliesOf } from "@/lib/openings/plays";
+import { movesOf } from "@/lib/openings/next-moves";
+import { ordersToGo, playsOf, talliesOf, type PlayAct } from "@/lib/openings/plays";
 import { cardsOf, dealerProgress } from "@/lib/openings/view";
 import { OpeningCard } from "./opening-card";
+import { NextMoves } from "./next-moves";
 import { StagePlays } from "./stage-plays";
 import type { HelpActions } from "./help-ask";
 import type { SaveName } from "./opening-item";
@@ -82,6 +84,11 @@ export function DealerRow({
   const next = rowNext(dealer, now);
   const line = rowLine(dealer, now);
   const panel = `dealer-${dealer.id}`;
+  const onAct = (act: PlayAct) => {
+    if ("visit" in act) setVisiting({ objective: act.visit });
+    else if ("quote" in act) setQuoting(true);
+    else setAdding(act.nextStep);
+  };
 
   return (
     <li className="drow" id={`dealer-row-${dealer.id}`} data-open={open || undefined}>
@@ -191,28 +198,24 @@ export function DealerRow({
             </div>
           )}
           <section className="drow-booked">
-            <h3 className="drow-booked-title">Next steps</h3>
-            {dealer.booked.length > 0 ? (
-              <ul>
-                {dealer.booked.map((b) => {
-                  const w = whenLabel({ action: b.action, date: b.due_date, time: b.due_time ?? null }, today);
-                  return (
-                    <li key={b.id} className="drow-booked-item">
-                      <span>{b.action}</span>
-                      <span className="drow-when" data-tone={w.tone}>
-                        {w.text}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="t-sub">Nothing booked with {name}.</p>
-            )}
+            <NextMoves
+              stage={STAGES.find((x) => x.key === reading)!.label}
+              // "Do this next" belongs to the stage the dealer is in; another one,
+              // pressed, is only read.
+              moves={movesOf({ ...dealer, stage: reading }, dealer.facts, booked, now).map((m) =>
+                reading === dealer.stage ? m : { ...m, now: false },
+              )}
+              booked={reading === dealer.stage ? dealer.booked : []}
+              today={today}
+              onAct={onAct}
+            />
             <div className="drow-actions">
-              <button type="button" className="btn-primary act-btn" onClick={() => setAdding("")}>
-                Add a next step
-              </button>
+              {/* Past Connect the Follow-up card above has it. */}
+              {reading === "OPENING" && (
+                <button type="button" className="btn-primary act-btn" onClick={() => setAdding("")}>
+                  Add a next step
+                </button>
+              )}
               <Link href={`/accounts/${dealer.id}`} className="btn-primary act-btn">
                 Open the account
               </Link>

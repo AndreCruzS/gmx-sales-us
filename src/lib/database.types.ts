@@ -11265,6 +11265,20 @@ export type Database = {
         Args: { p_account_id: string; p_owner_id: string }
         Returns: undefined
       }
+      account_history: {
+        Args: { p_account_id?: string; p_since?: string }
+        Returns: {
+          account_id: string
+          activity_type: string
+          by_name: string | null
+          created_via: string | null
+          id: string
+          key_information: string | null
+          mine: boolean
+          occurred_at: string
+          what_happened: string | null
+        }[]
+      }
       create_opportunity_with_action: {
         Args: { p_next_action: Json; p_opportunity: Json }
         Returns: undefined
