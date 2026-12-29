@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quoteProduct, quoteSummary, type SummaryEvent, type SummaryOpp } from "../quote-summary";
+import { oppsAt, quoteProduct, quoteSummary, type SummaryEvent, type SummaryOpp } from "../quote-summary";
 
 const opp = (id: string, stage: string, v: number | null, owner = "r1"): SummaryOpp => ({
   id,
@@ -93,5 +93,23 @@ describe("quoteProduct", () => {
       quantity: null,
       unit: null,
     });
+  });
+});
+
+describe("the deals as they stood", () => {
+  const o = (id: string, stage: string, created_at = "2026-10-01T00:00:00Z") => ({ id, name: id, stage, estimated_revenue: 100, owner_id: "me", created_at });
+  const e = (opportunity_id: string, to_stage: string, occurred_at: string) => ({ opportunity_id, to_stage, occurred_at });
+  it("reads the last stage logged by then, and leaves out what did not exist", () => {
+    const opps = [o("won", "WON"), o("new", "QUOTE", "2026-12-20T00:00:00Z"), o("unlogged", "QUOTE"), o("early", "QUOTE")];
+    const log = [
+      e("won", "QUOTE", "2026-10-02T00:00:00Z"),
+      e("won", "WON", "2026-12-10T00:00:00Z"),
+      e("new", "QUOTE", "2026-12-20T00:00:00Z"),
+      e("early", "QUOTE", "2026-12-15T00:00:00Z"),
+    ];
+    const then = oppsAt(opps, log, new Date("2026-12-01T00:00:00Z"));
+    expect(then.map((x) => `${x.id} ${x.stage}`)).toEqual(["won QUOTE", "unlogged QUOTE", "early NONE"]);
+    expect(quoteSummary(then, log, "me", "2026-12-29")).toMatchObject({ closed: 0, pipeline: 200, winRate: null });
+    expect(quoteSummary(opps, log, "me", "2026-12-29")).toMatchObject({ closed: 100, pipeline: 300, winRate: 1 });
   });
 });

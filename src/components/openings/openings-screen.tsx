@@ -36,6 +36,7 @@ import { useOffline } from "@/components/offline-provider";
 import { QuoteBrief, QuoteScoreboard, type WinDetail } from "@/components/quote-scoreboard";
 import { manages } from "@/lib/domain/roles";
 import {
+  oppsAt,
   quoteProduct,
   quoteSummary,
   type QuoteLine,
@@ -374,6 +375,11 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
     () => quoteSummary(deals, stageEvents, who, todayIso),
     [deals, stageEvents, who, todayIso],
   );
+  // The same figures as they stood 30 days before they were read.
+  const scoreboardBefore = useMemo(
+    () => quoteSummary(oppsAt(deals, stageEvents, new Date((loadedAt ?? 0) - 30 * 86_400_000)), stageEvents, who, todayIso),
+    [deals, stageEvents, who, todayIso, loadedAt],
+  );
   const winDetails = useMemo(() => {
     const m = new Map<string, WinDetail>();
     for (const d of deals) {
@@ -405,7 +411,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
   const head = (
     <div className={mine ? "op-title" : undefined}>
       <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">{heading}</h1>
-      {mine && loadedAt !== null && <QuoteBrief summary={scoreboard} />}
+      {mine && loadedAt !== null && <QuoteBrief summary={scoreboard} before={scoreboardBefore} />}
       {links.length > 0 && (
       <nav className="op-head-links" aria-label="More">
         {links.map((l) => (

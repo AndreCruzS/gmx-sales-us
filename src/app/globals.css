@@ -12705,14 +12705,30 @@ textarea.pkd-select {
 /* A rep's quotes in three figures, beside the title; a press goes to the board. */
 .quote-brief {
   display: flex;
-  gap: 40px;
-  padding-block: 6px;
+  gap: 12px;
 }
+/* A small card each: the figure, what it is made of, how it moved. */
 .quote-brief-fact {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
+  min-width: 148px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-tag);
+  background: var(--surface-card);
+}
+.quote-brief:hover .quote-brief-fact {
+  border-color: var(--ink);
+}
+.quote-brief-trend {
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.quote-brief-trend[data-moved] {
+  font-weight: 600;
+  color: var(--ink);
 }
 .quote-brief-n {
   font-family: var(--font-fig);
@@ -12745,11 +12761,15 @@ textarea.pkd-select {
     width: 100%;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    gap: 8px;
     padding-block: 8px 4px;
   }
+  .quote-brief-fact {
+    min-width: 0;
+    padding: 10px;
+  }
   .quote-brief-n {
-    font-size: 26px;
+    font-size: 24px;
   }
 }
 .stage-line {

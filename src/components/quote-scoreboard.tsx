@@ -36,23 +36,36 @@ function compactMoney(v: number): string {
 /** What closed, what is out and how often it turns into a sale: the line beside
  *  "My dealers" on a rep's Home (Andre, 2026-12-29). The board itself stays at
  *  the foot of the page, one press away. */
-export function QuoteBrief({ summary: s }: { summary: QuoteSummary }) {
+/** How a figure moved: "↑ $40k in 30 days". Null when there is nothing to compare. */
+function moved(now: number | null, before: number | null, say: (n: number) => string) {
+  if (now === null || before === null) return null;
+  const by = say(Math.abs(now - before));
+  // Compared as it is read: a change too small to show is no change.
+  if (by === say(0)) return { sign: "", text: "Same as 30 days ago" };
+  return now > before ? { sign: "↑", text: `${by} in 30 days` } : { sign: "↓", text: `${by} in 30 days` };
+}
+
+export function QuoteBrief({ summary: s, before: b }: { summary: QuoteSummary; /** The same figures 30 days ago. */ before: QuoteSummary }) {
+  const points = (n: number) => `${Math.round(n)} pts`;
   const facts = [
     {
       label: "Quotes won",
       value: s.wonCount > 0 ? compactMoney(s.closed) : "—",
       how: s.wonCount > 0 ? `${QTY.format(s.wonCount)} ${s.wonCount === 1 ? "quote" : "quotes"}` : "none won yet",
+      trend: s.wonCount + b.wonCount > 0 ? moved(s.closed, b.closed, compactMoney) : null,
     },
     {
       label: "Quotes out",
       value: s.openCount > 0 ? compactMoney(s.pipeline) : "—",
       how: s.openCount > 0 ? `${QTY.format(s.openCount)} waiting on an answer` : "none waiting",
+      trend: s.openCount + b.openCount > 0 ? moved(s.pipeline, b.pipeline, compactMoney) : null,
     },
     {
       // How it is worked out stands under it: a quote still out does not count.
       label: "Win rate",
       value: s.winRate !== null ? `${Math.round(s.winRate * 100)}%` : "—",
       how: s.winRate !== null ? `${QTY.format(s.wonCount)} won of ${QTY.format(s.decided)} answered` : "no answer yet",
+      trend: moved(s.winRate && s.winRate * 100, b.winRate && b.winRate * 100, points),
     },
   ];
   return (
@@ -62,6 +75,16 @@ export function QuoteBrief({ summary: s }: { summary: QuoteSummary }) {
           <span className="quote-brief-label">{f.label}</span>
           <span className="quote-brief-n">{f.value}</span>
           <span className="quote-brief-how">{f.how}</span>
+          {f.trend && (
+            <span className="quote-brief-trend" data-moved={f.trend.sign !== "" || undefined}>
+              {f.trend.sign && (
+                <span role="img" aria-label={f.trend.sign === "↑" ? "up" : "down"}>
+                  {f.trend.sign}
+                </span>
+              )}{" "}
+              {f.trend.text}
+            </span>
+          )}
         </span>
       ))}
     </a>
