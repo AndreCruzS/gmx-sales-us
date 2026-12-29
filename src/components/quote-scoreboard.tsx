@@ -36,23 +36,50 @@ function compactMoney(v: number): string {
 /** What closed, what is out and how often it turns into a sale: the line beside
  *  "My dealers" on a rep's Home (Andre, 2026-12-29). The board itself stays at
  *  the foot of the page, one press away. */
-export function QuoteBrief({ summary: s }: { summary: QuoteSummary }) {
-  const facts = [
+/** The win rate drawn as the stages are: a small ring, yellow by its share. */
+function ShareRing({ share }: { share: number }) {
+  const around = 2 * Math.PI * 42;
+  return (
+    <svg className="quote-brief-ring" viewBox="0 0 100 100" aria-hidden="true">
+      <circle className="stage-ring-track" cx="50" cy="50" r={42} />
+      {share > 0 && (
+        <circle className="stage-ring-share" cx="50" cy="50" r={42} strokeDasharray={`${share * around} ${around}`} transform="rotate(-90 50 50)" />
+      )}
+    </svg>
+  );
+}
+
+/** How a figure moved: "↑ $40k in 30 days". Null when there is nothing to compare. */
+function moved(now: number | null, before: number | null, say: (n: number) => string) {
+  if (now === null || before === null) return null;
+  const by = say(Math.abs(now - before));
+  // Compared as it is read: a change too small to show is no change.
+  if (by === say(0)) return { sign: "", text: "No change in 30 days" };
+  return now > before ? { sign: "↑", text: `${by} in 30 days` } : { sign: "↓", text: `${by} in 30 days` };
+}
+
+export function QuoteBrief({ summary: s, before: b }: { summary: QuoteSummary; /** The same figures 30 days ago. */ before: QuoteSummary }) {
+  const points = (n: number) => `${Math.round(n)} pts`;
+  const facts: { label: string; value: string; how: string; share?: number; trend: ReturnType<typeof moved> }[] = [
     {
       label: "Quotes won",
       value: s.wonCount > 0 ? compactMoney(s.closed) : "—",
       how: s.wonCount > 0 ? `${QTY.format(s.wonCount)} ${s.wonCount === 1 ? "quote" : "quotes"}` : "none won yet",
+      trend: s.wonCount + b.wonCount > 0 ? moved(s.closed, b.closed, compactMoney) : null,
     },
     {
       label: "Quotes out",
       value: s.openCount > 0 ? compactMoney(s.pipeline) : "—",
       how: s.openCount > 0 ? `${QTY.format(s.openCount)} waiting on an answer` : "none waiting",
+      trend: s.openCount + b.openCount > 0 ? moved(s.pipeline, b.pipeline, compactMoney) : null,
     },
     {
       // How it is worked out stands under it: a quote still out does not count.
       label: "Win rate",
       value: s.winRate !== null ? `${Math.round(s.winRate * 100)}%` : "—",
       how: s.winRate !== null ? `${QTY.format(s.wonCount)} won of ${QTY.format(s.decided)} answered` : "no answer yet",
+      share: s.winRate ?? undefined,
+      trend: moved(s.winRate && s.winRate * 100, b.winRate && b.winRate * 100, points),
     },
   ];
   return (
@@ -60,8 +87,19 @@ export function QuoteBrief({ summary: s }: { summary: QuoteSummary }) {
       {facts.map((f) => (
         <span key={f.label} className="quote-brief-fact">
           <span className="quote-brief-label">{f.label}</span>
+          {f.share !== undefined && <ShareRing share={f.share} />}
           <span className="quote-brief-n">{f.value}</span>
           <span className="quote-brief-how">{f.how}</span>
+          {f.trend && (
+            <span className="quote-brief-trend" data-moved={f.trend.sign !== "" || undefined}>
+              {f.trend.sign && (
+                <span className="quote-brief-arrow" role="img" aria-label={f.trend.sign === "↑" ? "up" : "down"}>
+                  {f.trend.sign}
+                </span>
+              )}
+              {f.trend.text}
+            </span>
+          )}
         </span>
       ))}
     </a>

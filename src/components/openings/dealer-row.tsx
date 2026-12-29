@@ -13,27 +13,15 @@ import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 import { PlanVisit } from "@/components/plan-visit";
 import { SidePanel } from "@/components/side-panel";
 import { displayAccountName } from "@/lib/format";
-import { whenLabel, type Booked, type NextUp } from "@/lib/openings/next-up";
-import { STAGES, openingAge, stageLine, type Pulse, type Stage, type StagedDealer } from "@/lib/openings/stages";
-import { lastOf, ordersToGo, playsOf, suggestionOf, talliesOf, type PlayFacts } from "@/lib/openings/plays";
+import { rowLine, rowNext, type DealerRowData } from "@/lib/openings/dealer-list";
+import { whenLabel, type Booked } from "@/lib/openings/next-up";
+import { STAGES, openingAge, type Stage } from "@/lib/openings/stages";
+import { ordersToGo, playsOf, talliesOf } from "@/lib/openings/plays";
 import { cardsOf, dealerProgress } from "@/lib/openings/view";
 import { OpeningCard } from "./opening-card";
 import { StagePlays } from "./stage-plays";
 import type { HelpActions } from "./help-ask";
 import type { SaveName } from "./opening-item";
-
-export type DealerRowData = StagedDealer & {
-  next: NextUp | null;
-  booked: readonly Booked[];
-  pulse: Pulse;
-  /** "Waiting on Bianca": help asked for and not answered yet. */
-  waiting: string | null;
-  facts: PlayFacts;
-  /** It orders at a rhythm, and the last one it should have placed is missing. */
-  orderMissed: boolean;
-  /** Days since anything happened there. */
-  idle: number;
-};
 
 function startedLabel(days: number): string {
   if (days === 0) return "Started today";
@@ -91,12 +79,8 @@ export function DealerRow({
   const when = whenLabel(dealer.next, today);
   const age = openingAge(dealer, now);
   const booked = { all: dealer.booked.length, late: dealer.booked.filter((b) => b.due_date < today).length };
-  // An order that did not come speaks before a check with no date.
-  const next = dealer.orderMissed && !dealer.next?.date ? null : dealer.next;
-  const suggested = !next && !fresh && !dealer.waiting;
-  const line = [stageLine(dealer), dealer.stage === "OPENING" ? null : lastOf(dealer, dealer.facts, now)]
-    .filter(Boolean)
-    .join(" · ");
+  const next = rowNext(dealer, now);
+  const line = rowLine(dealer, now);
   const panel = `dealer-${dealer.id}`;
 
   return (
@@ -144,14 +128,9 @@ export function DealerRow({
         )}
         <span className="drow-next">
           <span className="drow-next-what">
-            {next?.action ??
-              (fresh
-                ? "Start the first 8 checks"
-                : dealer.waiting
-                  ? "Nothing else until the answer"
-                  : suggestionOf(dealer, dealer.facts, now))}
+            {next.action}
           </span>
-          {suggested && <span className="drow-when">Suggested, nothing booked yet</span>}
+          {next.suggested && <span className="drow-when">Suggested, nothing booked yet</span>}
           {when.text && (
             <span className="drow-when" data-tone={when.tone}>
               {when.text}

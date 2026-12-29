@@ -6,6 +6,10 @@
 //   DEVELOPMENT  it bought once, or its opening is done, or it has a quote;
 //   OPENING      everything else: its eight checks are running or not started.
 //
+// On the page they are Connect, Develop and Retain (Bianca, 2026-12-29); the
+// keys keep the names they were born with. What counts as Retain is still to be
+// confirmed by João.
+//
 // Buying outranks the checks: a dealer that keeps ordering is not "opening"
 // because nobody ticked a box. Pure: facts in, stage out.
 
@@ -17,9 +21,9 @@ import type { BoardDealer } from "./types";
 export type Stage = "OPENING" | "DEVELOPMENT" | "RECURRING";
 
 export const STAGES: readonly { key: Stage; label: string; meaning: string }[] = [
-  { key: "OPENING", label: "Opening", meaning: "The first 8 checks" },
-  { key: "DEVELOPMENT", label: "Development", meaning: "Working towards repeat orders" },
-  { key: "RECURRING", label: "Recurring", meaning: "Ordering again and again" },
+  { key: "OPENING", label: "Connect", meaning: "The first 8 checks" },
+  { key: "DEVELOPMENT", label: "Develop", meaning: "Working towards repeat orders" },
+  { key: "RECURRING", label: "Retain", meaning: "Ordering again and again" },
 ];
 
 const RECURRING_MONTHS = 2;
@@ -50,9 +54,10 @@ export const PULSES: readonly { key: Pulse; label: string }[] = [
 
 /** A dealer is new this many days after its cards started (or it was added). */
 const NEW_DAYS = 14;
-/** Days with nothing done before a dealer counts as stopped. The distributors'
- *  files arrive a month late, so past the opening it takes longer. */
-const IDLE_DAYS: Record<Stage, number> = { OPENING: 14, DEVELOPMENT: 45, RECURRING: 45 };
+/** Days with nothing done before a dealer counts as stopped: Bianca's for the
+ *  first two (2026-12-29). Retain is ours until João answers: the distributors'
+ *  files arrive a month late. */
+const IDLE_DAYS: Record<Stage, number> = { OPENING: 14, DEVELOPMENT: 30, RECURRING: 45 };
 
 export interface StagedDealer extends DealerRef {
   stage: Stage;
@@ -129,10 +134,10 @@ export function stageDealers(
 export function stageLine(d: StagedDealer): string {
   const out: string[] = d.city ? [d.city] : [];
   // The checks of a dealer still opening are drawn beside the name.
-  if (d.opening?.opened_at) out.push("Opening done");
+  if (d.opening?.opened_at) out.push("Connect done");
   else if (d.opening && d.stage !== "OPENING") {
     const done = d.opening.items.filter((i) => i.done_at !== null).length;
-    out.push(`Opening ${done} of ${d.opening.items.length}`);
+    out.push(`Connect ${done} of ${d.opening.items.length}`);
   }
   return out.join(" · ");
 }
@@ -147,8 +152,8 @@ export function openingAge(d: StagedDealer, now: Date): number | null {
 
 /**
  * Whether a dealer is new, moving or stopped, and for how many days nothing has
- * happened. What counts as movement: a check ticked, a visit or call recorded,
- * an order in the files.
+ * happened. What counts as movement: a check ticked, an order in the files, and
+ * whatever `lastActivity` carries (lib/openings/dealer-list).
  */
 export function pulseOf(
   d: StagedDealer,

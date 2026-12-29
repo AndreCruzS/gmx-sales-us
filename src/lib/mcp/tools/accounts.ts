@@ -66,14 +66,14 @@ const CANT = "You can't change this account.";
 /** The dealer's opening as the agent reads it: progress, then what is still open. */
 export function openingLines(dealer: BoardDealer, now: Date): string[] {
   const { done, total, state } = dealerProgress(dealer);
-  if (state === "Opened") {
-    return [`Opened on ${dealer.opened_at ? dealer.opened_at.slice(0, 10) : "(date not recorded)"}`];
+  if (state === "Connected") {
+    return [`Connect done on ${dealer.opened_at ? dealer.opened_at.slice(0, 10) : "(date not recorded)"}`];
   }
   const open = dealer.items.filter((i) => i.done_at === null).sort((a, b) => a.position - b.position);
   return [
-    `Opening: ${done} of ${total} checks`,
-    // The task's id, so the agent can close or move it (update_follow_up).
-    ...open.map((i) => `- ${i.label}${i.task ? ` — ${taskLabel(i.task, now).text} — id ${i.task.id}` : ""}`),
+    `Connect: ${done} of ${total} checks`,
+    // The step's id, so the agent can mark it (tick_card_steps).
+    ...open.map((i) => `- ${i.label}${i.task ? ` — ${taskLabel(i.task, now).text}` : ""} — step id ${i.id}`),
   ];
 }
 
@@ -386,7 +386,7 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Open an account",
       description:
-        "Everything about one account: its details, contacts, open follow-ups, the 10 latest notes and the subjects of the last 5 email threads. Look the account up with find first. The updated_at values are what update_account and update_contact need.",
+        "Everything about one account: its details, contacts, open follow-ups, the 10 latest notes and the subjects of the last 5 email threads. For a dealer's cards, stage and what to do there use dealer_card. Look the account up with find first. The updated_at values are what update_account and update_contact need.",
       inputSchema: z.object({ id: dbId() }),
     },
     tool<GetAccountArgs>(getCtx, (ctx, a) => getAccount(ctx, a)),

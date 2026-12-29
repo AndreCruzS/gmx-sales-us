@@ -201,7 +201,7 @@ export async function updateFollowUp(ctx: AgentContext, args: UpdateFollowUpArgs
   const { data: row, error: readErr } = await ctx.db
     .from("next_actions")
     .select(
-      [...new Set(["owner_id", "account_id", "activity_id", "source", "priority", "kind", "important", "due_date", ...Object.keys(patch)])].join(", "),
+      [...new Set(["owner_id", "account_id", "activity_id", "source", "priority", "kind", "important", "due_date", "opening_item_id", ...Object.keys(patch)])].join(", "),
     )
     .eq("id", args.id)
     .maybeSingle();
@@ -216,8 +216,15 @@ export async function updateFollowUp(ctx: AgentContext, args: UpdateFollowUpArgs
     kind: string | null;
     important: boolean | null;
     due_date: string;
+    opening_item_id: string | null;
   };
 
+  // A step of the opening cards is worked on the cards, where its deadline is kept.
+  if (prior.opening_item_id) {
+    return fail(
+      `This is a step of the dealer's cards (step id ${prior.opening_item_id}). Mark it done with tick_card_steps; a deadline is set with set_step_date, not by a rep.`,
+    );
+  }
   if (await isPkItem(ctx, prior)) return fail("This is a PK follow-up — use update_pk_item.");
   if (args.owner_id !== undefined && args.owner_id !== prior.owner_id && !givesWorkToOthers(ctx.me.role))
     return fail(ONLY_ADMINS_ASSIGN);

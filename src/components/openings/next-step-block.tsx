@@ -28,7 +28,7 @@ export function NextStepBlock({
 }) {
   const [adding, setAdding] = useState(false);
   const [justAdded, setJustAdded] = useState<NextStep | null>(null);
-  const opened = dealerProgress(dealer).state === "Opened";
+  const opened = dealerProgress(dealer).state === "Connected";
   const step = dealer.next_step ?? justAdded;
 
   return (

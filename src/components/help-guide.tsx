@@ -11,10 +11,11 @@
 // The work after a PK is Bianca's SOP (1 Dec 2026), in her words.
 
 import type { ReactNode } from "react";
-import { DealerRow, type DealerRowData } from "@/components/openings/dealer-row";
+import { DealerRow } from "@/components/openings/dealer-row";
 import { DealerStages } from "@/components/openings/dealer-stages";
 import { OpeningCard } from "@/components/openings/opening-card";
 import { StagePlays } from "@/components/openings/stage-plays";
+import type { DealerRowData } from "@/lib/openings/dealer-list";
 import type { ItemHelp } from "@/lib/openings/help";
 import { ordersToGo, playsOf, type PlayFacts } from "@/lib/openings/plays";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
@@ -129,6 +130,7 @@ const RECURRING = sampleRow({
   name: "Mission Hardwoods",
   city: "San Diego",
   stage: "RECURRING",
+  purchases: { months: 3, last: "2026-12-01", periods: ["2026-10-01", "2026-11-01", "2026-12-01"] },
   facts: {
     ...NO_FACTS,
     visits: 3,
@@ -183,9 +185,9 @@ const PARTS = [
   ["stages", "The three circles"],
   ["line", "Reading a dealer"],
   ["now", "Do now and the filters"],
-  ["opening", "Opening: after a PK"],
+  ["opening", "Connect: after a PK"],
   ["help", "When you are stuck"],
-  ["growing", "Development and Recurring"],
+  ["growing", "Develop and Retain"],
   ["quotes", "Your quotes"],
 ] as const;
 
@@ -223,15 +225,15 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         </Shot>
         <dl className="help-terms">
           <div>
-            <dt>Opening</dt>
+            <dt>Connect</dt>
             <dd>You met them. The first 8 steps are not finished.</dd>
           </div>
           <div>
-            <dt>Development</dt>
+            <dt>Develop</dt>
             <dd>The 8 steps are done, or there is a quote, or they ordered in one month. You are working towards the second order.</dd>
           </div>
           <div>
-            <dt>Recurring</dt>
+            <dt>Retain</dt>
             <dd>They ordered in two or more of the last 12 months.</dd>
           </div>
         </dl>
@@ -249,7 +251,7 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
             <strong>On the left,</strong> the dealer, its stage and the last thing that happened.
           </li>
           <li>
-            <strong>In the middle,</strong> what has been done. While it is opening, how many of the 8 steps. After that, everything there is to do with a dealer, and how many times you did it in the last 12 months.
+            <strong>In the middle,</strong> what has been done. In Connect, how many of the 8 steps. After that, everything there is to do with a dealer, and how many times you did it in the last 12 months.
           </li>
           <li>
             <strong>On the right,</strong> what to do next and by when. With nothing booked, the app suggests something.
@@ -278,17 +280,17 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
           </div>
           <div>
             <dt>Active</dt>
-            <dd>Something happened there lately.</dd>
+            <dd>Something moved there lately: a visit, a call, a meeting, a PK, a sample or quote followed up, a promise kept, a quote made or changed, or an order. A next step that is only booked does not count.</dd>
           </div>
           <div>
             <dt>Inactive</dt>
-            <dd>Nothing for 14 days while opening, or for 45 days after that.</dd>
+            <dd>Nothing moved for 14 days in Connect, 30 days in Develop or 45 days in Retain.</dd>
           </div>
         </dl>
       </section>
 
       <section className="help-part" id={id("opening")}>
-        <h2>Opening: after a PK</h2>
+        <h2>Connect: after a PK</h2>
         <p>A PK session is just the beginning. After every PK the work has three steps: the dealer, the distributor and marketing.</p>
         <Shot caption="The first step: two people named, two e-mails to send.">
           <OpeningCard card={cardsOf(OPENING.opening!, NOW)[0]} dealer={OPENING.opening!} now={NOW} disabled onToggle={nothing} />
@@ -345,17 +347,17 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
       </section>
 
       <section className="help-part" id={id("growing")}>
-        <h2>Development and Recurring</h2>
+        <h2>Develop and Retain</h2>
         <p>Here there is no checklist. These things repeat, in any order, for as long as you work the dealer.</p>
         <Shot caption="A yellow line means it is time for it again.">
           <StagePlays plays={playsOf(DEVELOPMENT, DEVELOPMENT.facts, { all: 1, late: 0 }, NOW)} goal={ordersToGo(DEVELOPMENT.facts)} onNextStep={nothing} onVisit={nothing} onQuote={nothing} />
         </Shot>
         <ul>
           <li>
-            <strong>In Development</strong> the goal is the second order.
+            <strong>In Develop</strong> the goal is the second order.
           </li>
           <li>
-            <strong>In Recurring</strong> the app learns how often the dealer orders, and tells you when an order is missing.
+            <strong>In Retain</strong> the app learns how often the dealer orders, and tells you when an order is missing.
           </li>
         </ul>
         <p className="help-note">What you record is what counts. A visit nobody wrote down does not show here.</p>

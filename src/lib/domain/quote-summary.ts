@@ -189,3 +189,22 @@ export function quoteProduct(
   const lf = lines.reduce((n, l) => n + Number(l.lf || 0), 0);
   return { product: `${name}${more}`, quantity: lf > 0 ? lf : null, unit: lf > 0 ? "LF" : null };
 }
+
+/**
+ * The deals as they stood at a moment, from the log of their stages. A deal
+ * with no log at all is taken at the stage it has; one that had not been moved
+ * yet had no price out. Its value is today's: the log keeps no older one.
+ */
+export function oppsAt<T extends SummaryOpp>(opps: readonly T[], events: readonly SummaryEvent[], at: Date): T[] {
+  const then = at.getTime();
+  const logged = new Set<string>();
+  const last = new Map<string, { t: number; stage: string }>();
+  for (const e of events) {
+    logged.add(e.opportunity_id);
+    const t = Date.parse(e.occurred_at);
+    if (t <= then && t >= (last.get(e.opportunity_id)?.t ?? -Infinity)) last.set(e.opportunity_id, { t, stage: e.to_stage });
+  }
+  return opps
+    .filter((o) => Date.parse(o.created_at) <= then || last.has(o.id))
+    .map((o) => ({ ...o, stage: logged.has(o.id) ? (last.get(o.id)?.stage ?? "NONE") : o.stage }));
+}
