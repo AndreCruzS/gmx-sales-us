@@ -14957,3 +14957,75 @@ fieldset.visit-field > .visit-label {
     grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1.1fr) 88px;
   }
 }
+
+/* ── The calendar on a phone (Andre, 2026-12-29) ─────────────────────────────
+   The desk's month, small: a day is a number and a dot for each appointment;
+   the day that is tapped opens under it. */
+.agcal-dots,
+.agcal-close {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .agcal-head {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .agcal-grid {
+    padding: 0;
+  }
+  .agcal-wd {
+    padding: 6px 0;
+    text-align: center;
+  }
+  .agcal-cell,
+  .agcal-grid[data-view="week"] .agcal-cell {
+    align-items: center;
+    gap: 4px;
+    min-height: 48px;
+    padding: 6px 0;
+  }
+  .agcal-cell .agcal-day {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    font-size: var(--text-md);
+  }
+  .agcal-cell[data-has] .agcal-day {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .agcal-cell[data-today] .agcal-day {
+    width: 26px;
+    height: 26px;
+    color: var(--on-accent);
+  }
+  .agcal-items {
+    display: none;
+  }
+  .agcal-dots {
+    display: flex;
+    gap: 3px;
+    height: 6px;
+  }
+  .agcal-dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .agcal-dots i[data-state="overdue"] {
+    background: var(--danger);
+  }
+  .agcal-dots i[data-state="done"] {
+    background: var(--sand);
+  }
+  .agcal-close {
+    display: inline;
+    margin-left: auto;
+  }
+  .agcal-day-panel {
+    /* clear of the bar at the foot */
+    scroll-margin-bottom: 96px;
+  }
+}

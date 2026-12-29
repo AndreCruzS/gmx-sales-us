@@ -22,6 +22,12 @@
 // chips, so it passes `owner` and the rail stays off; the Agenda page keeps
 // the rail, which is legend and filter in one.
 //
+// AND A PHONE (Andre, 2026-12-29: the rep sees the calendar on the phone, and a
+// day with an appointment, tapped, shows it under the calendar). The same grid,
+// small: a dot for each appointment instead of its name, and the day's panel
+// brought into view. What the device holds shows at once, and is all there is
+// with no signal: the open appointments.
+//
 // WHAT THIS WILL BECOME: the team's agenda is going to be one Google
 // Calendar for the team — read here, and written to from here, once that
 // integration lands. This grid is where those events will show, which is
@@ -30,12 +36,12 @@
 
 import { initialsOf } from "@/lib/format";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckIcon } from "@/components/icons";
 import { useOffline } from "@/components/offline-provider";
 import { isAdmin } from "@/lib/domain/roles";
 import { humanize } from "@/lib/domain/enums";
-import { AGENDA_KIND_FILTER, KIND_LABEL, formatTime, timeOrder } from "@/lib/domain/commitments";
+import { AGENDA_KIND_FILTER, KIND_LABEL, formatTime, isAgendaKind, timeOrder } from "@/lib/domain/commitments";
 import { getOfflineLayer } from "@/lib/offline";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { ViaAgent } from "@/components/via-agent";
@@ -98,12 +104,19 @@ function iso(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Today on the reader's own clock: in the evening the UTC day is already tomorrow. */
+function localToday(): string {
+  const now = new Date();
+  return iso(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
+}
+
 export function AgendaCalendar({
   bump,
   onError,
   defaultView = "month",
   owner,
   extra,
+  onPick,
 }: {
   /** Increment to force a reload — the parent bumps it when a visit lands. */
   bump: number;
@@ -116,6 +129,8 @@ export function AgendaCalendar({
   owner?: string | null;
   /** Anything the host wants beside the navigation — a "Plan a visit". */
   extra?: React.ReactNode;
+  /** Told which day is open under the grid, or null. */
+  onPick?: (day: string | null) => void;
 }) {
   const [view, setView] = useState<AgendaView>(defaultView);
   const [anchor, setAnchor] = useState(() => {
@@ -127,6 +142,15 @@ export function AgendaCalendar({
   });
   const [rows, setRows] = useState<CalRow[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
+  const panel = useRef<HTMLElement | null>(null);
+  function pick(day: string | null) {
+    setPicked(day);
+    onPick?.(day);
+  }
+  // The day opens under the grid: on a phone that can be below the fold.
+  useEffect(() => {
+    if (picked) panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [picked]);
   // The admin's wall is EVERYBODY's month (Andre, 2026-09-02): each visit
   // wears its rep's colour, and the rep rail above the grid filters by
   // FADING the rest — the chosen rep keeps full clarity, the others recede
@@ -138,7 +162,7 @@ export function AgendaCalendar({
   // that stands on its own.
   const driven = owner !== undefined;
   const repFilter = driven ? owner : railFilter;
-  const today = iso(new Date());
+  const today = localToday();
 
   // The window on the wall: a month from its first day, or a week from its
   // Sunday. The anchor is always the first cell.
@@ -148,7 +172,31 @@ export function AgendaCalendar({
       ? iso(new Date(anchor.getTime() + 6 * 86_400_000))
       : iso(new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0)));
 
+  // The window the server last answered for.
+  const shownFor = useRef<string | null>(null);
+  // The window being asked for: an answer about another one is late, and dropped.
+  const askedFor = useRef("");
   const load = useCallback(async () => {
+    const span = `${monthStart}..${monthEnd}`;
+    askedFor.current = span;
+    // First what this device holds (the open appointments), at once: with no
+    // signal the client goes on trying for seconds before it gives up.
+    if (shownFor.current !== span) {
+      const { local } = getOfflineLayer();
+      const [agenda, accounts] = await Promise.all([local.getAgenda(), local.getAccounts()]).catch(() => [[], []] as const);
+      if (askedFor.current !== span) return;
+      const names = new Map(accounts.map((a) => [a.id, a.name] as const));
+      setRows(
+        agenda
+          .filter((a) => !a.completed_at && isAgendaKind(a.kind) && a.due_date >= monthStart && a.due_date <= monthEnd)
+          .map((a) => ({
+            ...a,
+            owner_id: a.owner_id ?? null,
+            created_via: null,
+            accountName: a.account_id ? names.get(a.account_id) : undefined,
+          })),
+      );
+    }
     try {
       const supabase = getSupabaseBrowserClient();
       const [na, sc] = await Promise.all([
@@ -172,6 +220,7 @@ export function AgendaCalendar({
           .neq("role", "wall"),
       ]);
       if (na.error) throw new Error(na.error.message);
+      if (askedFor.current !== span) return;
       setRows(
         (
           na.data as unknown as (CalRow & {
@@ -188,9 +237,9 @@ export function AgendaCalendar({
         setRepNames(new Map(members.map((r) => [r.id, r.users?.full_name ?? "—"])));
         setAssignableRoles(new Map(members.map((r) => [r.id, r.role])));
       }
+      shownFor.current = span;
     } catch {
-      // offline: the desk calendar reads the server; the phone's list is the
-      // offline answer, and it still works
+      // No signal: what the device holds is already on the wall.
     }
   }, [monthStart, monthEnd]);
 
@@ -240,7 +289,7 @@ export function AgendaCalendar({
   }, [anchor, view]);
 
   function move(steps: number) {
-    setPicked(null);
+    pick(null);
     setAnchor((a) =>
       view === "week"
         ? new Date(a.getTime() + steps * 7 * 86_400_000)
@@ -249,7 +298,7 @@ export function AgendaCalendar({
   }
 
   function goToday() {
-    setPicked(null);
+    pick(null);
     const now = new Date();
     const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
     setAnchor(
@@ -263,7 +312,7 @@ export function AgendaCalendar({
   // the first of the month on screen, or the month the week falls in.
   function switchView(next: AgendaView) {
     if (next === view) return;
-    setPicked(null);
+    pick(null);
     setView(next);
     setAnchor((a) =>
       next === "week"
@@ -462,12 +511,22 @@ export function AgendaCalendar({
               type="button"
               className="agcal-cell"
               data-today={c.date === today || undefined}
+              data-has={byDay.has(c.date) || undefined}
               aria-pressed={picked === c.date}
-              onClick={() =>
-                setPicked((p) => (p === c.date ? null : c.date))
-              }
+              onClick={() => pick(picked === c.date ? null : c.date)}
             >
               <span className="agcal-day fig-sm">{c.day}</span>
+              {/* The phone's cell: how many, and whether any is late. */}
+              <span className="agcal-dots" aria-hidden="true">
+                {(byDay.get(c.date) ?? []).slice(0, 3).map((r) => (
+                  <i key={r.id} data-state={r.completed_at ? "done" : c.date! < today ? "overdue" : "open"} />
+                ))}
+              </span>
+              <span className="sr-only">
+                {byDay.has(c.date)
+                  ? `, ${byDay.get(c.date)!.length} ${byDay.get(c.date)!.length === 1 ? "appointment" : "appointments"}`
+                  : ""}
+              </span>
               <span className="agcal-items">
                 {(byDay.get(c.date) ?? []).slice(0, cap).map((r) => (
                   <span
@@ -511,12 +570,15 @@ export function AgendaCalendar({
       </div>
 
       {picked && (
-        <section className="agcal-day-panel">
+        <section className="agcal-day-panel" ref={panel}>
           <div className="section-head">
             <h3 className="t-section">
               {DAY_LONG.format(new Date(`${picked}T00:00:00`))}
             </h3>
             <span className="t-meta">{pickedRows.length}</span>
+            <button type="button" className="t-action agcal-close" onClick={() => pick(null)}>
+              Show every day
+            </button>
           </div>
           {pickedRows.length === 0 ? (
             <p className="t-sub">Nothing planned this day.</p>
@@ -535,7 +597,8 @@ export function AgendaCalendar({
                         {(r.kind === "CALL" || r.kind === "MEETING") && (
                           <span className="tag">{KIND_LABEL[r.kind]}</span>
                         )}
-                        {r.owner_id && repNames.has(r.owner_id) && (
+                        {/* A rep's own calendar has one name on it: not said. */}
+                        {r.owner_id && repNames.size > 1 && repNames.has(r.owner_id) && (
                           <span className="flex items-center gap-1 t-sub">
                             <i
                               className="agcal-ini"
