@@ -23,6 +23,7 @@ import { STAGES, type Stage } from "@/lib/openings/stages";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 import { cardsOf, dealerProgress } from "@/lib/openings/view";
 import { fetchAllPages } from "@/lib/supabase/page";
+import { AgentAuthError } from "../auth";
 import type { AgentContext } from "../context";
 import { linkTo, receipt } from "../receipt";
 import { fail, ok, type CallToolResult } from "../result";
@@ -35,7 +36,10 @@ import { dbId, gate } from "./shared";
 // the agent can do what the person can do there and nothing else.
 
 const ONLY = ["LATE", "HELP", "NEW", "ACTIVE", "INACTIVE"] as const satisfies readonly Only[];
-const STAGE_KEYS = ["OPENING", "DEVELOPMENT", "RECURRING"] as const satisfies readonly Stage[];
+/** The stages by the names the page gives them. */
+const STAGE_KEYS = ["CONNECT", "DEVELOP", "RETAIN"] as const;
+type StageWord = (typeof STAGE_KEYS)[number];
+const wordOf = (s: Stage) => stageName(s).toUpperCase() as StageWord;
 const REASONS = [...new Set((["DEALER", "DISTRIBUTOR", "MARKETING"] as const).flatMap((c) => helpReasons(c).map((r) => r.key)))] as [
   HelpReason,
   ...HelpReason[],
@@ -45,7 +49,7 @@ const HOME = [{ id: "", path: "/" }];
 const accountRef = (id: string) => [{ id, path: `/accounts/${id}` }];
 const NO_UNDO_HERE = "undo_last does not cover the cards";
 
-export type MyDealersArgs = { owner_id?: string; stage?: Stage; only?: Only; limit?: number; offset?: number };
+export type MyDealersArgs = { owner_id?: string; stage?: StageWord; only?: Only; limit?: number; offset?: number };
 export type DealerCardArgs = { account_id: string };
 export type TickArgs = { item_ids: string[]; done: boolean; confirmation?: string };
 export type NamePersonArgs = {
@@ -109,14 +113,15 @@ async function rowsOf(ctx: AgentContext, who: string, now: Date, one?: { account
     if (one) return one.opening ? [one.opening] : [];
     // A rep's board is always his own; the desk says whose.
     const { data, error } = await ctx.db.rpc("opening_board", manages(ctx.me.role) || ctx.me.role === "support" ? { p_owner_id: who } : {});
+    if (error?.code === "42501") throw new AgentAuthError("You can't see that person's dealers.");
     if (error) throw error;
     return (data as unknown as BoardDealer[] | null) ?? [];
   };
   const [reads, openings, quotes, agenda] = await Promise.all([
     fetchDealerReads(ctx.db, today, one?.accountId),
     board(),
-    fetchAllPages<{ primary_account_id: string; created_at: string }>((from, to) => {
-      const q = ctx.db.from("opportunities").select("primary_account_id, created_at").eq("owner_id", who);
+    fetchAllPages<{ primary_account_id: string; created_at: string; updated_at: string | null }>((from, to) => {
+      const q = ctx.db.from("opportunities").select("primary_account_id, created_at, updated_at").eq("owner_id", who);
       return (one ? q.eq("primary_account_id", one.accountId) : q).order("id").range(from, to);
     }),
     fetchAllPages<Booked>((from, to) => {
@@ -128,7 +133,7 @@ async function rowsOf(ctx: AgentContext, who: string, now: Date, one?: { account
       return (one ? q.eq("account_id", one.accountId) : q.not("account_id", "is", null)).order("id").range(from, to);
     }),
   ]);
-  const refs: QuoteRef[] = quotes.map((q) => ({ account_id: q.primary_account_id, created_at: q.created_at }));
+  const refs: QuoteRef[] = quotes.map((q) => ({ account_id: q.primary_account_id, created_at: q.created_at, updated_at: q.updated_at }));
   return { today, rows: dealerRows(reads, { openings, quotes: refs, agenda }, who, now) };
 }
 
@@ -177,7 +182,7 @@ export async function myDealers(ctx: AgentContext, args: MyDealersArgs, now = ne
     const n = here.filter(late).length;
     return `${s.label} ${here.length}${n ? ` (${n} late)` : ""}`;
   });
-  const kept = rows.filter((d) => (!args.stage || d.stage === args.stage) && (!args.only || keepsRow(d, args.only, today)));
+  const kept = rows.filter((d) => (!args.stage || wordOf(d.stage) === args.stage) && (!args.only || keepsRow(d, args.only, today)));
   // The page's own split: a filter is already an answer and is left whole.
   const split = args.only ? { now: [], rest: kept } : doNow(kept, today);
   const offset = args.offset ?? 0;
@@ -193,7 +198,7 @@ export async function myDealers(ctx: AgentContext, args: MyDealersArgs, now = ne
   const asData = (d: DealerRowData) => ({
     account_id: d.id,
     name: d.name,
-    stage: d.stage,
+    stage: wordOf(d.stage),
     pulse: d.pulse,
     late: late(d),
     waiting: d.waiting,
@@ -250,10 +255,10 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
     `${displayAccountName(acc.name)}: ${stageName(d.stage)}${rep ? `, rep ${rep}` : ""}. ${doneSoFar(d)}. account id ${acc.id}`,
     `Next: ${next.action}${next.suggested ? " (suggested, nothing booked)" : ""}${when ? `, ${when}` : ""}.`,
   ];
-  if (!opening) lines.push("The opening cards were not started: start_cards starts them.");
+  if (!opening) lines.push("The cards were not started: start_cards starts them.");
   else {
     const pending = d.stage === "RECURRING";
-    lines.push("THE OPENING CARDS");
+    lines.push("THE CONNECT CARDS");
     for (const c of cardsOf(opening, now, pending)) {
       lines.push(`${c.step ? `${c.step}. ` : ""}${c.title} (${c.done} of ${c.total})`, ...c.items.flatMap((i) => stepLines(i, today, pending)));
     }
@@ -276,7 +281,7 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
   );
   return ok(receipt(lines, accountRef(acc.id)), {
     account_id: acc.id,
-    stage: d.stage,
+    stage: wordOf(d.stage),
     opening_id: opening?.opening_id ?? null,
     steps: (opening?.items ?? []).map((i) => ({ id: i.id, step: i.step_key, label: i.label, done: i.done_at !== null, due_at: i.due_at, help_id: isWaiting(i) ? i.help!.id : null })),
   });
@@ -289,7 +294,7 @@ async function standing(ctx: AgentContext, accountId: string, now: Date): Promis
   const o = await openingOf(ctx, accountId);
   if (!o) return [];
   const p = dealerProgress(o);
-  if (p.done === p.total) return [`All ${p.total} opening steps are done: the dealer moves on to Development.`];
+  if (p.done === p.total) return [`All ${p.total} Connect steps are done: the dealer moves on to Develop.`];
   const card = cardsOf(o, now).find((c) => !c.complete);
   const open = card?.items.filter((i) => !i.done) ?? [];
   return [`${p.done} of ${p.total} steps done. Still open in "${card?.title ?? "the cards"}": ${open.map((i) => i.label).join("; ")}.`];
@@ -376,13 +381,13 @@ export async function startCards(ctx: AgentContext, args: StartCardsArgs, now = 
     if (m.data?.role === "rep") owner = acc.owner_id;
   }
   const rep = owner ? await memberName(ctx, owner) : null;
-  const held = gate(ctx, "start_cards", args, () => `start the opening cards of ${displayAccountName(acc.name)}, with ${rep ?? "that person"} as the rep.`);
+  const held = gate(ctx, "start_cards", args, () => `start the cards of ${displayAccountName(acc.name)}, with ${rep ?? "that person"} as the rep.`);
   if (held) return held;
   const { data, error } = await ctx.db.rpc("opening_start", owner ? { p_account_id: acc.id, p_owner_id: owner } : { p_account_id: acc.id });
   if (error) return refused(error);
   const whose = manages(ctx.me.role) ? (rep ? ` They are ${rep}'s.` : " No rep has them yet: give the account to one with give_account.") : "";
   return ok(
-    receipt([`Started the opening cards of ${displayAccountName(acc.name)}.${whose}`, ...(await standing(ctx, acc.id, now))], accountRef(acc.id)),
+    receipt([`Started the cards of ${displayAccountName(acc.name)}.${whose}`, ...(await standing(ctx, acc.id, now))], accountRef(acc.id)),
     { opening_id: data as unknown as string, account_id: acc.id },
   );
 }
@@ -498,7 +503,7 @@ export async function giveAccount(ctx: AgentContext, args: GiveAccountArgs): Pro
     ctx,
     "give_account",
     args,
-    () => `move ${displayAccountName(acc.name)} from ${from ?? "its rep"} to ${to}. Its opening cards go along; quotes, visits and other tasks stay with whoever made them.`,
+    () => `move ${displayAccountName(acc.name)} from ${from ?? "its rep"} to ${to}. Its cards go along; quotes, visits and other tasks stay with whoever made them.`,
     "This changes whose account it is, and so who sees it.",
   );
   if (held) return held;
@@ -522,7 +527,7 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "My dealers, and what to do now",
       description:
-        'The rep\'s Home as a list, in the page\'s own order: every dealer with its stage (Opening, Development, Recurring), what was done, what comes next and by when, and "DO NOW" on top. Start here for "what should I do today", "who is late", "which dealers went quiet". only keeps LATE, HELP (waiting for help), NEW, ACTIVE or INACTIVE; stage keeps one stage. A rep gets their own; an admin, manager or support must say whose with owner_id. Read-only.',
+        'The rep\'s Home as a list, in the page\'s own order: every dealer with its stage (Connect, Develop, Retain), what was done, what comes next and by when, and "DO NOW" on top. Start here for "what should I do today", "who is late", "which dealers went quiet". only keeps LATE, HELP (waiting for help), NEW, ACTIVE or INACTIVE; stage keeps one stage. A rep gets their own; an admin, manager or support must say whose with owner_id. Read-only.',
       inputSchema: z.object({
         owner_id: dbId().optional().describe("The rep's membership id from find; needed unless the person is a rep"),
         stage: z.enum(STAGE_KEYS).optional(),
@@ -539,7 +544,7 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Open a dealer's cards",
       description:
-        "One dealer's work: its stage, the 8 opening steps with their ids, how each is done, deadlines and any help asked, what there is to do in Development or Recurring, the next steps booked and the people there. Read it before marking a step. For notes, e-mails and quotes use get_account. Read-only.",
+        "One dealer's work: its stage, the 8 Connect steps with their ids, how each is done, deadlines and any help asked, what there is to do in Develop or Retain, the next steps booked and the people there. Read it before marking a step. For notes, e-mails and quotes use get_account. Read-only.",
       inputSchema: z.object({ account_id: dbId() }),
     },
     tool<DealerCardArgs>(getCtx, (ctx, a) => dealerCard(ctx, a)),
@@ -548,9 +553,9 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
   server.registerTool(
     "tick_card_steps",
     {
-      title: "Mark opening steps done or not done",
+      title: "Mark Connect steps done or not done",
       description:
-        "Mark steps of a dealer's opening cards as done, or not done with done: false. Only what the person says was done. The decision maker and the legend need a person: use name_card_person for those. Five or more at once need the person's yes first." +
+        "Mark steps of a dealer's cards as done, or not done with done: false. Only what the person says was done. The decision maker and the legend need a person: use name_card_person for those. Five or more at once need the person's yes first." +
         writeNote,
       inputSchema: z.object({
         item_ids: z.array(stepId()).min(1).max(24),
@@ -583,9 +588,9 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
   server.registerTool(
     "start_cards",
     {
-      title: "Start a dealer's opening cards",
+      title: "Start a dealer's cards",
       description:
-        "Start the 8 opening steps of a dealer that has none (a PK starts them by itself). A rep starts their own. When an admin or manager starts them they go to the dealer's own rep, or to owner_id, which needs the person's yes first." +
+        "Start the 8 Connect steps of a dealer that has none (a PK starts them by itself). A rep starts their own. When an admin or manager starts them they go to the dealer's own rep, or to owner_id, which needs the person's yes first." +
         writeNote,
       inputSchema: z.object({
         account_id: dbId(),
@@ -656,7 +661,7 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Give an account to somebody else",
       description:
-        "For admins: change whose account it is. The new owner sees it and the one before stops seeing it (unless they worked there lately); its opening cards go along. Always needs the person's yes first.",
+        "For admins: change whose account it is. The new owner sees it and the one before stops seeing it (unless they worked there lately); its cards go along. Always needs the person's yes first.",
       inputSchema: z.object({
         account_id: dbId(),
         owner_id: dbId().describe("The new owner's membership id from find"),
@@ -669,7 +674,7 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
   server.registerTool(
     "set_step_date",
     {
-      title: "Set the deadline of an opening step",
+      title: "Set the deadline of a Connect step",
       description: "Set the day (and time, New York) an open step is due. Not for reps: their deadlines are the program's; tell a rep to ask an admin." + writeNote,
       inputSchema: z.object({
         item_id: stepId(),

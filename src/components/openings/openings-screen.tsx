@@ -399,7 +399,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
   const myQuotes = useMemo(
     () => deals
         .filter((d) => d.owner_id === me)
-        .map((d) => ({ account_id: d.primary_account_id, created_at: d.created_at })),
+        .map((d) => ({ account_id: d.primary_account_id, created_at: d.created_at, updated_at: d.updated_at })),
     [deals, me],
   );
 
@@ -586,7 +586,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
               <span style={{ width: `${sum.pct}%` }} />
             </div>
             <p className="op-totals-line">
-              {`${sum.done} of ${sum.total} checks · ${sum.opening} opening · ${sum.opened} opened · ${sum.late} late`}
+              {`${sum.done} of ${sum.total} checks · ${sum.opening} connecting · ${sum.opened} connected · ${sum.late} late`}
             </p>
           </div>
         )}

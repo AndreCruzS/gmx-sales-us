@@ -56,15 +56,15 @@ describe.skipIf(!process.env.MCP_IT)("the dealers and their cards (local stack)"
   });
 
   it("the rep finds it in the list, starts its cards and sees the eight steps", async () => {
-    const list = text(await t.myDealers(deon, { stage: "OPENING", only: "NEW", limit: 100 }));
-    expect(list).toContain(`${NAME} [Opening, new]`);
+    const list = text(await t.myDealers(deon, { stage: "CONNECT", only: "NEW", limit: 100 }));
+    expect(list).toContain(`${NAME} [Connect, new]`);
     expect(list).toContain("Next: Start the first 8 checks.");
     expect(text(await t.dealerCard(deon, { account_id: account }))).toContain("start_cards starts them");
     const started = await t.startCards(deon, { account_id: account });
     expect(started.isError, text(started)).toBeFalsy();
     expect(text(await t.startCards(deon, { account_id: account }))).toBe("This dealer already has its cards.");
     expect(await steps()).toHaveLength(8);
-    expect(text(await t.myDealers(deon, { stage: "OPENING", limit: 100 }))).toMatch(new RegExp(`${NAME} \\[Opening, new\\].*0 of 8 steps done.*Identify the decision maker`));
+    expect(text(await t.myDealers(deon, { stage: "CONNECT", limit: 100 }))).toMatch(new RegExp(`${NAME} \\[Connect, new\\].*0 of 8 steps done.*Identify the decision maker`));
   });
 
   it("the decision maker needs a person, and naming one does the step", async () => {

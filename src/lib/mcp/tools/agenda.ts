@@ -222,7 +222,7 @@ export async function updateFollowUp(ctx: AgentContext, args: UpdateFollowUpArgs
   // A step of the opening cards is worked on the cards, where its deadline is kept.
   if (prior.opening_item_id) {
     return fail(
-      `This is a step of the dealer's opening cards (step id ${prior.opening_item_id}). Mark it done with tick_card_steps; a deadline is set with set_step_date, not by a rep.`,
+      `This is a step of the dealer's cards (step id ${prior.opening_item_id}). Mark it done with tick_card_steps; a deadline is set with set_step_date, not by a rep.`,
     );
   }
   if (await isPkItem(ctx, prior)) return fail("This is a PK follow-up — use update_pk_item.");

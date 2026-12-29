@@ -159,7 +159,7 @@ describe("cardsOf", () => {
     expect(cards.map((c) => c.status)).toEqual(["Done", "Now", "Later"]);
     expect(cards.map((c) => c.current)).toEqual([false, true, false]);
   });
-  it("8/8: every card Done, none current, the dealer Opened at 100%", () => {
+  it("8/8: every card Done, none current, the dealer Connected at 100%", () => {
     const d = dealer([
       ...[1, 2, 3, 4].map(() => ticked("DEALER")),
       ticked("DISTRIBUTOR"),
@@ -169,7 +169,7 @@ describe("cardsOf", () => {
     ]);
     expect(cardsOf(d, NOW).map((c) => c.status)).toEqual(["Done", "Done", "Done"]);
     expect(cardsOf(d, NOW).some((c) => c.current)).toBe(false);
-    expect(dealerProgress(d)).toEqual({ done: 8, total: 8, pct: 100, state: "Opened" });
+    expect(dealerProgress(d)).toEqual({ done: 8, total: 8, pct: 100, state: "Connected" });
   });
   it("a tick in a later card counts while the first is incomplete: 5 of 8 is 63%", () => {
     const d = dealer([
@@ -182,7 +182,7 @@ describe("cardsOf", () => {
       ticked("MARKETING"),
       item("MARKETING"),
     ]);
-    expect(dealerProgress(d)).toEqual({ done: 5, total: 8, pct: 63, state: "Opening" });
+    expect(dealerProgress(d)).toEqual({ done: 5, total: 8, pct: 63, state: "Connecting" });
     expect(cardsOf(d, NOW)[1]).toMatchObject({ status: "Done", done: 2, pct: 100 });
     expect(cardsOf(d, NOW)[2]).toMatchObject({ status: "Later", done: 1, pct: 50 });
   });
@@ -190,7 +190,7 @@ describe("cardsOf", () => {
     const d = dealer([ticked("DEALER"), item("MARKETING")]);
     const cards = cardsOf(d, NOW);
     expect(cards[1]).toMatchObject({ total: 0, status: "Now", current: true });
-    expect(dealerProgress(dealer([])).state).toBe("Opening");
+    expect(dealerProgress(dealer([])).state).toBe("Connecting");
   });
   it("orders each card's items by position", () => {
     const b = item("DEALER", { position: 2 });
@@ -336,11 +336,11 @@ describe("nextStepLabel", () => {
 describe("repLine", () => {
   it("gives the percentage and the three counts", () => {
     const rep = { membership_id: "m1", name: "Anthony Peca", checks_done: 11, checks_total: 32, opening: 3, opened: 1, late: 1 };
-    expect(repLine(rep)).toEqual({ pct: 34, line: "3 opening · 1 opened · 1 late" });
+    expect(repLine(rep)).toEqual({ pct: 34, line: "3 connecting · 1 connected · 1 late" });
   });
   it("is zero percent with no checks", () => {
     const rep = { membership_id: "m1", name: null, checks_done: 0, checks_total: 0, opening: 0, opened: 0, late: 0 };
-    expect(repLine(rep)).toEqual({ pct: 0, line: "0 opening · 0 opened · 0 late" });
+    expect(repLine(rep)).toEqual({ pct: 0, line: "0 connecting · 0 connected · 0 late" });
   });
 });
 
@@ -350,11 +350,11 @@ describe("columnLine", () => {
       pk_activity_id: "pk1",
       started_at: "2026-12-04T15:00:00Z",
     });
-    expect(columnLine(d, NOW)).toBe("PK Dec 4 · Opening · 2 of 3 checks");
+    expect(columnLine(d, NOW)).toBe("PK Dec 4 · Connecting · 2 of 3 checks");
   });
-  it("says Opened when every check is done", () => {
+  it("says Connected when every check is done", () => {
     const d = dealer([ticked("DEALER")], { started_at: "2026-12-04T15:00:00Z" });
-    expect(columnLine(d, NOW)).toBe("Started Dec 4 · Opened · 1 of 1 checks");
+    expect(columnLine(d, NOW)).toBe("Started Dec 4 · Connected · 1 of 1 checks");
   });
 });
 

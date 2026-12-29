@@ -46,7 +46,7 @@ describe("openingLines", () => {
       ]),
       NOW,
     );
-    expect(lines).toEqual(["Opening: 1 of 3 checks", "- Step 2 — Task · due Dec 10 — step id i2", "- Step 3 — step id i3"]);
+    expect(lines).toEqual(["Connect: 1 of 3 checks", "- Step 2 — Task · due Dec 10 — step id i2", "- Step 3 — step id i3"]);
   });
   it("gives an open item's step id, so the agent can mark it", () => {
     const lines = openingLines(
@@ -60,6 +60,6 @@ describe("openingLines", () => {
       dealer([item(1, { done_at: "2026-12-02T10:00:00Z" })], { opened_at: "2026-12-05T09:00:00Z" }),
       NOW,
     );
-    expect(lines).toEqual(["Opened on 2026-12-05"]);
+    expect(lines).toEqual(["Connect done on 2026-12-05"]);
   });
 });

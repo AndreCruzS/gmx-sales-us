@@ -229,15 +229,15 @@ export function dealerProgress(dealer: BoardDealer): {
   done: number;
   total: number;
   pct: number;
-  state: "Opening" | "Opened";
+  state: "Connecting" | "Connected";
 } {
   const total = dealer.items.length;
   const done = dealer.items.filter((i) => i.done_at !== null).length;
   const opened = dealer.opened_at !== null || (total > 0 && done === total);
-  return { done, total, pct: pct(done, total), state: opened ? "Opened" : "Opening" };
+  return { done, total, pct: pct(done, total), state: opened ? "Connected" : "Connecting" };
 }
 
-const isOpened = (d: BoardDealer) => dealerProgress(d).state === "Opened";
+const isOpened = (d: BoardDealer) => dealerProgress(d).state === "Connected";
 const isLate = (d: BoardDealer, now: Date) =>
   !isOpened(d) && d.items.some((i) => isOpenLate(i, now));
 
@@ -262,7 +262,7 @@ export function totals(
     const p = dealerProgress(d);
     done += p.done;
     total += p.total;
-    if (p.state === "Opened") opened += 1;
+    if (p.state === "Connected") opened += 1;
     if (isLate(d, now)) late += 1;
   }
   return { done, total, pct: pct(done, total), opening: dealers.length - opened, opened, late };
@@ -309,7 +309,7 @@ export function nextStepFromItem(
 export function repLine(rep: SummaryRep): { pct: number; line: string } {
   return {
     pct: pct(rep.checks_done, rep.checks_total),
-    line: `${rep.opening} opening · ${rep.opened} opened · ${rep.late} late`,
+    line: `${rep.opening} connecting · ${rep.opened} connected · ${rep.late} late`,
   };
 }
 

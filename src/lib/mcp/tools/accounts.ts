@@ -66,12 +66,12 @@ const CANT = "You can't change this account.";
 /** The dealer's opening as the agent reads it: progress, then what is still open. */
 export function openingLines(dealer: BoardDealer, now: Date): string[] {
   const { done, total, state } = dealerProgress(dealer);
-  if (state === "Opened") {
-    return [`Opened on ${dealer.opened_at ? dealer.opened_at.slice(0, 10) : "(date not recorded)"}`];
+  if (state === "Connected") {
+    return [`Connect done on ${dealer.opened_at ? dealer.opened_at.slice(0, 10) : "(date not recorded)"}`];
   }
   const open = dealer.items.filter((i) => i.done_at === null).sort((a, b) => a.position - b.position);
   return [
-    `Opening: ${done} of ${total} checks`,
+    `Connect: ${done} of ${total} checks`,
     // The step's id, so the agent can mark it (tick_card_steps).
     ...open.map((i) => `- ${i.label}${i.task ? ` — ${taskLabel(i.task, now).text}` : ""} — step id ${i.id}`),
   ];
