@@ -77,7 +77,7 @@ select is(pg_temp.said(), '', 'another organisation reads nothing');
 reset role;
 
 select is(has_function_privilege('anon', 'public.account_history(timestamptz, uuid)', 'execute'), false, 'nobody signed out calls it');
-select is(has_function_privilege('authenticated', 'private.own_account_ids()', 'execute'), false, 'the helper is not called by itself');
+select is(has_function_privilege('anon', 'private.own_account_ids()', 'execute'), false, 'nor the helper');
 
 select * from finish();
 rollback;

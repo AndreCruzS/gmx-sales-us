@@ -8,7 +8,8 @@ import type { SellThroughRow } from "@/lib/domain/sell-through";
 import { fetchAllPages } from "@/lib/supabase/page";
 import { bookedByAccount, byUrgency, nextUp, waitingOn, whenLabel, type Booked, type NextUp } from "./next-up";
 import { suggestionOf } from "./next-moves";
-import { lastOf, orderRhythm, type PlayFacts } from "./plays";
+import { NO_ORDERS, coveredFor, isHighPriority, readOrders, type RecordedOrder, type StockCheck } from "./orders";
+import { lastOf, type PlayFacts } from "./plays";
 import {
   pulseOf,
   purchasesByAccount,
@@ -43,8 +44,12 @@ export type DealerRowData = StagedDealer & {
   /** "Waiting on Bianca": help asked for and not answered yet. */
   waiting: string | null;
   facts: PlayFacts;
-  /** It orders at a rhythm, and the last one it should have placed is missing. */
+  /** It keeps ordering, and has gone too long without one: 45 days, 60, or past the day it was expected. */
   orderMissed: boolean;
+  /** The stock is not moving. */
+  atRisk: boolean;
+  /** Buys enough to get extra time and support. */
+  high: boolean;
   /** Days since anything happened there. */
   idle: number;
 };
@@ -125,13 +130,20 @@ export interface DealerReads {
   lastSeen: ReadonlyMap<string, LastSeen>;
   /** ISO, the last promise kept at each dealer: a next step completed. */
   lastDone: ReadonlyMap<string, string>;
+  /** Orders somebody wrote down, and the looks at the stock. */
+  recorded?: ReadonlyMap<string, readonly RecordedOrder[]>;
+  checks?: ReadonlyMap<string, readonly StockCheck[]>;
+  /** YYYY-MM-01, the last month each house's file named its dealers. */
+  coverage?: ReadonlyMap<string, string>;
+  /** YYYY-MM-DD, the reader's day. */
+  today?: string;
 }
 
 /** The dealers the caller may see (or one of them) and a year of what happened there. */
 export async function fetchDealerReads(supabase: SupabaseClient, today: string, accountId?: string): Promise<DealerReads> {
   const [year, month] = today.split("-").map(Number);
   const first = (by: number) => new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 10);
-  const [accounts, sold, seen, kept] = await Promise.all([
+  const [accounts, sold, seen, kept, orders, looks, cover] = await Promise.all([
     fetchAllPages<AccountRow>((from, to) => {
       const q = supabase
         .from("accounts")
@@ -169,12 +181,40 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
         .order("id")
         .range(from, to);
     }),
+    fetchAllPages<RecordedOrder>((from, to) => {
+      const q = supabase.from("dealer_orders").select("id, account_id, ordered_on, kind, lf").gte("ordered_on", first(-12));
+      return (accountId ? q.eq("account_id", accountId) : q).order("ordered_on").order("id").range(from, to);
+    }),
+    fetchAllPages<StockCheck>((from, to) => {
+      const q = supabase
+        .from("dealer_stock_checks")
+        .select("id, account_id, checked_on, outcome, reorder_on, note, created_at")
+        .gte("checked_on", first(-12));
+      return (accountId ? q.eq("account_id", accountId) : q).order("checked_on").order("id").range(from, to);
+    }),
+    supabase.rpc("dealer_file_coverage"),
   ]);
+  if (cover.error) throw new Error(cover.error.message);
   const lastDone = new Map<string, string>();
   for (const k of kept) {
     if (k.priority !== "ELIMINATE" && !lastDone.has(k.account_id)) lastDone.set(k.account_id, k.completed_at);
   }
-  return { accounts, purchases: purchasesByAccount(sold, first(0)), lastSeen: seenByAccount(seen), lastDone };
+  return {
+    accounts,
+    purchases: purchasesByAccount(sold, first(0)),
+    lastSeen: seenByAccount(seen),
+    lastDone,
+    recorded: groupBy(orders),
+    checks: groupBy(looks),
+    coverage: new Map(((cover.data ?? []) as { distributor_id: string; last_period: string }[]).map((c) => [c.distributor_id, c.last_period] as const)),
+    today,
+  };
+}
+
+function groupBy<T extends { account_id: string }>(rows: readonly T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const r of rows) out.set(r.account_id, [...(out.get(r.account_id) ?? []), r]);
+  return out;
 }
 
 /** The latest of these moments; null when there is none. */
@@ -188,7 +228,7 @@ function newest(...at: (string | null | undefined)[]): string | null {
  * they have. With null, every dealer that was read, whoever has it.
  */
 export function dealerRows(
-  { accounts, purchases, lastSeen, lastDone }: DealerReads,
+  { accounts, purchases, lastSeen, lastDone, recorded, checks, coverage, today }: DealerReads,
   own: { openings: readonly BoardDealer[]; quotes: readonly QuoteRef[]; agenda: readonly Booked[] },
   who: string | null,
   now: Date,
@@ -203,7 +243,24 @@ export function dealerRows(
     quoteMoved.set(q.account_id, newest(at, quoteMoved.get(q.account_id))!);
   }
   const mine = accounts.filter((a) => who === null || a.owner_id === who || count.has(a.id));
-  const staged = stageDealers(mine, own.openings, count, purchases);
+  const books = new Map(
+    [...new Set([...mine.map((a) => a.id), ...own.openings.map((o) => o.account_id)])].map((id) => {
+      const files = purchases.get(id)?.byMonth ?? [];
+      return [
+        id,
+        readOrders({
+          files,
+          recorded: recorded?.get(id) ?? [],
+          checks: checks?.get(id) ?? [],
+          coveredTo: coveredFor(files, coverage ?? new Map()),
+          today: today ?? now.toISOString().slice(0, 10),
+        }),
+      ] as const;
+    }),
+  );
+  // A banner with yards of its own is a group.
+  const groups = new Set(accounts.flatMap((a) => (a.parent_account_id ? [a.parent_account_id] : [])));
+  const staged = stageDealers(mine, own.openings, count, purchases, books);
   const booked = bookedByAccount(own.agenda, who ?? "", staged);
   const byId = new Map(accounts.map((a) => [a.id, a] as const));
   return byUrgency(
@@ -223,15 +280,29 @@ export function dealerRows(
         displayWall: acc?.has_display_wall ?? false,
         displayChecked: acc?.display_last_verified_at ?? null,
         orderMonths: d.purchases?.periods ?? [],
+        orders: books.get(d.id) ?? NO_ORDERS,
       };
       return {
         ...d,
         facts,
-        orderMissed: d.stage === "RECURRING" && (orderRhythm(facts.orderMonths, now)?.overdue ?? false),
+        orderMissed: facts.orders.alarm !== null,
+        atRisk: facts.orders.atRisk,
+        high: isHighPriority(facts.orders, groups.has(d.id)),
         booked: steps,
         next: nextUp(d, steps, now),
         waiting: waitingOn(d),
-        ...pulseOf(d, { created: acc?.created_at ?? now.toISOString(), lastActivity: newest(seen?.moved, lastDone.get(d.id), quoteMoved.get(d.id)) }, now),
+        ...pulseOf(
+          d,
+          {
+            created: acc?.created_at ?? now.toISOString(),
+            lastActivity: newest(
+              seen?.moved,
+              lastDone.get(d.id),
+              quoteMoved.get(d.id),
+              facts.orders.last && !facts.orders.lastMonthOnly ? `${facts.orders.last}T12:00:00Z` : null,
+              facts.orders.check ? `${facts.orders.check.checked_on}T12:00:00Z` : null,
+            ),
+          }, now),
       };
     }),
   );

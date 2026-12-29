@@ -20,15 +20,20 @@ const LABEL: Record<string, string> = {
   contacts: "contact",
   account_notes: "account note",
   opportunities: "quote",
+  dealer_orders: "order",
+  dealer_stock_checks: "stock check",
 };
 
 const label = (a: LoggedAction) =>
   `${a.op === "create" ? "created" : "changed"} ${LABEL[a.entity] ?? a.entity} (${a.tool}, ${a.created_at})`;
 
+/** What was created and can simply be deleted again. */
+const UNMADE: ReadonlySet<string> = new Set(["next_action_subtasks", "account_notes", "dealer_orders", "dealer_stock_checks"]);
+
 /** Whether undo has any way to reverse this action (before RLS, which can still refuse). */
 function reversible(a: LoggedAction): boolean {
   if (a.op === "update") return !!a.before && Object.keys(a.before).length > 0;
-  return a.entity === "next_actions" || a.entity === "next_action_subtasks" || a.entity === "account_notes";
+  return UNMADE.has(a.entity) || a.entity === "next_actions";
 }
 
 type Outcome = { line: string } | { problem: CallToolResult };
@@ -89,7 +94,7 @@ async function reverse(ctx: AgentContext, a: LoggedAction): Promise<Outcome> {
     return { line: "Closed it (you can't delete items)." };
   }
 
-  if (a.entity === "next_action_subtasks" || a.entity === "account_notes") {
+  if (UNMADE.has(a.entity)) {
     const del = await ctx.db.from(a.entity).delete().eq("id", a.entity_id).select("id");
     if (del.error) {
       const known = dbProblem(del.error);
@@ -163,7 +168,7 @@ export function registerUndoTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Undo what the agent just did",
       description:
-        "Reverses the newest thing this agent changed in this conversation's sign-in session (within 24 hours), or a specific action_id from the list this tool returns. It only does what the person could do in the app: created follow-ups are deleted (or closed when the person cannot delete), changes are put back as they were, subtasks and account notes are deleted; other creations cannot be undone, and you are told so. The cards of a dealer (tick_card_steps, name_card_person, start_cards, help, give_account) are not covered: to take back one of those, never call this, do what its receipt says. Always tell the person exactly what was reversed.",
+        "Reverses the newest thing this agent changed in this conversation's sign-in session (within 24 hours), or a specific action_id from the list this tool returns. It only does what the person could do in the app: created follow-ups are deleted (or closed when the person cannot delete), changes are put back as they were, subtasks, account notes, orders and stock checks are deleted; other creations cannot be undone, and you are told so. The cards of a dealer (tick_card_steps, name_card_person, start_cards, help, give_account) are not covered: to take back one of those, never call this, do what its receipt says. Always tell the person exactly what was reversed.",
       inputSchema: z.object({
         action_id: dbId().optional().describe("One of the ids listed by an earlier undo_last; default the newest"),
       }),

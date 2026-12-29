@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SellThroughRow } from "@/lib/domain/sell-through";
 import type { BoardDealer } from "../types";
+import { NO_ORDERS } from "../orders";
 import { pulseOf, purchasesByAccount, stageDealers, stageLine, stageOf } from "../stages";
 
 const opening = (over: Partial<BoardDealer> = {}): BoardDealer => ({
@@ -27,8 +28,10 @@ describe("the stage of a dealer", () => {
     expect(stageOf({ ...none, quotes: 1 })).toBe("DEVELOPMENT");
     expect(stageOf({ ...none, purchases: { months: 1, last: "2026-10-01", periods: [] } })).toBe("DEVELOPMENT");
   });
-  it("recurs from the second month, whatever its checks say", () => {
-    expect(stageOf({ opening: opening(), quotes: 0, purchases: { months: 2, last: "2026-10-01", periods: [] } })).toBe("RECURRING");
+  it("recurs once it has the habit of ordering, whatever its checks say", () => {
+    expect(stageOf({ opening: opening(), quotes: 0, purchases: null, orders: { ...NO_ORDERS, last: "2026-12-01", habit: true } })).toBe("RECURRING");
+    expect(stageOf({ opening: opening(), quotes: 0, purchases: { months: 5, last: "2026-10-01", periods: [] } })).toBe("DEVELOPMENT");
+    expect(stageOf({ opening: opening(), quotes: 0, purchases: null, orders: { ...NO_ORDERS, last: "2026-12-01" } })).toBe("DEVELOPMENT");
   });
 });
 
@@ -38,7 +41,7 @@ describe("purchases", () => {
       [sale({}), sale({}), sale({ period: "2026-11-01" }), sale({ period: "2026-12-01" })],
       "2026-12-01",
     );
-    expect(got.get("a1")).toEqual({ months: 2, last: "2026-11-01", periods: ["2026-10-01", "2026-11-01"] });
+    expect(got.get("a1")).toMatchObject({ months: 2, last: "2026-11-01", periods: ["2026-10-01", "2026-11-01"] });
   });
 });
 

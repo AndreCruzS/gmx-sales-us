@@ -121,6 +121,7 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
   const [region, setRegion] = useState("");
   const [tier, setTier] = useState("");
   const [sort, setSort] = useState<BookSort>("QUIET");
+  const [mark, setMark] = useState<"high" | "atRisk" | null>(null);
   const [q, setQ] = useState("");
 
   useEffect(() => {
@@ -167,10 +168,11 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
       (r) =>
         (!owner || r.ownerId === owner) &&
         (!region || r.regionId === region) &&
+        (!mark || r[mark]) &&
         (!tier || (tier === "NONE" ? r.tier === null : r.tier === tier)) &&
         (!term || `${r.name} ${r.city ?? ""} ${names.get(r.parentId ?? "") ?? ""}`.toLowerCase().includes(term)),
     );
-  }, [all, owner, region, tier, q, names]);
+  }, [all, owner, region, tier, mark, q, names]);
   const shown = useMemo(() => sortBook(placed.filter((r) => inFigure(r, figure)), sort), [placed, figure, sort]);
 
   const size = usePageSize(20, 12);
@@ -178,7 +180,7 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
   const top = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setPage(0);
-  }, [figure, owner, region, tier, sort, q, setPage]);
+  }, [figure, owner, region, tier, mark, sort, q, setPage]);
 
   if (!rows || !now) {
     if (!failed) return <span className="skel" style={{ width: "100%", height: 240 }} aria-busy="true" />;
@@ -260,6 +262,15 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
               onChange={setTier}
             />
           )}
+          {(["high", "atRisk"] as const).map((k) => {
+            const n = all.filter((r) => r[k]).length;
+            if (n === 0) return null;
+            return (
+              <button key={k} type="button" className="chip" aria-pressed={mark === k} onClick={() => setMark((v) => (v === k ? null : k))}>
+                {k === "high" ? "High priority" : "At risk"} <span className="chip-count">{n}</span>
+              </button>
+            );
+          })}
           <ChipSelect
             label="Order the list"
             allLabel={SORTS[0].label}
@@ -310,6 +321,8 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
                         {r.tier}
                       </span>
                     )}
+                    {r.atRisk && <span className="stage-tag" data-mark="risk">At risk</span>}
+                    {r.high && <span className="stage-tag" data-mark="high">High priority</span>}
                   </span>
                   <span className="dw-row-meta">
                     {[

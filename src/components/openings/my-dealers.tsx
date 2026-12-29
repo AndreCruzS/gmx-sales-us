@@ -54,6 +54,12 @@ export function MyDealers({
   onQuoted: () => void;
 }) {
   const [reads, setReads] = useState<DealerReads | null>(null);
+  // Read again when an order or a look at the stock was written down here.
+  const [stamp, setStamp] = useState(0);
+  // Written down with no signal: which pull the device had then. It counts, and
+  // the dealers are read again, once a later one lands.
+  const [heldAt, setHeldAt] = useState<string | number | null | undefined>(undefined);
+  const held = heldAt !== undefined && heldAt === (syncedAt ?? null);
   const [error, setError] = useState<string | null>(null);
   const [agenda, setAgenda] = useState<readonly Booked[]>([]);
   const [stage, setStage] = useState<Stage | null>(null);
@@ -72,6 +78,7 @@ export function MyDealers({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (held) return;
     let gone = false;
     void (async () => {
       try {
@@ -86,7 +93,7 @@ export function MyDealers({
     return () => {
       gone = true;
     };
-  }, []);
+  }, [stamp, held]);
 
   useEffect(() => {
     let gone = false;
@@ -193,6 +200,11 @@ export function MyDealers({
         </SidePanel>
       )}
       <BoardNotices offline={offline} error={error ?? tickError} />
+      {held && (
+        <p className="t-sub" role="status">
+          Saved on this device. It counts as soon as there is a signal.
+        </p>
+      )}
       {here.length === 0 ? (
         rows.length > 0 ? (
           <p className="t-sub">No dealer here right now.</p>
@@ -236,6 +248,7 @@ export function MyDealers({
               help={help}
               onStart={offline || busyId !== null ? undefined : () => void start(d.id)}
               onQuoted={onQuoted}
+              onRecorded={() => (navigator.onLine ? setStamp((n) => n + 1) : setHeldAt(syncedAt ?? null))}
               onBooked={(item) => setAgenda((list) => [...list, item])}
             />
           ))}

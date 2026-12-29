@@ -2370,6 +2370,144 @@ export type Database = {
           },
         ]
       }
+      dealer_orders: {
+        Row: {
+          account_id: string
+          created_at: string
+          created_by: string | null
+          created_via: string | null
+          distributor_id: string | null
+          id: string
+          kind: string
+          lf: number | null
+          note: string | null
+          ordered_on: string
+          org_id: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          created_by?: string | null
+          created_via?: string | null
+          distributor_id?: string | null
+          id?: string
+          kind: string
+          lf?: number | null
+          note?: string | null
+          ordered_on: string
+          org_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          created_by?: string | null
+          created_via?: string | null
+          distributor_id?: string | null
+          id?: string
+          kind?: string
+          lf?: number | null
+          note?: string | null
+          ordered_on?: string
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dealer_orders_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dealer_orders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dealer_orders_distributor_id_fkey"
+            columns: ["distributor_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dealer_orders_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dealer_stock_checks: {
+        Row: {
+          account_id: string
+          checked_on: string
+          created_at: string
+          created_by: string | null
+          created_via: string | null
+          id: string
+          note: string | null
+          org_id: string
+          outcome: string
+          reorder_on: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          checked_on: string
+          created_at?: string
+          created_by?: string | null
+          created_via?: string | null
+          id?: string
+          note?: string | null
+          org_id: string
+          outcome: string
+          reorder_on?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          checked_on?: string
+          created_at?: string
+          created_by?: string | null
+          created_via?: string | null
+          id?: string
+          note?: string | null
+          org_id?: string
+          outcome?: string
+          reorder_on?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dealer_stock_checks_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dealer_stock_checks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dealer_stock_checks_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       distributor_branches: {
         Row: {
           city: string | null
@@ -11284,6 +11422,10 @@ export type Database = {
         Returns: undefined
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
+      dealer_file_coverage: {
+        Args: never
+        Returns: { distributor_id: string; last_period: string }[]
+      }
       get_integration_secret: { Args: { p_ref: string }; Returns: string }
       hubspot_apply_deal: {
         Args: {

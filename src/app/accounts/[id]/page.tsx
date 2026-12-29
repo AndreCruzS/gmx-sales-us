@@ -32,6 +32,8 @@ import { getOfflineLayer, type CachedAccount } from "@/lib/offline";
 import { type RelationshipType } from "@/lib/domain/enums";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { AccountOwner } from "@/components/account-owner";
+import { OrderPanel, StockPanel } from "@/components/dealer-records";
+import { KIND_LABEL } from "@/lib/openings/orders";
 import { ViaAgent } from "@/components/via-agent";
 import { isAdmin } from "@/lib/domain/roles";
 import type { Via } from "@/lib/domain/via";
@@ -75,6 +77,61 @@ interface Activity {
   mine?: boolean;
   by_name?: string | null;
 }
+/** An order or a look at the stock, worded for the history. */
+interface BuyingLine {
+  id: string;
+  table: "dealer_orders" | "dealer_stock_checks";
+  at: string;
+  title: string;
+  text: string | null;
+  createdBy: string | null;
+  via: Via | null;
+}
+async function readBuying(accountId: string): Promise<BuyingLine[]> {
+  const supabase = getSupabaseBrowserClient();
+  const [o, c] = await Promise.all([
+    supabase
+      .from("dealer_orders")
+      .select("id, ordered_on, kind, lf, note, created_by, created_via, house:accounts!dealer_orders_distributor_id_fkey(name)")
+      .eq("account_id", accountId)
+      .order("ordered_on", { ascending: false })
+      .limit(50),
+    supabase
+      .from("dealer_stock_checks")
+      .select("id, checked_on, outcome, reorder_on, note, created_by, created_via")
+      .eq("account_id", accountId)
+      .order("checked_on", { ascending: false })
+      .limit(50),
+  ]);
+  const orders = (o.data ?? []) as unknown as {
+    id: string; ordered_on: string; kind: "STOCK" | "PROJECT"; lf: number | null; note: string | null;
+    created_by: string | null; created_via: Via | null; house: { name: string } | null;
+  }[];
+  const looks = (c.data ?? []) as unknown as {
+    id: string; checked_on: string; outcome: string; reorder_on: string | null; note: string | null; created_by: string | null; created_via: Via | null;
+  }[];
+  return [
+    ...orders.map((x) => ({
+      id: x.id,
+      table: "dealer_orders" as const,
+      at: `${x.ordered_on}T12:00:00`,
+      title: `Order · ${KIND_LABEL[x.kind]}${x.lf ? ` · ${Number(x.lf).toLocaleString("en-US")} LF` : ""}`,
+      text: [x.house ? `Through ${displayAccountName(x.house.name)}` : null, x.note].filter(Boolean).join(". ") || null,
+      createdBy: x.created_by,
+      via: x.created_via,
+    })),
+    ...looks.map((x) => ({
+      id: x.id,
+      table: "dealer_stock_checks" as const,
+      at: `${x.checked_on}T12:00:00`,
+      title: x.outcome === "NOT_MOVING" ? "Stock check · Not moving" : "Stock check · Selling",
+      text: [x.reorder_on ? `Next order expected ${formatDay(x.reorder_on)}` : null, x.note].filter(Boolean).join(". ") || null,
+      createdBy: x.created_by,
+      via: x.created_via,
+    })),
+  ];
+}
+
 interface NextAction {
   id: string;
   action: string;
@@ -122,6 +179,9 @@ export default function AccountPage() {
   const [parentName, setParentName] = useState<string | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
+  // Orders written down and looks at the stock, as lines of the history.
+  const [buying, setBuying] = useState<BuyingLine[]>([]);
+  const [recording, setRecording] = useState<"order" | "stock" | null>(null);
   const [actions, setActions] = useState<NextAction[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
@@ -326,6 +386,7 @@ export default function AccountPage() {
 
       setContacts((c.data as Contact[]) ?? []);
       setActivities((act.data as Activity[]) ?? []);
+      if ((acc as Account).account_type === "DEALER") setBuying(await readBuying(id));
       setActions((na.data as NextAction[]) ?? []);
       setOpportunities((opp.data as Opportunity[]) ?? []);
       setRelationships((rel.data as unknown as Relationship[]) ?? []);
@@ -419,9 +480,33 @@ export default function AccountPage() {
           author: n.author,
           via: n.created_via ?? null,
         })),
+        ...buying.map((b) => ({
+          kind: "buying" as const,
+          id: b.id,
+          at: b.at,
+          activityType: b.title,
+          text: b.text,
+          keyInfo: null as string | null,
+          author: null as string | null,
+          via: b.via,
+        })),
       ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
-    [activities, notes],
+    [activities, notes, buying],
   );
+
+  // Written down wrong: whoever wrote it, or an admin, takes it back.
+  const mayRemove = (lineId: string) =>
+    isAdmin(profile?.role) || buying.find((b) => b.id === lineId)?.createdBy === profile?.membershipId;
+  async function removeBuying(lineId: string) {
+    const line = buying.find((b) => b.id === lineId);
+    if (!line || !window.confirm(`Remove "${line.title}"?`)) return;
+    const { data, error } = await getSupabaseBrowserClient().from(line.table).delete().eq("id", lineId).select("id");
+    if (error || !data?.length) {
+      setNoteError("It was not removed. Try again with a connection.");
+      return;
+    }
+    setBuying((list) => list.filter((b) => b.id !== lineId));
+  }
 
   // A note goes through the outbox like everything else written here, so it
   // survives no signal; it shows at once and syncs behind.
@@ -719,7 +804,19 @@ export default function AccountPage() {
           >
             Create a quote
           </Link>
+          {account.account_type === "DEALER" && (
+            <>
+              <button type="button" className="btn-secondary" onClick={() => setRecording("order")}>
+                Record an order
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => setRecording("stock")}>
+                Check the stock
+              </button>
+            </>
+          )}
         </div>
+        {recording === "order" && <OrderPanel dealer={account} onClose={() => setRecording(null)} onSaved={() => void load()} />}
+        {recording === "stock" && <StockPanel dealer={account} onClose={() => setRecording(null)} onSaved={() => void load()} />}
         {visitChoice && (
           <div className="acct-visit-choice">
             <Link href={`/say?account=${id}`} className="btn-secondary">
@@ -1188,7 +1285,9 @@ export default function AccountPage() {
                   <span className="t-title block">
                     {h.kind === "note"
                       ? `Note${h.author ? ` · ${h.author}` : ""}`
-                      : `${humanize(h.activityType)}${h.author ? ` · ${h.author}` : ""}`}
+                      : h.kind === "buying"
+                        ? h.activityType
+                        : `${humanize(h.activityType)}${h.author ? ` · ${h.author}` : ""}`}
                   </span>
                   {h.text && (
                     <span className="t-sub block" style={{ whiteSpace: "pre-line" }}>
@@ -1203,6 +1302,11 @@ export default function AccountPage() {
                   )}
                   <ViaAgent via={h.via} />
                 </span>
+                {h.kind === "buying" && mayRemove(h.id) && (
+                  <button type="button" className="btn-quiet shrink-0" onClick={() => void removeBuying(h.id)}>
+                    Remove
+                  </button>
+                )}
               </li>
             ))}
           </ul>

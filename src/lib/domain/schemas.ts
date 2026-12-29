@@ -367,6 +367,31 @@ export const accountNoteCreateSchema = z.object({
 });
 export type AccountNoteCreate = z.infer<typeof accountNoteCreateSchema>;
 
+// The dealer's own orders and the looks at its stock (Bianca, 2026-12-29).
+// created_by is the signed-in member, stamped by the database.
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const dealerOrderCreateSchema = z.object({
+  id: uuid,
+  org_id: uuid,
+  account_id: uuid,
+  ordered_on: isoDay,
+  kind: z.enum(["STOCK", "PROJECT"]),
+  lf: z.number().positive().nullable().optional(),
+  distributor_id: uuid.nullable().optional(),
+  note: z.string().trim().min(1).nullable().optional(),
+});
+export const dealerStockCheckCreateSchema = z
+  .object({
+    id: uuid,
+    org_id: uuid,
+    account_id: uuid,
+    checked_on: isoDay,
+    outcome: z.enum(["SELLING", "NOT_MOVING"]),
+    reorder_on: isoDay.nullable().optional(),
+    note: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((v) => v.outcome === "SELLING" || !!v.note, { message: "What does not move needs a plan", path: ["note"] });
+
 // PK by voice (2026-11-04): a voice-drafted PK follow-up's checklist and its
 // first note ride the outbox after their item (FIFO), so they work offline.
 // The database stamps created_by / author_id from the signed-in member.
@@ -396,6 +421,8 @@ export const ENTITY_TABLES = {
   account: "accounts",
   account_relationship: "account_relationships",
   account_note: "account_notes",
+  dealer_order: "dealer_orders",
+  dealer_stock_check: "dealer_stock_checks",
   opportunity: "opportunities",
   next_action_subtask: "next_action_subtasks",
   next_action_note: "next_action_notes",
@@ -417,6 +444,8 @@ export const outboxPayloadSchemas: Record<string, z.ZodTypeAny> = {
   "account:update": accountUpdateSchema,
   "account_relationship:create": accountRelationshipCreateSchema,
   "account_note:create": accountNoteCreateSchema,
+  "dealer_order:create": dealerOrderCreateSchema,
+  "dealer_stock_check:create": dealerStockCheckCreateSchema,
   "next_action_subtask:create": nextActionSubtaskCreateSchema,
   "next_action_note:create": nextActionNoteCreateSchema,
   "opportunity:create": opportunityCreateSchema,
