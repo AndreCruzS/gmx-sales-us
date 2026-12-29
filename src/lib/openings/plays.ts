@@ -14,6 +14,10 @@ import type { StagedDealer } from "./stages";
 export interface PlayFacts {
   /** ISO, the last time somebody stood in front of them. */
   lastVisit: string | null;
+  /** ISO, the last time anything was recorded with them: a visit, a call, an e-mail. */
+  lastContact: string | null;
+  /** ISO, the last time a builder was seen with them. */
+  lastBuilder: string | null;
   /** ISO, the newest quote. */
   lastQuote: string | null;
   /** ISO, the last sample followed up. */
@@ -56,7 +60,6 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const DAY = 86_400_000;
 const VISIT_DAYS = 30;
 const DISPLAY_DAYS = 180;
-const QUOTE_DAYS = 7;
 
 const daysAgo = (iso: string, now: Date) => Math.floor((now.getTime() - Date.parse(iso)) / DAY);
 function day(iso: string, now: Date): string {
@@ -210,26 +213,6 @@ export function lastOf(d: StagedDealer, f: PlayFacts, now: Date): string | null 
   }
   const newest = events.sort((x, y) => y.at - x.at)[0];
   return newest ? `Last: ${newest.text}` : null;
-}
-
-/**
- * What the stage suggests when nothing is booked with a dealer: one thing, the
- * first that applies. A FIRST DRAFT, like the moves themselves.
- */
-export function suggestionOf(d: StagedDealer, f: PlayFacts, now: Date): string {
-  const noVisit = !f.lastVisit || daysAgo(f.lastVisit, now) > VISIT_DAYS;
-  if (d.stage === "RECURRING") {
-    if (orderRhythm(f.orderMonths, now)?.overdue) return "Ask why the order did not come";
-    if (noVisit) return "Plan a visit";
-    if (f.displayWall && (!f.displayChecked || daysAgo(f.displayChecked, now) > DISPLAY_DAYS)) return "Check the display";
-    return "Offer a product they do not buy yet";
-  }
-  if (f.lastQuote && daysAgo(f.lastQuote, now) > QUOTE_DAYS) return "Follow up on the quote";
-  if (noVisit) return "Plan a visit";
-  if (d.quotes === 0) return "Send a quote";
-  if (!f.lastSample) return "Send samples";
-  if (!f.displayWall) return "Talk about a display";
-  return "Set the next step";
 }
 
 /** Development ends at the second order: how many there are. */

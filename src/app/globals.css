@@ -13143,17 +13143,122 @@ textarea.pkd-select {
   font-weight: 600;
   color: var(--ink);
 }
-.drow-booked-item {
+/* What to do next: a card each, side by side, four to a view; the ones that do
+   not fit are swiped to. */
+.next-moves {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding-block: 8px;
-  border-bottom: 1px solid var(--rule);
-  font-size: var(--text-base);
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
-.drow-booked-item .drow-when {
-  flex: none;
-  align-self: center;
+.next-moves-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+.next-moves-arrows {
+  display: flex;
+  gap: 8px;
+}
+.next-moves-arrows button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(43, 42, 42, 0.12);
+  background: var(--surface-card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.next-moves-arrows button:first-child svg {
+  transform: rotate(180deg);
+}
+.next-moves-arrows button:disabled {
+  color: var(--sand);
+  cursor: default;
+}
+.moves {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 36px) / 4);
+  gap: 12px;
+  /* Room for the cards' own shadow. */
+  margin: -4px;
+  padding: 4px 4px 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 4px;
+  scrollbar-width: none;
+}
+.moves::-webkit-scrollbar {
+  display: none;
+}
+.move {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 116px;
+  padding: 14px 16px 12px;
+  border-radius: 14px;
+  background: var(--surface-card);
+  box-shadow: 0 0 0 1px rgba(43, 42, 42, 0.07), 0 2px 6px rgba(43, 42, 42, 0.07);
+  scroll-snap-align: start;
+}
+.move[data-now] {
+  box-shadow: 0 0 0 2px var(--signal), 0 2px 6px rgba(43, 42, 42, 0.07);
+}
+.move-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.move[data-now] .move-tag {
+  padding: 0 7px;
+  border-radius: var(--r-tag);
+  background: var(--signal);
+  font-weight: 600;
+  color: var(--ink);
+}
+.move-text {
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.move[data-done] .move-text {
+  font-weight: 400;
+  color: var(--muted);
+}
+.move-fact {
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.move > .act-btn.act-btn {
+  margin: auto 0 0;
+}
+.move > .btn-secondary.act-btn.act-btn {
+  border: 1px solid var(--rule);
+}
+.move .btn-secondary.act-btn:hover {
+  border-color: var(--ink);
+}
+@media (max-width: 1023px) {
+  .moves {
+    grid-auto-columns: calc((100% - 24px) / 3);
+  }
+}
+@media (max-width: 767px) {
+  .moves {
+    grid-auto-columns: 74%;
+  }
 }
 .drow-actions {
   display: flex;
@@ -13237,7 +13342,8 @@ textarea.pkd-select {
 /* What can be pressed looks pressed: the app's own graphite pill, kept small so
    five in a row stay quiet (Andre, 2026-12-29). The thumb still gets 44px: the
    pill's reach goes past its edge. */
-.btn-primary.act-btn {
+.btn-primary.act-btn,
+.btn-secondary.act-btn {
   position: relative;
   display: inline-flex;
   flex: none;
@@ -13253,7 +13359,8 @@ textarea.pkd-select {
   font-weight: 500;
   line-height: 1;
 }
-.btn-primary.act-btn::after {
+.btn-primary.act-btn::after,
+.btn-secondary.act-btn::after {
   content: "";
   position: absolute;
   inset: -7px 0;

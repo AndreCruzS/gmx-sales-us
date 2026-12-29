@@ -17,8 +17,9 @@ import { stepGuide } from "@/lib/openings/guide";
 import { agoLabel, helpReasons, isWaiting, reasonLabel, waitingLabel, type HelpReason, type OpenHelp } from "@/lib/openings/help";
 import type { HelpMailKind } from "@/lib/openings/help-mail";
 import { deliverHelpMail } from "@/lib/openings/help-mail-send";
+import { movesOf } from "@/lib/openings/next-moves";
 import { doNow, whenLabel, type Booked } from "@/lib/openings/next-up";
-import { playsOf, talliesOf } from "@/lib/openings/plays";
+import { talliesOf } from "@/lib/openings/plays";
 import { STAGES, type Stage } from "@/lib/openings/stages";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 import { cardsOf, dealerProgress } from "@/lib/openings/view";
@@ -264,12 +265,10 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
     }
   }
   const booked = { all: d.booked.length, late: d.booked.filter((b) => b.due_date < today).length };
-  if (d.stage !== "OPENING") {
-    lines.push(
-      `WHAT THERE IS TO DO IN ${stageName(d.stage).toUpperCase()} (no order, they repeat)`,
-      ...playsOf(d, d.facts, booked, now).map((p) => `- ${p.title}: ${p.fact ? `${p.fact}. ` : ""}${p.what}${p.due ? " (time for it)" : ""}`),
-    );
-  }
+  lines.push(
+    `WHAT TO DO NEXT IN ${wordOf(d.stage)}${d.stage === "OPENING" ? "" : " (no order, they repeat)"}`,
+    ...movesOf(d, d.facts, booked, now).map((m) => `- ${m.done ? "done: " : ""}${m.text}${m.fact ? `. ${m.fact}` : ""}${m.now ? " (DO THIS NEXT)" : ""}`),
+  );
   lines.push(`NEXT STEPS BOOKED (${booked.all})`, ...d.booked.map((b) => `- ${b.due_date}${b.due_time ? ` ${b.due_time.slice(0, 5)}` : ""}: ${b.action} — id ${b.id}`));
   const contacts = people.data ?? [];
   lines.push(
@@ -544,7 +543,7 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Open a dealer's cards",
       description:
-        "One dealer's work: its stage, the 8 Connect steps with their ids, how each is done, deadlines and any help asked, what there is to do in Develop or Retain, the next steps booked and the people there. Read it before marking a step. For notes, e-mails and quotes use get_account. Read-only.",
+        "One dealer's work: its stage, the 8 Connect steps with their ids, how each is done, deadlines and any help asked, what to do next in its stage, the next steps booked and the people there. Read it before marking a step. For notes, e-mails and quotes use get_account. Read-only.",
       inputSchema: z.object({ account_id: dbId() }),
     },
     tool<DealerCardArgs>(getCtx, (ctx, a) => dealerCard(ctx, a)),

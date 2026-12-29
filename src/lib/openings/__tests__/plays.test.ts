@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { lastOf, orderRhythm, ordersToGo, playsOf, suggestionOf, talliesOf, type PlayFacts } from "../plays";
+import { lastOf, orderRhythm, ordersToGo, playsOf, talliesOf, type PlayFacts } from "../plays";
 import type { StagedDealer } from "../stages";
 
 const NOW = new Date("2026-12-29T15:00:00Z");
 const facts = (over: Partial<PlayFacts> = {}): PlayFacts => ({
-  lastVisit: null, lastQuote: null, lastSample: null, visits: 0, samples: 0, followUps: 0, displayWall: false, displayChecked: null, orderMonths: [], ...over,
+  lastVisit: null, lastContact: null, lastBuilder: null, lastQuote: null, lastSample: null, visits: 0, samples: 0, followUps: 0, displayWall: false, displayChecked: null, orderMonths: [], ...over,
 });
 const dealer = (over: Partial<StagedDealer> = {}): StagedDealer => ({
   id: "a", name: "Ganahl", city: null, stage: "DEVELOPMENT", opening: null, quotes: 0, purchases: null, ...over,
@@ -58,21 +58,5 @@ describe("all there is to do, side by side", () => {
     expect(lastOf(dealer(), facts({ lastVisit: "2026-11-03T18:00:00Z", lastQuote: "2026-11-04T18:00:00Z" }), NOW)).toBe("Last: Quote Nov 4");
     expect(lastOf(dealer({ stage: "RECURRING" }), facts({ orderMonths: ["2026-09-01", "2026-10-01"] }), NOW)).toBe("Last: Order Oct 2026");
     expect(lastOf(dealer(), facts(), NOW)).toBeNull();
-  });
-});
-
-describe("the suggestion", () => {
-  const visited = { lastVisit: "2026-12-20T18:00:00Z" };
-  it("development: the quote left unanswered, then what was never done", () => {
-    expect(suggestionOf(dealer({ quotes: 1 }), facts({ lastQuote: "2026-12-01T18:00:00Z" }), NOW)).toBe("Follow up on the quote");
-    expect(suggestionOf(dealer(), facts(), NOW)).toBe("Plan a visit");
-    expect(suggestionOf(dealer(), facts(visited), NOW)).toBe("Send a quote");
-    expect(suggestionOf(dealer({ quotes: 1 }), facts({ ...visited, lastQuote: "2026-12-27T18:00:00Z" }), NOW)).toBe("Send samples");
-  });
-  it("recurring: the order that did not come goes first", () => {
-    const r = dealer({ stage: "RECURRING" });
-    expect(suggestionOf(r, facts({ orderMonths: ["2026-08-01", "2026-09-01"] }), NOW)).toBe("Ask why the order did not come");
-    expect(suggestionOf(r, facts({ orderMonths: ["2026-10-01", "2026-11-01"] }), NOW)).toBe("Plan a visit");
-    expect(suggestionOf(r, facts({ ...visited, orderMonths: ["2026-10-01", "2026-11-01"] }), NOW)).toBe("Offer a product they do not buy yet");
   });
 });

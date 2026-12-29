@@ -72,6 +72,8 @@ interface Activity {
   what_happened: string | null;
   key_information: string | null;
   created_via?: Via | null;
+  mine?: boolean;
+  by_name?: string | null;
 }
 interface NextAction {
   id: string;
@@ -289,11 +291,9 @@ export default function AccountPage() {
           .eq("account_id", id)
           .order("is_champion", { ascending: false }),
         supabase
-          .from("activities")
-          .select(
-            "id, activity_type, occurred_at, what_happened, key_information, created_via",
-          )
-          .eq("primary_account_id", id)
+          // Whoever recorded it, not only one's own work (account_history).
+          .rpc("account_history", { p_account_id: id })
+          .select("id, activity_type, occurred_at, what_happened, key_information, created_via, mine, by_name")
           .order("occurred_at", { ascending: false })
           .limit(10),
         supabase
@@ -406,7 +406,7 @@ export default function AccountPage() {
           activityType: a.activity_type,
           text: a.what_happened,
           keyInfo: a.key_information,
-          author: null as string | null,
+          author: (a.mine === false ? (a.by_name ?? null) : null) as string | null,
           via: a.created_via ?? null,
         })),
         ...notes.map((n) => ({
@@ -1188,7 +1188,7 @@ export default function AccountPage() {
                   <span className="t-title block">
                     {h.kind === "note"
                       ? `Note${h.author ? ` · ${h.author}` : ""}`
-                      : humanize(h.activityType)}
+                      : `${humanize(h.activityType)}${h.author ? ` · ${h.author}` : ""}`}
                   </span>
                   {h.text && (
                     <span className="t-sub block" style={{ whiteSpace: "pre-line" }}>

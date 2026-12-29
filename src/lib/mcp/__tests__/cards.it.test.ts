@@ -41,6 +41,7 @@ describe.skipIf(!process.env.MCP_IT)("the dealers and their cards (local stack)"
   afterAll(() => {
     if (!account) return;
     sql(`delete from next_actions where account_id = '${account}'`);
+    sql(`delete from activities where primary_account_id = '${account}'`);
     sql(`delete from account_openings where account_id = '${account}'`);
     sql(`delete from contacts where account_id = '${account}'`);
     sql(`delete from accounts where id = '${account}'`);
@@ -120,6 +121,18 @@ describe.skipIf(!process.env.MCP_IT)("the dealers and their cards (local stack)"
     expect(text(moved)).toContain("tick_card_steps");
   });
 
+  it("what an admin records at the rep's dealer shows to the rep, with who recorded it", async () => {
+    const { logVisit } = await import("../tools/agenda");
+    const { getAccount } = await import("../tools/accounts");
+    const before = text(await t.dealerCard(deon, { account_id: account }));
+    const done = await logVisit(admin, { account_id: account, activity_type: "DEALER_VISIT", occurred_at: new Date().toISOString(), what_happened: `Seen ${run}` });
+    expect(done.isError, text(done)).toBeFalsy();
+    expect(sql(`select count(*) from activities where primary_account_id = '${account}' and owner_id = '${admin.me.membershipId}'`)).toBe("1");
+    expect(before).not.toContain("by Bianca");
+    expect(text(await getAccount(deon, { id: account }))).toMatch(new RegExp(`dealer visit, by Bianca[^:]*: Seen ${run}`));
+    expect((await getAccount(anthony, { id: account })).isError).toBe(true);
+  });
+
   it("a colleague's dealer is out of reach, and the desk says whose list it wants", async () => {
     const dm = await step("decision_maker");
     expect((await t.dealerCard(anthony, { account_id: account })).isError).toBe(true);
@@ -130,10 +143,14 @@ describe.skipIf(!process.env.MCP_IT)("the dealers and their cards (local stack)"
     expect(sql(`select count(*) from account_opening_items i join account_openings o on o.id = i.opening_id where o.account_id = '${account}' and i.done_at is not null`)).toBe("1");
   });
 
-  it("an admin reads a rep's list as the rep does", async () => {
-    const own = data<{ total: number; do_now: unknown[]; dealers: unknown[] }>(await t.myDealers(deon, { limit: 100 }));
-    const desk = data<{ total: number; do_now: unknown[]; dealers: unknown[] }>(await t.myDealers(admin, { owner_id: deon.me.membershipId, limit: 100 }));
-    expect(own.total).toBeGreaterThan(0);
-    expect(desk).toEqual(own);
+  it("an admin reads the same dealers of a rep, at the same stages", async () => {
+    // What was recorded by others at a dealer is the admin's to see and not the
+    // rep's (activities_select), so what comes next may differ.
+    type List = { total: number; do_now: Row[]; dealers: Row[] };
+    type Row = { account_id: string; stage: string };
+    const flat = (r: CallToolResult) => [...data<List>(r).do_now, ...data<List>(r).dealers].map((d) => `${d.account_id} ${d.stage}`).sort();
+    const own = flat(await t.myDealers(deon, { limit: 100 }));
+    expect(own.length).toBeGreaterThan(0);
+    expect(flat(await t.myDealers(admin, { owner_id: deon.me.membershipId, limit: 100 }))).toEqual(own);
   });
 });

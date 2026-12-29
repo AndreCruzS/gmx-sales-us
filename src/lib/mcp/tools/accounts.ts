@@ -94,7 +94,7 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
   if (error) throw error;
   if (!acc) return fail("I can't find that account — look it up with find.");
 
-  const [c, na, nt, th, qs] = await Promise.all([
+  const [c, na, nt, th, qs, hi] = await Promise.all([
     ctx.db
       .from("contacts")
       .select("id, name, job_title, email, phone, is_champion, influence_level, updated_at")
@@ -125,8 +125,13 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
       .eq("primary_account_id", args.id)
       .order("updated_at", { ascending: false })
       .limit(20),
+    ctx.db
+      .rpc("account_history", { p_account_id: args.id })
+      .select("id, activity_type, occurred_at, what_happened, by_name")
+      .order("occurred_at", { ascending: false })
+      .limit(10),
   ]);
-  for (const r of [c, na, nt, th, qs]) if (r.error) throw r.error;
+  for (const r of [c, na, nt, th, qs, hi]) if (r.error) throw r.error;
   // The dealer's opening cards. No opening (null) or not visible to this
   // person (42501) just means no section; anything else is a real failure.
   const op = await ctx.db.rpc("opening_for_account", { p_account_id: args.id });
@@ -139,6 +144,7 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
   const items = (na.data ?? []).filter((x) => !opening || x.opening_item_id === null);
   const notes = nt.data ?? [];
   const threads = th.data ?? [];
+  const history = hi.data ?? [];
 
   const lines = [
     `${acc.name} — ${acc.account_type.toLowerCase()}${acc.city ? `, ${acc.city}${acc.state ? `, ${acc.state}` : ""}` : ""}. id ${acc.id}, updated_at ${acc.updated_at}`,
@@ -150,6 +156,8 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
     ...(opening ? openingLines(opening, new Date()) : []),
     `Open follow-ups (${items.length}):`,
     ...items.map((x) => `- ${x.due_date}${x.due_time ? ` ${x.due_time.slice(0, 5)}` : ""}: ${x.action} — id ${x.id}`),
+    `Recent visits and calls (${history.length}):`,
+    ...history.map((x) => `- ${x.occurred_at.slice(0, 10)} ${x.activity_type.toLowerCase().replaceAll("_", " ")}${x.by_name ? `, by ${x.by_name}` : ""}: ${x.what_happened ?? "(no words)"}`),
     `Recent notes (${notes.length}):`,
     ...notes.map((x) => `- ${x.created_at.slice(0, 10)}: ${x.body}`),
     `Last email threads (${threads.length}):`,
@@ -160,7 +168,7 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
         `- ${x.name} — ${x.stage}${x.estimated_revenue !== null ? `, $${Math.round(x.estimated_revenue).toLocaleString("en-US")}` : ""}${x.current_status ? `; ${x.current_status}` : ""} — id ${x.id}, updated_at ${x.updated_at}`,
     ),
   ];
-  return ok(lines.join("\n"), { account: acc, contacts, open_items: items, notes, email_threads: threads, quotes });
+  return ok(lines.join("\n"), { account: acc, contacts, open_items: items, history, notes, email_threads: threads, quotes });
 }
 
 // ---- create_account -------------------------------------------------------
@@ -386,7 +394,7 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Open an account",
       description:
-        "Everything about one account: its details, contacts, open follow-ups, the 10 latest notes and the subjects of the last 5 email threads. For a dealer's cards, stage and what to do there use dealer_card. Look the account up with find first. The updated_at values are what update_account and update_contact need.",
+        "Everything about one account: its details, contacts, open follow-ups, the 10 latest visits and calls (whoever recorded them), the 10 latest notes and the subjects of the last 5 email threads. For a dealer's cards, stage and what to do there use dealer_card. Look the account up with find first. The updated_at values are what update_account and update_contact need.",
       inputSchema: z.object({ id: dbId() }),
     },
     tool<GetAccountArgs>(getCtx, (ctx, a) => getAccount(ctx, a)),
