@@ -9939,6 +9939,104 @@ textarea.pkd-select {
   align-self: center;
   margin-top: 0;
 }
+/* EVERY PRINT ORDER IN ONE LIST (26 Dec): one line an order. On the phone the
+   order takes the line, its facts sit under it two by two, the button last. */
+@media (min-width: 640px) {
+  .dw-kpis.dw-po-figs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+/* On the phone the section tabs already carry it. */
+.dw-head-orders[data-tabbed] {
+  display: none;
+}
+.dw-po-list {
+  border-top: var(--rule-strong);
+}
+.dw-po-head {
+  display: none;
+}
+.dw-po-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--sand);
+}
+.dw-po-order,
+.dw-po-act {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.dw-po-name {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+.dw-po-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dw-po-row[data-stand="arrived"] .dw-po-name,
+.dw-po-row[data-stand="closed"] .dw-po-name {
+  font-weight: 500;
+  color: var(--muted);
+}
+.dw-po-code,
+.dw-po-fig {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+}
+.dw-po-code {
+  color: var(--graphite);
+}
+.dw-po-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.dw-po-cell .dw-link {
+  font-weight: 500;
+}
+.dw-po-quote {
+  overflow-wrap: anywhere;
+}
+.dw-po-row[data-stand="late"] .dw-po-ready,
+.dw-po-row[data-stand="late"] .dw-po-ready .dw-row-meta {
+  color: var(--terra-deep);
+}
+.dw-po-row[data-stand="late"] .dw-po-ready .dw-po-fig {
+  font-weight: 700;
+}
+.dw-po-waits {
+  padding: 2px 8px;
+  background: var(--warn-tint);
+  font-weight: 600;
+}
+.dw-po-act {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.dw-po-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+.dw-po-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 10px 12px;
+  background: var(--wash);
+  font-size: var(--text-sm);
+}
 /* What was read of the printer's quote, to be checked before it is kept. */
 .dw-quo {
   display: flex;
@@ -10593,6 +10691,36 @@ textarea.pkd-select {
   .dw-field select,
   .dw-assign select {
     font-size: var(--text-md);
+  }
+  .dw-head-orders[data-tabbed] {
+    display: flex;
+  }
+  .dw-po-head,
+  .dw-po-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 80px 110px 110px 100px 132px;
+    align-items: center;
+    gap: 18px;
+  }
+  .dw-po-head {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--sand);
+  }
+  .dw-po-row {
+    padding: 12px 0;
+  }
+  .dw-po-row .dw-po-label {
+    display: none;
+  }
+  .dw-po-order,
+  .dw-po-act {
+    grid-column: auto;
+  }
+  .dw-po-price {
+    align-items: flex-end;
+  }
+  .dw-po-act {
+    text-align: right;
   }
   .dw-list-head,
   .dw-row {

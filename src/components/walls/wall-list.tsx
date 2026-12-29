@@ -36,6 +36,7 @@ import {
   wallsInView,
 } from "@/lib/walls/logic";
 import type { WallSort, WallStat } from "@/lib/walls/logic";
+import { seesOrders } from "@/lib/walls/order-list";
 import { canKeepPeople } from "@/lib/walls/people";
 import type { WallBoardRow } from "@/lib/walls/types";
 import { peopleLabel } from "@/lib/walls/with";
@@ -160,7 +161,7 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
           them in the bar itself. */}
       {!access.wallOnly && (
         <nav className="dw-tabs" aria-label="Display Walls sections">
-          {wallSections(pathname).map((s) => (
+          {wallSections(pathname, seesOrders(access, defs)).map((s) => (
             <Link key={s.href} href={s.href} className="chip" aria-pressed={s.active}>
               {s.label}
             </Link>
@@ -171,6 +172,11 @@ export function WallList({ priorityOnly = false }: { priorityOnly?: boolean }) {
       <header className="dw-head">
         <h1 className="t-page">{priorityOnly ? "Priority" : "Projects"}</h1>
         <div className="dw-head-links">
+          {seesOrders(access, defs) && (
+            <Link href="/walls/orders" className="btn-secondary dw-new dw-head-orders" data-tabbed={!access.wallOnly || undefined}>
+              Print orders
+            </Link>
+          )}
           {canKeepPeople(access, profile?.role) && (
             <Link href="/walls/people" className="btn-secondary dw-new">
               People

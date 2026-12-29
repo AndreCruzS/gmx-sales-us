@@ -45,6 +45,7 @@ const TITLES: Record<string, string> = {
   "/walls": "Display Walls",
   "/walls/priority": "Display Walls",
   "/walls/new": "New project",
+  "/walls/orders": "Print orders",
 };
 
 // The tab-bar destinations — these are roots, so they carry no back button.
