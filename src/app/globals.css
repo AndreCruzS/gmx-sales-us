@@ -15098,3 +15098,287 @@ fieldset.visit-field > .visit-label {
   box-shadow: inset 0 0 0 1px var(--terra);
   color: var(--terra-deep);
 }
+
+/* ── A DEALER'S PAGE (components/account/dealer-view.tsx, 2026-12-29) ─────────
+   Read down: who and what can be done, where it stands, what to do next, then
+   what happened with the people and the trade beside it. On the phone the people
+   come before the history: they are who one asks for at the counter. */
+.acct {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+/* Two columns and four cards: it takes the page's width, not a form's. */
+.navbar:not([data-root]) ~ main > .acct {
+  max-width: none;
+}
+.acct-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 32px;
+}
+.acct-who {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+.acct-name.acct-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: var(--text-page);
+  line-height: 1.1;
+}
+.acct-name > .stage-tag {
+  font-family: var(--font-text);
+  font-stretch: normal;
+  letter-spacing: 0;
+}
+.acct-where {
+  margin-top: 6px;
+  font-size: var(--text-base);
+  color: var(--muted);
+}
+.acct-where a,
+.acct-where button {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.acct-where button {
+  margin-left: 12px;
+  padding-block: 10px;
+}
+.acct-do {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.acct-standing {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 24px;
+  padding-block: 16px;
+  border-top: var(--rule-strong);
+  border-bottom: 1px solid var(--rule);
+}
+.acct-standing > div {
+  min-width: 0;
+}
+.acct-standing dt {
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.acct-standing dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: var(--text-md);
+  line-height: 1.35;
+  color: var(--muted);
+}
+.acct-standing dd > strong,
+.acct-standing dd > a {
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.acct-standing dd > a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.acct-standing > [data-empty] dd > strong {
+  font-weight: 500;
+  color: var(--muted);
+}
+.acct-standing [data-late] {
+  font-weight: 600;
+  color: var(--terra);
+}
+.acct-next {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.acct-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "time people" "time side";
+  gap: 28px 40px;
+}
+.acct-body > section:first-child {
+  grid-area: people;
+}
+.acct-time {
+  grid-area: time;
+}
+.acct-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+/* What is not there is said, in the quiet voice, with the way to put it there. */
+.acct-missing {
+  font-size: var(--text-base);
+  line-height: 1.45;
+  color: var(--muted);
+}
+.acct-owed {
+  margin-top: 12px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--terra);
+}
+.acct-people,
+.acct-quotes {
+  display: flex;
+  flex-direction: column;
+}
+.acct-people > li,
+.acct-quotes > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.acct-people > li:first-child,
+.acct-quotes > li:first-child {
+  padding-top: 0;
+}
+.acct-people strong,
+.acct-quotes strong {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+.acct-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.acct-reach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 18px;
+  font-size: var(--text-md);
+}
+.acct-reach a,
+.acct-reach button {
+  padding-block: 8px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.acct-events {
+  margin-top: 4px;
+}
+.acct-events > li {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.acct-event-day {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--muted);
+}
+.acct-event {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: var(--text-base);
+  line-height: 1.45;
+  color: var(--ink);
+}
+.acct-event-title strong,
+.acct-event-title a {
+  font-weight: 600;
+}
+.acct-event-title a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.acct-event-title > span {
+  color: var(--muted);
+}
+.acct-event-text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  color: var(--graphite);
+}
+.acct-event-info {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.acct-event-info svg {
+  flex: none;
+}
+.acct-more {
+  margin-top: 12px;
+}
+.acct-picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rec-field > .acct-found.acct-found,
+.rec-field > .search-field.search-field,
+.rec-field > .acct-picked.acct-picked {
+  margin-inline-start: 0;
+}
+.acct-found button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  font-size: var(--text-md);
+  color: var(--muted);
+  cursor: pointer;
+}
+.acct-found button:hover {
+  background: var(--wash);
+}
+.acct-found strong {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+@media (max-width: 767px) {
+  .acct-standing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .acct-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "people" "time" "side";
+  }
+}

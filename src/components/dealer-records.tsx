@@ -11,9 +11,10 @@ import { useEffect, useState } from "react";
 import { ChipSelect, type ChipOption } from "@/components/chip-select";
 import { useOffline } from "@/components/offline-provider";
 import { SidePanel } from "@/components/side-panel";
-import { dealerOrderCreateSchema, dealerStockCheckCreateSchema, type EntityType } from "@/lib/domain/schemas";
+import { dealerOrderCreateSchema, dealerStockCheckCreateSchema } from "@/lib/domain/schemas";
 import { displayAccountName } from "@/lib/format";
 import { getOfflineLayer } from "@/lib/offline";
+import { writeNow } from "@/lib/offline/write-now";
 import type { OrderKind, StockCheck } from "@/lib/openings/orders";
 
 function isoOf(d: Date): string {
@@ -30,14 +31,8 @@ interface Dealer {
   name: string;
 }
 
-/** Puts a row in the outbox and sends it; resolves once it was tried. */
-async function record(entityType: EntityType, payload: Record<string, unknown> & { id: string }): Promise<void> {
-  const { sync } = getOfflineLayer();
-  await sync.enqueue({ clientId: payload.id, entityType, op: "create", payload, baseVersion: null, blobRef: null });
-  await sync.drain().catch(() => undefined);
-}
-
-function Choice<T extends string>({
+/** One answer out of a few, each said in full. */
+export function Choice<T extends string>({
   legend,
   value,
   options,
@@ -45,7 +40,7 @@ function Choice<T extends string>({
 }: {
   legend: string;
   value: T | null;
-  options: readonly { key: T; label: string; hint: string }[];
+  options: readonly { key: T; label: string; hint?: string }[];
   onChange: (v: T) => void;
 }) {
   return (
@@ -56,7 +51,7 @@ function Choice<T extends string>({
           <input type="radio" name={legend} checked={value === o.key} onChange={() => onChange(o.key)} />
           <span>
             <strong>{o.label}</strong>
-            <span>{o.hint}</span>
+            {o.hint && <span>{o.hint}</span>}
           </span>
         </label>
       ))}
@@ -114,7 +109,7 @@ export function OrderPanel({ dealer, onClose, onSaved }: { dealer: Dealer; onClo
     setBusy(true);
     setError(null);
     try {
-      await record("dealer_order", payload);
+      await writeNow("dealer_order", payload);
       onSaved();
       onClose();
     } catch {
@@ -204,7 +199,7 @@ export function StockPanel({ dealer, onClose, onSaved }: { dealer: Dealer; onClo
     setBusy(true);
     setError(null);
     try {
-      await record("dealer_stock_check", payload);
+      await writeNow("dealer_stock_check", payload);
       onSaved();
       onClose();
     } catch {

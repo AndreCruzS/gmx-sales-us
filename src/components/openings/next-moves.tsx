@@ -17,13 +17,16 @@ export function NextMoves({
   booked,
   today,
   onAct,
+  onChecks,
 }: {
-  /** The stage being read, by its name. */
-  stage: string;
+  /** The stage being read, by its name; null while it is not known. */
+  stage: string | null;
   moves: readonly Move[];
   booked: readonly Booked[];
   today: string;
   onAct: (act: PlayAct) => void;
+  /** Opens the first 8 checks, where a Connect card is done. Absent when they are in sight. */
+  onChecks?: () => void;
 }) {
   const strip = useRef<HTMLUListElement>(null);
   // Which way there is more to see; none when all of it fits.
@@ -47,11 +50,12 @@ export function NextMoves({
     el?.scrollBy({ left: by * el.clientWidth * 0.8, behavior: "smooth" });
   };
   const cards = inOrder(moves, booked, today);
+  const title = stage ? `What to do next in ${stage}` : "What to do next";
 
   return (
     <div className="next-moves">
       <div className="next-moves-head">
-        <h3 className="drow-booked-title">What to do next in {stage}</h3>
+        <h3 className="drow-booked-title">{title}</h3>
         {(more.back || more.on) && (
           <div className="next-moves-arrows">
             <button type="button" aria-label="Show the ones before" disabled={!more.back} onClick={() => move(-1)}>
@@ -63,7 +67,7 @@ export function NextMoves({
           </div>
         )}
       </div>
-      <ul className="moves" ref={strip} onScroll={measure} aria-label={`What to do next in ${stage}`}>
+      <ul className="moves" ref={strip} onScroll={measure} aria-label={title}>
         {cards.map((c) => {
           const when = c.booked
             ? whenLabel({ action: c.booked.action, date: c.booked.due_date, time: c.booked.due_time ?? null }, today)
@@ -88,6 +92,11 @@ export function NextMoves({
               {c.act && (
                 <button type="button" className={`${c.now ? "btn-primary" : "btn-secondary"} act-btn`} onClick={() => onAct(c.act!)}>
                   {c.act.label}
+                </button>
+              )}
+              {!c.act && !c.booked && !c.done && onChecks && (
+                <button type="button" className={`${c.now ? "btn-primary" : "btn-secondary"} act-btn`} onClick={onChecks}>
+                  Open the checks
                 </button>
               )}
             </li>

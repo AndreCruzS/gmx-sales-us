@@ -2,91 +2,42 @@
 
 // Account page (spec §12): the complete relationship view for one branch.
 //
-// Everything a rep needs at the door, in the order they need it: who this is,
-// who the champion is (D50), whether the display wall is due a check (D52),
-// what happened last, what's owed next, and how this account connects to the
-// rest of the market (D4). Distributors and dealers additionally get the
-// commercial network — the downstream demand attached to the channel.
+// This file reads; a dealer is drawn by components/account/dealer-view.tsx, and
+// everybody else here: who this is, who the champion is (D50), what's owed next,
+// how the account connects to the rest of the market (D4), and its history.
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DealStageSheet } from "@/components/deal-stage-sheet";
 import { useOffline } from "@/components/offline-provider";
-import { CalendarIcon, CheckIcon, ChevronRightIcon } from "@/components/icons";
-import {
-  CHAIN_HEADING,
-  CHAIN_ORDER,
-  chainPosition,
-  resolvePosition,
-  type ChainPosition,
-} from "@/lib/domain/chain";
-import { ACCOUNT_TYPES, humanize, type AccountType } from "@/lib/domain/enums";
-import {
-  displayAccountName,
-  formatDay,
-  formatPhone,
-  telHref,
-} from "@/lib/format";
-import { getOfflineLayer, type CachedAccount } from "@/lib/offline";
-import { type RelationshipType } from "@/lib/domain/enums";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { CalendarIcon, CheckIcon } from "@/components/icons";
 import { AccountOwner } from "@/components/account-owner";
-import { OrderPanel, StockPanel } from "@/components/dealer-records";
-import { KIND_LABEL } from "@/lib/openings/orders";
+import { DealerView } from "@/components/account/dealer-view";
+import { AccountEditForm } from "@/components/account/edit-form";
+import { AccountNetwork } from "@/components/account/network";
+import {
+  usd,
+  type Account,
+  type Activity,
+  type BuyingLine,
+  type Contact,
+  type EmailThread,
+  type NextAction,
+  type Note,
+  type Opportunity,
+  type Relationship,
+  type SellIn,
+} from "@/components/account/types";
 import { ViaAgent } from "@/components/via-agent";
+import { humanize } from "@/lib/domain/enums";
 import { isAdmin } from "@/lib/domain/roles";
 import type { Via } from "@/lib/domain/via";
+import { displayAccountName, formatDay, formatPhone, telHref } from "@/lib/format";
+import { getOfflineLayer } from "@/lib/offline";
+import { KIND_LABEL } from "@/lib/openings/orders";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-interface Account {
-  id: string;
-  name: string;
-  account_type: string;
-  city: string | null;
-  state: string | null;
-  website: string | null;
-  strategic_importance: string | null;
-  relationship_status: string | null;
-  has_display_wall: boolean;
-  display_last_verified_at: string | null;
-  parent_account_id: string | null;
-  /** Not on the device's copy: offline the page does not say whose it is. */
-  owner_id?: string;
-  lead_source: string;
-  // baseVersion for the edit sheet's LWW guard (D61). Optional because the
-  // offline cache predates it — with no version there is no edit offline,
-  // which is honest: a guard you cannot check is not a guard.
-  updated_at?: string;
-}
-interface Contact {
-  id: string;
-  name: string;
-  job_title: string | null;
-  email: string | null;
-  phone: string | null;
-  influence_level: string | null;
-  is_champion: boolean;
-}
-interface Activity {
-  id: string;
-  activity_type: string;
-  occurred_at: string;
-  what_happened: string | null;
-  key_information: string | null;
-  created_via?: Via | null;
-  mine?: boolean;
-  by_name?: string | null;
-}
-/** An order or a look at the stock, worded for the history. */
-interface BuyingLine {
-  id: string;
-  table: "dealer_orders" | "dealer_stock_checks";
-  at: string;
-  title: string;
-  text: string | null;
-  createdBy: string | null;
-  via: Via | null;
-}
 async function readBuying(accountId: string): Promise<BuyingLine[]> {
   const supabase = getSupabaseBrowserClient();
   const [o, c] = await Promise.all([
@@ -132,39 +83,6 @@ async function readBuying(accountId: string): Promise<BuyingLine[]> {
   ];
 }
 
-interface NextAction {
-  id: string;
-  action: string;
-  due_date: string;
-  objective: string | null;
-  // Needed to derive hasOpenAction (Rule 3, Task 6) for the stage sheet —
-  // null for actions not tied to a deal.
-  opportunity_id: string | null;
-}
-interface Opportunity {
-  id: string;
-  name: string;
-  stage: string;
-  estimated_revenue: number | null;
-  current_status: string | null;
-  updated_at: string;
-  primary_account_id: string;
-}
-interface Relationship {
-  id: string;
-  relationship_type: string;
-  account_a_id: string;
-  account_b_id: string;
-  a: { name: string; account_type: string } | null;
-  b: { name: string; account_type: string } | null;
-}
-interface EmailThread {
-  id: string;
-  subject: string | null;
-  last_message_at: string | null;
-  last_direction: "INBOUND" | "OUTBOUND" | null;
-}
-
 function monthsSince(iso: string | null): number | null {
   if (!iso) return null;
   const then = new Date(iso).getTime();
@@ -181,47 +99,25 @@ export default function AccountPage() {
   const [activities, setActivities] = useState<Activity[]>([]);
   // Orders written down and looks at the stock, as lines of the history.
   const [buying, setBuying] = useState<BuyingLine[]>([]);
-  const [recording, setRecording] = useState<"order" | "stock" | null>(null);
   const [actions, setActions] = useState<NextAction[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [threads, setThreads] = useState<EmailThread[]>([]);
   // Notes on the history (account_notes) — what someone learned or decided,
   // read beside the activities but never counted as one.
-  const [notes, setNotes] = useState<
-    { id: string; body: string; created_at: string; author: string | null; created_via?: Via | null }[]
-  >([]);
+  const [notes, setNotes] = useState<Note[]>([]);
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [stageSheetOpp, setStageSheetOpp] = useState<Opportunity | null>(
     null,
   );
-  // The hierarchy, linked by hand (Andre, 2026-09-02): "nem sempre sabemos
-  // de quem a empresa compra" — when a rep learns it, one form records it.
-  // The sell-through trigger records the same fact automatically when a
-  // spreadsheet proves it; both land on account_relationships, one truth.
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [linkType, setLinkType] = useState<RelationshipType>("PURCHASES_FROM");
-  const [linkAccountId, setLinkAccountId] = useState("");
-  const [linkQuery, setLinkQuery] = useState("");
-  const [linkError, setLinkError] = useState<string | null>(null);
-  const [linkBusy, setLinkBusy] = useState(false);
-  const [cachedAccounts, setCachedAccounts] = useState<CachedAccount[]>([]);
-  useEffect(() => {
-    if (!profile) return;
-    void getOfflineLayer().local.getAccounts().then(setCachedAccounts);
-  }, [profile]);
-
   // The account's own orders — GMX's sell-in to this door, from the synced
   // order book (orders_mirror), reached through the customer link table.
-  const [orderSummary, setOrderSummary] = useState<{
-    count: number;
-    value: number;
-    open: number;
-  } | null>(null);
+  const [orderSummary, setOrderSummary] = useState<SellIn | null>(null);
   useEffect(() => {
     if (!profile || !id) return;
     let stale = false;
@@ -262,14 +158,7 @@ export default function AccountPage() {
     };
   }, [profile, id]);
 
-  // The identity edit (Andre, 2026-09-02): the fields a person corrects —
-  // name, kind of door, city. Ownership and history stay what they are.
   const [editing, setEditing] = useState(false);
-  const [editName, setEditName] = useState("");
-  const [editType, setEditType] = useState<AccountType>("DEALER");
-  const [editCity, setEditCity] = useState("");
-  const [editError, setEditError] = useState<string | null>(null);
-  const [editBusy, setEditBusy] = useState(false);
 
   // No signal: serve the account from the cached working set so the rep still
   // sees the account in front of them (D56).
@@ -313,6 +202,8 @@ export default function AccountPage() {
             id: i.id,
             action: i.action,
             due_date: i.due_date,
+            due_time: i.due_time ?? null,
+            created_via: i.created_via ?? null,
             objective: i.objective,
             opportunity_id: i.opportunity_id,
           })),
@@ -325,6 +216,12 @@ export default function AccountPage() {
     // Offline, fetch REJECTS rather than returning an error response — so the
     // whole load has to be guarded, or the page renders nothing at all.
     try {
+      // Known to be without signal: the device's copy at once, not after the
+      // seconds the client spends trying.
+      if (!navigator.onLine) {
+        await loadFromCache();
+        return;
+      }
       const supabase = getSupabaseBrowserClient();
       const { data: acc, error } = await supabase
         .from("accounts")
@@ -346,7 +243,7 @@ export default function AccountPage() {
         supabase
           .from("contacts")
           .select(
-            "id, name, job_title, email, phone, influence_level, is_champion",
+            "id, name, job_title, email, phone, influence_level, is_champion, updated_at",
           )
           .eq("account_id", id)
           .order("is_champion", { ascending: false }),
@@ -355,17 +252,17 @@ export default function AccountPage() {
           .rpc("account_history", { p_account_id: id })
           .select("id, activity_type, occurred_at, what_happened, key_information, created_via, mine, by_name")
           .order("occurred_at", { ascending: false })
-          .limit(10),
+          .limit((acc as Account).account_type === "DEALER" ? 200 : 10),
         supabase
           .from("next_actions")
-          .select("id, action, due_date, objective, opportunity_id")
+          .select("id, action, due_date, due_time, objective, opportunity_id, created_via")
           .eq("account_id", id)
           .is("completed_at", null)
           .order("due_date"),
         supabase
           .from("opportunities")
           .select(
-            "id, name, stage, estimated_revenue, current_status, updated_at, primary_account_id",
+            "id, name, stage, estimated_revenue, current_status, created_at, updated_at, primary_account_id",
           )
           .eq("primary_account_id", id)
           .order("updated_at", { ascending: false }),
@@ -457,6 +354,14 @@ export default function AccountPage() {
     return () => clearTimeout(timer);
   }, [profile, load]);
 
+  // The signal is back: what the device held gives way to the whole account.
+  useEffect(() => {
+    if (!offline) return;
+    const again = () => void load();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [offline, load]);
+
   const history = useMemo(
     () =>
       [
@@ -480,18 +385,8 @@ export default function AccountPage() {
           author: n.author,
           via: n.created_via ?? null,
         })),
-        ...buying.map((b) => ({
-          kind: "buying" as const,
-          id: b.id,
-          at: b.at,
-          activityType: b.title,
-          text: b.text,
-          keyInfo: null as string | null,
-          author: null as string | null,
-          via: b.via,
-        })),
       ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
-    [activities, notes, buying],
+    [activities, notes],
   );
 
   // Written down wrong: whoever wrote it, or an admin, takes it back.
@@ -500,9 +395,10 @@ export default function AccountPage() {
   async function removeBuying(lineId: string) {
     const line = buying.find((b) => b.id === lineId);
     if (!line || !window.confirm(`Remove "${line.title}"?`)) return;
+    setRemoveError(null);
     const { data, error } = await getSupabaseBrowserClient().from(line.table).delete().eq("id", lineId).select("id");
     if (error || !data?.length) {
-      setNoteError("It was not removed. Try again with a connection.");
+      setRemoveError("It was not removed. Try again with a connection.");
       return;
     }
     setBuying((list) => list.filter((b) => b.id !== lineId));
@@ -510,15 +406,10 @@ export default function AccountPage() {
 
   // A note goes through the outbox like everything else written here, so it
   // survives no signal; it shows at once and syncs behind.
-  async function saveNote() {
-    if (!profile || noteDraft === null) return;
-    const body = noteDraft.trim();
-    if (!body) {
-      setNoteError("Write something first — a blank line is not history.");
-      return;
-    }
-    setNoteBusy(true);
-    setNoteError(null);
+  async function writeNote(draft: string): Promise<string | null> {
+    if (!profile) return "Sign in again.";
+    const body = draft.trim();
+    if (!body) return "Write something first — a blank line is not history.";
     try {
       const layer = getOfflineLayer();
       const noteId = crypto.randomUUID();
@@ -536,73 +427,22 @@ export default function AccountPage() {
         baseVersion: null,
         blobRef: null,
       });
-      setNotes((list) => [
-        { id: noteId, body, created_at: new Date().toISOString(), author: "You" },
-        ...list,
-      ]);
-      setNoteDraft(null);
+      setNotes((list) => [{ id: noteId, body, created_at: new Date().toISOString(), author: "You" }, ...list]);
       void layer.sync.drain();
+      return null;
     } catch (err) {
-      setNoteError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setNoteBusy(false);
+      return err instanceof Error ? err.message : String(err);
     }
   }
-
-  // Collapse the relationship rows into one entry per counterpart, phrased in
-  // the direction it is stored — inverting "purchases from" into "supplies to"
-  // would be guessing at semantics the data doesn't carry.
-  const network = useMemo(() => {
-    const byAccount = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        type: string;
-        phrases: string[];
-        positions: ChainPosition[];
-      }
-    >();
-    for (const r of relationships) {
-      if (!account) break;
-      const isA = r.account_a_id === account.id;
-      const other = isA ? r.b : r.a;
-      const otherId = isA ? r.account_b_id : r.account_a_id;
-      if (!other) continue;
-      const entry = byAccount.get(otherId) ?? {
-        id: otherId,
-        name: other.name,
-        type: other.account_type,
-        phrases: [],
-        positions: [],
-      };
-      // the row title is already the counterpart, so the phrase never repeats it
-      entry.phrases.push(
-        isA
-          ? `This account ${humanize(r.relationship_type).toLowerCase()} them`
-          : `${humanize(r.relationship_type)} this account`,
-      );
-      entry.positions.push(chainPosition(r.relationship_type, isA));
-      byAccount.set(otherId, entry);
-    }
-    return [...byAccount.values()].map((e) => ({
-      ...e,
-      position: resolvePosition(e.positions),
-    }));
-  }, [relationships, account]);
-
-  // Grouped so the section reads down the channel — who supplies this account,
-  // who sits alongside it, and where the demand is. A flat list of names cannot
-  // show that a branch and its banner run through different distributors.
-  const networkByPosition = useMemo(
-    () =>
-      CHAIN_ORDER.map((position) => ({
-        position,
-        heading: CHAIN_HEADING[position],
-        entries: network.filter((n) => n.position === position),
-      })).filter((g) => g.entries.length > 0),
-    [network],
-  );
+  async function saveNote() {
+    if (noteDraft === null) return;
+    setNoteBusy(true);
+    setNoteError(null);
+    const refused = await writeNote(noteDraft);
+    setNoteBusy(false);
+    if (refused === null) setNoteDraft(null);
+    else setNoteError(refused);
+  }
 
   if (loaded && !account) {
     return (
@@ -614,6 +454,40 @@ export default function AccountPage() {
   }
   if (!account) return null;
 
+  if (account.account_type === "DEALER") {
+    return (
+      <DealerView
+        key={account.id}
+        account={account}
+        parentName={parentName}
+        offline={offline}
+        contacts={contacts}
+        activities={activities}
+        notes={notes}
+        buying={buying}
+        actions={actions}
+        opportunities={opportunities}
+        relationships={relationships}
+        threads={threads}
+        sellIn={orderSummary}
+        reload={load}
+        onAccount={setAccount}
+        onContact={(c) => setContacts((list) => (list.some((x) => x.id === c.id) ? list.map((x) => (x.id === c.id ? c : x)) : [...list, c]))}
+        onLinked={(r) => setRelationships((list) => [...list, r])}
+        onNote={writeNote}
+        onBooked={(b) =>
+          setActions((list) => [
+            ...list,
+            { id: b.id, action: b.action, due_date: b.due_date, due_time: b.due_time ?? null, objective: null, opportunity_id: null },
+          ])
+        }
+        mayRemove={mayRemove}
+        onRemove={removeBuying}
+        removeError={removeError}
+      />
+    );
+  }
+
   const displayMonths = monthsSince(account.display_last_verified_at);
   const champion = contacts.find((c) => c.is_champion);
 
@@ -622,95 +496,14 @@ export default function AccountPage() {
       {/* Identity */}
       <section>
         {editing ? (
-          <form
-            className="card card-pad flex flex-col gap-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!account.updated_at) return;
-              if (!editName.trim()) {
-                setEditError("The account needs a name.");
-                return;
-              }
-              setEditBusy(true);
-              setEditError(null);
-              try {
-                const layer = getOfflineLayer();
-                // D61: lands only if the row hasn't moved since it was read.
-                await layer.sync.enqueue({
-                  clientId: account.id,
-                  entityType: "account",
-                  op: "update",
-                  payload: {
-                    id: account.id,
-                    name: editName.trim(),
-                    account_type: editType,
-                    city: editCity.trim() || null,
-                  },
-                  baseVersion: account.updated_at,
-                  blobRef: null,
-                });
-                setAccount({
-                  ...account,
-                  name: editName.trim(),
-                  account_type: editType,
-                  city: editCity.trim() || null,
-                });
-                setEditing(false);
-                void layer.sync.drain();
-              } catch (err) {
-                setEditError(
-                  err instanceof Error ? err.message : String(err),
-                );
-              } finally {
-                setEditBusy(false);
-              }
+          <AccountEditForm
+            account={account}
+            onCancel={() => setEditing(false)}
+            onSaved={(next) => {
+              setAccount(next);
+              setEditing(false);
             }}
-          >
-            <input
-              autoFocus
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              className="field"
-              placeholder="Account name"
-              aria-label="Account name"
-            />
-            <select
-              value={editType}
-              onChange={(e) => setEditType(e.target.value as AccountType)}
-              className="field"
-              aria-label="Account type"
-            >
-              {ACCOUNT_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {humanize(t)}
-                </option>
-              ))}
-            </select>
-            <input
-              value={editCity}
-              onChange={(e) => setEditCity(e.target.value)}
-              className="field"
-              placeholder="City (optional)"
-              aria-label="City"
-            />
-            {editError && (
-              <p className="t-sub" style={{ color: "var(--danger)" }}>
-                {editError}
-              </p>
-            )}
-            <div className="flex gap-2">
-              <button type="submit" disabled={editBusy} className="btn-primary">
-                Save
-              </button>
-              <button
-                type="button"
-                className="btn-quiet"
-                onClick={() => setEditing(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
+          />
         ) : (
           <>
             <div className="flex items-start justify-between gap-2">
@@ -723,13 +516,7 @@ export default function AccountPage() {
                 <button
                   type="button"
                   className="btn-quiet shrink-0"
-                  onClick={() => {
-                    setEditName(account.name);
-                    setEditType(account.account_type as AccountType);
-                    setEditCity(account.city ?? "");
-                    setEditError(null);
-                    setEditing(true);
-                  }}
+                  onClick={() => setEditing(true)}
                 >
                   Edit
                 </button>
@@ -804,19 +591,7 @@ export default function AccountPage() {
           >
             Create a quote
           </Link>
-          {account.account_type === "DEALER" && (
-            <>
-              <button type="button" className="btn-secondary" onClick={() => setRecording("order")}>
-                Record an order
-              </button>
-              <button type="button" className="btn-secondary" onClick={() => setRecording("stock")}>
-                Check the stock
-              </button>
-            </>
-          )}
         </div>
-        {recording === "order" && <OrderPanel dealer={account} onClose={() => setRecording(null)} onSaved={() => void load()} />}
-        {recording === "stock" && <StockPanel dealer={account} onClose={() => setRecording(null)} onSaved={() => void load()} />}
         {visitChoice && (
           <div className="acct-visit-choice">
             <Link href={`/say?account=${id}`} className="btn-secondary">
@@ -952,11 +727,7 @@ export default function AccountPage() {
                   </span>
                   <span className="t-sub block truncate">
                     {o.estimated_revenue
-                      ? new Intl.NumberFormat("en-US", {
-                          style: "currency",
-                          currency: "USD",
-                          maximumFractionDigits: 0,
-                        }).format(Number(o.estimated_revenue))
+                      ? usd(Number(o.estimated_revenue))
                       : "no value set"}
                     {o.current_status ? ` · ${o.current_status}` : ""}
                   </span>
@@ -981,11 +752,7 @@ export default function AccountPage() {
           <p className="t-sub">
             {orderSummary.count} {orderSummary.count === 1 ? "order" : "orders"}{" "}
             ·{" "}
-            {new Intl.NumberFormat("en-US", {
-              style: "currency",
-              currency: "USD",
-              maximumFractionDigits: 0,
-            }).format(orderSummary.value)}
+            {usd(orderSummary.value)}
             {orderSummary.open > 0
               ? ` · ${orderSummary.open} still moving`
               : " · none open"}
@@ -993,217 +760,12 @@ export default function AccountPage() {
         </section>
       )}
 
-      {/* The commercial network (D4) — how this account connects to the market.
-          One row per counterpart: a contractor that both buys here AND was
-          referred here is one relationship in the rep's head, not two.
-          Always rendered, even empty — "nem sempre sabemos de cara" (Andre,
-          2026-09-02), and the door to say so the day you learn it must exist
-          before there is anything to list. A link a spreadsheet later proves
-          lands here too, by the sell-through trigger. */}
-      <section>
-          <div className="section-head">
-            <h2 className="t-section">Commercial network</h2>
-            <button
-              type="button"
-              className="t-action"
-              onClick={() => {
-                setLinkError(null);
-                setLinkOpen((v) => !v);
-              }}
-            >
-              {linkOpen ? "Close" : "Add a connection"}
-            </button>
-          </div>
-
-          {linkOpen && (
-            <form
-              className="card card-pad mb-2 flex flex-col gap-2"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!profile) return;
-                if (!linkAccountId) {
-                  setLinkError("Pick the other company.");
-                  return;
-                }
-                setLinkBusy(true);
-                setLinkError(null);
-                try {
-                  const layer = getOfflineLayer();
-                  const relId = crypto.randomUUID();
-                  await layer.sync.enqueue({
-                    clientId: relId,
-                    entityType: "account_relationship",
-                    op: "create",
-                    payload: {
-                      id: relId,
-                      org_id: profile.orgId,
-                      account_a_id: account.id,
-                      relationship_type: linkType,
-                      account_b_id: linkAccountId,
-                      created_by: profile.membershipId,
-                    },
-                    baseVersion: null,
-                    blobRef: null,
-                  });
-                  const other = cachedAccounts.find(
-                    (a) => a.id === linkAccountId,
-                  );
-                  setRelationships((prev) => [
-                    ...prev,
-                    {
-                      id: relId,
-                      relationship_type: linkType,
-                      account_a_id: account.id,
-                      account_b_id: linkAccountId,
-                      a: { name: account.name, account_type: account.account_type },
-                      b: other
-                        ? { name: other.name, account_type: other.account_type }
-                        : null,
-                    },
-                  ]);
-                  setLinkOpen(false);
-                  setLinkAccountId("");
-                  setLinkQuery("");
-                  void layer.sync.drain();
-                } catch (err) {
-                  setLinkError(
-                    err instanceof Error ? err.message : String(err),
-                  );
-                } finally {
-                  setLinkBusy(false);
-                }
-              }}
-            >
-              <select
-                value={linkType}
-                onChange={(e) =>
-                  setLinkType(e.target.value as RelationshipType)
-                }
-                className="field"
-                aria-label="How they connect"
-              >
-                {/* The trade's four everyday links; the rarer ones can join
-                    when somebody needs them. */}
-                <option value="PURCHASES_FROM">This account buys from…</option>
-                <option value="SUPPLIES">This account supplies…</option>
-                <option value="WORKS_WITH">Works with…</option>
-                <option value="REFERRED_BY">Was referred by…</option>
-              </select>
-              {linkAccountId ? (
-                <div className="row" style={{ padding: 0 }}>
-                  <span className="row-body">
-                    <span className="t-title block truncate">
-                      {cachedAccounts.find((a) => a.id === linkAccountId)
-                        ?.name ?? "—"}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="btn-quiet shrink-0"
-                    onClick={() => setLinkAccountId("")}
-                  >
-                    Change
-                  </button>
-                </div>
-              ) : (
-                <div className="card overflow-hidden">
-                  <input
-                    autoFocus
-                    placeholder="Find the other company"
-                    value={linkQuery}
-                    onChange={(e) => setLinkQuery(e.target.value)}
-                    className="field"
-                    style={{ borderRadius: 0, border: 0 }}
-                  />
-                  <ul>
-                    {cachedAccounts
-                      .filter(
-                        (a) =>
-                          a.id !== account.id &&
-                          (!linkQuery.trim() ||
-                            a.name
-                              .toLowerCase()
-                              .includes(linkQuery.trim().toLowerCase())),
-                      )
-                      .slice(0, 6)
-                      .map((a) => (
-                        <li key={a.id}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLinkAccountId(a.id);
-                              setLinkQuery("");
-                            }}
-                            className="flex w-full items-baseline gap-2 px-4 py-3 text-left"
-                            style={{ borderTop: "1px solid var(--rule)" }}
-                          >
-                            <span className="t-title">{a.name}</span>
-                            <span className="t-hint">
-                              {humanize(a.account_type)}
-                              {a.city ? ` · ${a.city}` : ""}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              )}
-              {linkError && (
-                <p className="t-sub" style={{ color: "var(--danger)" }}>
-                  {linkError}
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={linkBusy}
-                className="btn-primary mt-1"
-              >
-                Link them
-              </button>
-            </form>
-          )}
-
-          {network.length === 0 && !linkOpen && (
-            <p className="t-sub">
-              No connections on file yet. Who do they buy from? Link it the
-              day you learn it — a sell-through file that proves a link adds
-              it here on its own.
-            </p>
-          )}
-          {networkByPosition.map((group) => (
-            <div key={group.position}>
-              {/* The heading only earns its place when there is more than one
-                  side to tell apart. */}
-              {networkByPosition.length > 1 && (
-                <p className="t-hint pt-1">{group.heading}</p>
-              )}
-              <ul className="list">
-                {group.entries.map((n) => (
-                  <li key={n.id}>
-                    <Link href={`/accounts/${n.id}`} className="row">
-                      <span
-                        className="row-lead"
-                        style={{ fontSize: 10, fontWeight: 700 }}
-                      >
-                        {n.type.slice(0, 3)}
-                      </span>
-                      <span className="row-body">
-                        <span className="t-title block truncate">{n.name}</span>
-                        <span className="t-sub block">
-                          {n.phrases.join(" · ")}
-                        </span>
-                      </span>
-                      <ChevronRightIcon
-                        size={14}
-                        style={{ color: "var(--ink-muted)" }}
-                      />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-      </section>
+      <AccountNetwork
+        account={account}
+        relationships={relationships}
+        offline={offline}
+        onLinked={(r) => setRelationships((list) => [...list, r])}
+      />
 
       {/* Account history — the activities as they happened, and the notes
           people added beside them (Bianca, 2026-09-18: "add note para ir
@@ -1285,9 +847,7 @@ export default function AccountPage() {
                   <span className="t-title block">
                     {h.kind === "note"
                       ? `Note${h.author ? ` · ${h.author}` : ""}`
-                      : h.kind === "buying"
-                        ? h.activityType
-                        : `${humanize(h.activityType)}${h.author ? ` · ${h.author}` : ""}`}
+                      : `${humanize(h.activityType)}${h.author ? ` · ${h.author}` : ""}`}
                   </span>
                   {h.text && (
                     <span className="t-sub block" style={{ whiteSpace: "pre-line" }}>
@@ -1302,11 +862,6 @@ export default function AccountPage() {
                   )}
                   <ViaAgent via={h.via} />
                 </span>
-                {h.kind === "buying" && mayRemove(h.id) && (
-                  <button type="button" className="btn-quiet shrink-0" onClick={() => void removeBuying(h.id)}>
-                    Remove
-                  </button>
-                )}
               </li>
             ))}
           </ul>

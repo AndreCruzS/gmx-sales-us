@@ -57,10 +57,12 @@ function withItem(
   );
 }
 
-export type BoardQuery = { ownerId?: string; unassigned?: boolean };
+/** One rep's board, the dealers with no rep, or one dealer. */
+export type BoardQuery = { ownerId?: string; unassigned?: boolean; accountId?: string };
 
 export function useOpeningBoard(query: BoardQuery | null) {
   const ownerId = query?.ownerId;
+  const accountId = query?.accountId;
   const unassigned = query?.unassigned ?? false;
   const enabled = query !== null;
 
@@ -71,8 +73,8 @@ export function useOpeningBoard(query: BoardQuery | null) {
   const online = useOnline();
 
   const read = useCallback(
-    () => fetchBoard(getSupabaseBrowserClient(), { ownerId, unassigned }),
-    [ownerId, unassigned],
+    () => fetchBoard(getSupabaseBrowserClient(), { ownerId, unassigned, accountId }),
+    [ownerId, unassigned, accountId],
   );
   const apply = useCallback((next: BoardDealer[]) => {
     setDealers(next);
