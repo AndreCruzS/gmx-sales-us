@@ -19,6 +19,7 @@ import { StagePlays } from "@/components/openings/stage-plays";
 import type { DealerRowData } from "@/lib/openings/dealer-list";
 import type { ItemHelp } from "@/lib/openings/help";
 import { movesOf } from "@/lib/openings/next-moves";
+import { NO_ORDERS } from "@/lib/openings/orders";
 import { ordersToGo, playsOf, type PlayFacts } from "@/lib/openings/plays";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 import { cardsOf } from "@/lib/openings/view";
@@ -39,6 +40,7 @@ const NO_FACTS: PlayFacts = {
   displayWall: false,
   displayChecked: null,
   orderMonths: [],
+  orders: NO_ORDERS,
 };
 
 const STEPS: [key: string, card: BoardItem["card"], label: string, rule: BoardItem["rule"]][] = [
@@ -109,6 +111,8 @@ function sampleRow(over: Partial<DealerRowData> & Pick<DealerRowData, "name" | "
     waiting: null,
     facts: NO_FACTS,
     orderMissed: false,
+    atRisk: false,
+    high: false,
     ...over,
   };
 }
@@ -133,6 +137,7 @@ const DEVELOPMENT = sampleRow({
 const RECURRING = sampleRow({
   name: "Mission Hardwoods",
   city: "San Diego",
+  high: true,
   stage: "RECURRING",
   purchases: { months: 3, last: "2026-12-01", periods: ["2026-10-01", "2026-11-01", "2026-12-01"] },
   facts: {
@@ -142,6 +147,7 @@ const RECURRING = sampleRow({
     displayWall: true,
     displayChecked: "2026-12-02T18:00:00Z",
     orderMonths: ["2026-10-01", "2026-11-01", "2026-12-01"],
+    orders: { ...NO_ORDERS, in6: 3, in12: 3, lf6: 3200, last: "2026-12-10", quiet: 34, habit: true },
   },
 });
 const WAITING = sampleOpening("Canyon Lumber", ["Ana Reyes, General Manager", "Joe Park, Yard Lead"], { due: LATE, help: ASKED });
@@ -179,6 +185,7 @@ function SampleRows({ rows }: { rows: DealerRowData[] }) {
           onToggle={nothing}
           onBooked={nothing}
           onQuoted={nothing}
+          onRecorded={nothing}
         />
       ))}
     </ul>
@@ -234,15 +241,15 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
           </div>
           <div>
             <dt>Develop</dt>
-            <dd>The 8 steps are done, or there is a quote, or they ordered in one month. You are working towards the second order.</dd>
+            <dd>The 8 steps are done, or there is a quote, or they ordered fewer than 3 times in 6 months. You are building the habit of ordering.</dd>
           </div>
           <div>
             <dt>Retain</dt>
-            <dd>They ordered in two or more of the last 12 months.</dd>
+            <dd>They ordered 3 or more times in 6 months, at least once for stock, with no more than 60 days between orders. You protect and grow the account.</dd>
           </div>
         </dl>
         <p>Press a circle to see only its dealers. Press it again to see everybody.</p>
-        <p className="help-note">Orders come from the files the distributors send, about a month later. A dealer moves by itself: you never change the stage by hand.</p>
+        <p className="help-note">A dealer moves by itself: you never change the stage by hand. An order counts when you record it. The distributors&rsquo; files help too: a month with a purchase counts as one order until you record the real ones, but they arrive a month late or more.</p>
       </section>
 
       <section className="help-part" id={id("line")}>
@@ -354,16 +361,35 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         <h2>Develop and Retain</h2>
         <p>Here there is no checklist. These things repeat, in any order, for as long as you work the dealer.</p>
         <Shot caption="A yellow line means it is time for it again.">
-          <StagePlays plays={playsOf(DEVELOPMENT, DEVELOPMENT.facts, { all: 1, late: 0 }, NOW)} goal={ordersToGo(DEVELOPMENT.facts)} onNextStep={nothing} onVisit={nothing} onQuote={nothing} />
+          <StagePlays plays={playsOf(DEVELOPMENT, DEVELOPMENT.facts, { all: 1, late: 0 }, NOW)} goal={ordersToGo(DEVELOPMENT.facts)} onAct={nothing} />
         </Shot>
         <ul>
           <li>
-            <strong>In Develop</strong> the goal is the second order.
+            <strong>In Develop</strong> the goal is the habit: 3 orders in 6 months. Follow up at least every 2 weeks, always with a reason.
           </li>
           <li>
-            <strong>In Retain</strong> the app learns how often the dealer orders, and tells you when an order is missing.
+            <strong>In Retain</strong> you follow up at least once a month. After 45 days without an order the app asks you to check in, and after 60 to confirm how much stock is left.
           </li>
         </ul>
+        <h3>Orders and stock</h3>
+        <dl className="help-terms">
+          <div>
+            <dt>Record an order</dt>
+            <dd>Every order the dealer places, even through a distributor. Say if it was for stock or for a project.</dd>
+          </div>
+          <div>
+            <dt>Check the stock</dt>
+            <dd>If it is selling, say when the next order should come, and the dealer keeps its place. If it is not moving, write the plan to win them back.</dd>
+          </div>
+          <div>
+            <dt>At risk</dt>
+            <dd>The stock is not moving. It ends with the next order, or when you check again and it is selling.</dd>
+          </div>
+          <div>
+            <dt>High priority</dt>
+            <dd>2,500 LF or more in 6 months for a yard, 5,000 LF for a group with several yards.</dd>
+          </div>
+        </dl>
         <h3>What to do next</h3>
         <p>
           Under every dealer are the things its stage asks for, side by side. The first one is marked <strong>Do this next</strong>. It goes by what was recorded there, by you or by the office. When something is booked ahead, that comes first and nothing is marked. Swipe, or press the arrows, to see the rest.

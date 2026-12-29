@@ -43,6 +43,10 @@ export interface BookRow {
   /** Somebody else's dealer: the reader sees the account, not what its rep recorded there. */
   elsewhere: boolean;
   isNew: boolean;
+  /** Its stock is not moving. */
+  atRisk: boolean;
+  /** Buys enough to get extra time and support. */
+  high: boolean;
 }
 
 const WHAT: Record<string, string> = {
@@ -90,7 +94,10 @@ export function bookRows(
     add("Connect step", d.opening?.items.map((i) => i.done_at).filter((t): t is string => !!t).sort().at(-1));
     // Starting the cards is a movement for the rep's Home too (pulseOf).
     add("Cards started", d.opening?.started_at);
-    if (d.purchases?.last) {
+    const { orders } = d.facts;
+    if (orders.check) add("Stock check", `${orders.check.checked_on}T12:00:00Z`);
+    if (orders.last) add("Order", `${orders.last}T12:00:00Z`, orders.lastMonthOnly);
+    else if (d.purchases?.last) {
       const [y, m] = d.purchases.last.split("-").map(Number);
       add("Order", new Date(Date.UTC(y, m, 0)).toISOString(), true);
     }
@@ -120,6 +127,8 @@ export function bookRows(
         stopped: d.pulse === "INACTIVE" && !elsewhere,
         elsewhere,
         isNew: d.pulse === "NEW",
+        atRisk: d.atRisk,
+        high: d.high,
       },
     ];
   });

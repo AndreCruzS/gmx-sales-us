@@ -3,15 +3,15 @@
 // based on the account's stage".
 //
 //   CONNECT  from her "After a PK" SOP: read off the steps, in their order.
-//   DEVELOP  from her nurturing SOP, until the second order.
-//   RETAIN   her draft: there is no SOP for it yet.
+//   DEVELOP  from her nurturing SOP, until the dealer has the habit of ordering.
+//   RETAIN   from her rules on recurrence, the same day.
 //
 // Past Connect nothing is ticked and nothing has an order (Andre, same day):
 // each line says what is known, and at most ONE is the thing to do now.
 
 import { waitingLabel, isWaiting } from "./help";
 import { whenLabel, type Booked } from "./next-up";
-import { orderRhythm, type PlayAct, type PlayFacts } from "./plays";
+import { orderDay, orderFact, type PlayAct, type PlayFacts } from "./plays";
 import type { StagedDealer } from "./stages";
 
 export interface Move {
@@ -31,7 +31,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const DAY = 86_400_000;
 /** "Follow up at least every 2 weeks". */
 const CONTACT_DAYS = 14;
-const VISIT_DAYS = 30;
+/** In Retain, "at least once a month". */
+const MONTH_DAYS = 30;
 
 const daysAgo = (iso: string, now: Date) => Math.floor((now.getTime() - Date.parse(iso)) / DAY);
 const older = (iso: string | null, days: number, now: Date) => !iso || daysAgo(iso, now) > days;
@@ -93,40 +94,63 @@ function develop(f: PlayFacts, booked: { all: number; late: number }, now: Date)
   ];
 }
 
-function retain(d: StagedDealer, f: PlayFacts, now: Date): Draft[] {
-  const r = orderRhythm(f.orderMonths, now);
-  const last = d.purchases?.last ?? f.orderMonths.at(-1) ?? null;
-  const [y, m] = (last ?? "1970-01").split("-").map(Number);
-  // A file says the month, not the day: the month's end.
-  const orderedBy = new Date(Date.UTC(y, m, 0)).toISOString();
+/** The stock: what the days without an order ask for, or the plan of one that does not move. */
+function stock(f: PlayFacts, now: Date): Draft {
+  const b = f.orders;
+  const act: PlayAct = { label: "Check the stock", stock: true };
+  if (b.atRisk) return { key: "stock", text: "At risk: win them back", fact: b.check?.note ?? "", due: true, act };
+  if (b.alarm === "REORDER_DUE")
+    return { key: "stock", text: "Ask about the order that was expected", fact: `Expected ${day(`${b.check!.reorder_on}T12:00:00Z`, now)}`, due: true, act };
+  if (b.alarm === "CONFIRM_STOCK")
+    return { key: "stock", text: "Confirm how much stock is left", fact: `${b.quiet} days without an order`, due: true, act };
+  if (b.alarm === "CHECK_IN")
+    return { key: "stock", text: "Check in: look at the stock, ask what is moving", fact: `${b.quiet} days without an order`, due: true, act };
+  const seen = b.check
+    ? b.check.reorder_on
+      ? `Selling, next order around ${day(`${b.check.reorder_on}T12:00:00Z`, now)}`
+      : `Selling, checked ${day(`${b.check.checked_on}T12:00:00Z`, now)}`
+    : orderFact(b, now);
+  return { key: "stock", text: "Check the stock", fact: seen, due: false, act };
+}
+
+function retain(f: PlayFacts, now: Date): Draft[] {
+  const b = f.orders;
   return [
+    stock(f, now),
     {
       key: "fulfilled",
-      text: "Confirm the last order was fulfilled correctly",
-      fact: last ? `Last order ${MONTHS[m - 1]} ${y}` : "",
-      due: last !== null && (!f.lastContact || f.lastContact < orderedBy),
-      act: { label: "Plan a call", nextStep: "Confirm the last order was fulfilled correctly" },
+      text: "Make sure the last order was fulfilled well",
+      fact: b.last ? `Last order ${orderDay(b, now)}` : "",
+      due: b.last !== null && (!f.lastContact || f.lastContact.slice(0, 10) < b.last),
+      act: { label: "Plan a call", nextStep: "Make sure the last order was fulfilled well" },
     },
     {
-      key: "sold",
-      text: "Ask what sold and to whom",
+      key: "follow",
+      text: "Follow up at least once a month, with a reason",
       fact: f.lastContact ? `Last contact ${day(f.lastContact, now)}` : "No contact recorded yet",
-      due: older(f.lastContact, VISIT_DAYS, now),
-      act: { label: "Plan a call", nextStep: "Ask what sold and to whom" },
+      due: older(f.lastContact, MONTH_DAYS, now),
+      act: { label: "Plan a follow-up", nextStep: "Follow up: " },
     },
     {
-      key: "order",
-      text: "Line up the next order",
-      fact: r ? (r.overdue ? `Expected in ${r.next}, it did not come` : `Next around ${r.next}`) : "",
-      due: r?.overdue ?? false,
-      act: { label: "Ask about it", nextStep: "Ask about the next order" },
-    },
-    {
-      key: "nurture",
-      text: "Keep nurturing: visits, training, new products",
+      key: "train",
+      text: "Train the new staff",
       fact: f.lastVisit ? `Last visit ${day(f.lastVisit, now)}` : "No visit recorded yet",
-      due: older(f.lastVisit, VISIT_DAYS, now),
-      act: { label: "Plan a visit", visit: null },
+      due: false,
+      act: { label: "Plan a training", visit: "PK_DELIVERY" },
+    },
+    {
+      key: "builder",
+      text: "Bring in builders",
+      fact: f.lastBuilder ? `Last one ${day(f.lastBuilder, now)}` : "None recorded yet",
+      due: !f.lastBuilder,
+      act: { label: "Plan it", nextStep: "Visit a builder with the dealer" },
+    },
+    {
+      key: "profiles",
+      text: "Add profiles they do not buy yet",
+      fact: f.lastQuote ? `Last quote ${day(f.lastQuote, now)}` : "No quote yet",
+      due: false,
+      act: { label: "Create a quote", quote: true },
     },
   ];
 }
@@ -152,11 +176,11 @@ export function movesOf(d: StagedDealer, f: PlayFacts, booked: { all: number; la
     const first = rows.find((r) => r.free)?.key;
     return rows.map(({ key, text, fact, done, act }) => ({ key, text, fact, done, act, now: key === first }));
   }
-  const drafts = d.stage === "RECURRING" ? retain(d, f, now) : develop(f, booked, now);
-  // An order that did not come speaks first. With something booked ahead and
+  const drafts = d.stage === "RECURRING" ? retain(f, now) : develop(f, booked, now);
+  // The stock speaks first (it heads the list). With something booked ahead and
   // nothing late, that is what comes next, and nothing here calls for more.
   const calm = booked.all > 0 && booked.late === 0;
-  const first = calm ? undefined : (drafts.find((x) => x.key === "order" && x.due) ?? drafts.find((x) => x.due));
+  const first = calm ? undefined : drafts.find((x) => x.due);
   return drafts.map(({ key, text, fact, act }) => ({ key, text, fact, act, done: false, now: key === first?.key }));
 }
 
@@ -184,8 +208,7 @@ export function inOrder(moves: readonly Move[], booked: readonly Booked[], today
 /** What the stage suggests when nothing is booked with a dealer: the one thing of its list. */
 export function suggestionOf(d: StagedDealer, f: PlayFacts, now: Date): string {
   const moves = movesOf(d, f, { all: 0, late: 0 }, now);
-  const pick = moves.find((m) => m.now) ?? moves.find((m) => m.key === (d.stage === "RECURRING" ? "nurture" : "follow"));
-  if (pick?.key === "order") return "Ask why the order did not come";
+  const pick = moves.find((m) => m.now) ?? moves.find((m) => m.key === "follow");
   if (pick?.key === "follow" && pick.act && "nextStep" in pick.act && !pick.act.nextStep.endsWith(": ")) return pick.act.nextStep;
   return pick?.key === "follow" ? "Follow up, with a reason" : (pick?.text ?? "Set the next step");
 }

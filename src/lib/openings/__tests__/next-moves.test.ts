@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { inOrder, movesOf, suggestionOf } from "../next-moves";
 import type { Booked } from "../next-up";
 import type { PlayFacts } from "../plays";
+import { NO_ORDERS, type OrderBook } from "../orders";
 import type { StagedDealer } from "../stages";
 import type { BoardDealer, BoardItem } from "../types";
 
 const NOW = new Date("2026-12-29T15:00:00Z");
 const facts = (over: Partial<PlayFacts> = {}): PlayFacts => ({
   lastVisit: null, lastContact: null, lastBuilder: null, lastQuote: null, lastSample: null, visits: 0, samples: 0, followUps: 0,
-  displayWall: false, displayChecked: null, orderMonths: [], ...over,
+  displayWall: false, displayChecked: null, orderMonths: [], orders: NO_ORDERS, ...over,
 });
 const dealer = (over: Partial<StagedDealer> = {}): StagedDealer => ({
   id: "a", name: "Ganahl", city: null, stage: "DEVELOPMENT", opening: null, quotes: 0, purchases: null, ...over,
@@ -67,18 +68,24 @@ describe("Develop: one thing at a time, and no order", () => {
 });
 
 describe("Retain", () => {
-  const r = dealer({ stage: "RECURRING", purchases: { months: 2, last: "2026-11-01", periods: [] } });
-  const months = ["2026-10-01", "2026-11-01"];
-  it("the order that did not come goes first", () => {
-    const late = facts({ orderMonths: ["2026-08-01", "2026-09-01"] });
-    expect(now(r, late)).toEqual(["order"]);
-    expect(suggestionOf(r, late, NOW)).toBe("Ask why the order did not come");
+  const r = dealer({ stage: "RECURRING" });
+  const book = (over: Partial<OrderBook> = {}): OrderBook => ({ ...NO_ORDERS, in6: 3, in12: 5, last: "2026-12-10", quiet: 19, habit: true, ...over });
+  const spoke = { lastContact: "2026-12-20T00:00:00Z", lastBuilder: "2026-12-01T00:00:00Z" };
+  it("days without an order speak first, and say how many", () => {
+    const f = facts({ ...spoke, orders: book({ quiet: 47, last: "2026-11-12", alarm: "CHECK_IN" }) });
+    expect(now(r, f)).toEqual(["stock"]);
+    expect(movesOf(r, f, FREE, NOW)[0]).toMatchObject({ text: "Check in: look at the stock, ask what is moving", fact: "47 days without an order" });
+    expect(suggestionOf(r, facts({ orders: book({ quiet: 70, alarm: "CONFIRM_STOCK" }) }), NOW)).toBe("Confirm how much stock is left");
   });
-  it("asks about the last order until somebody spoke to them since, then keeps nurturing", () => {
-    expect(now(r, facts({ orderMonths: months }))).toEqual(["fulfilled"]);
-    expect(suggestionOf(r, facts({ orderMonths: months }), NOW)).toBe("Confirm the last order was fulfilled correctly");
-    expect(now(r, facts({ orderMonths: months, lastContact: "2026-12-15T00:00:00Z" }))).toEqual(["nurture"]);
-    expect(now(r, facts({ orderMonths: months, lastContact: "2026-12-15T00:00:00Z", lastVisit: "2026-12-15T00:00:00Z" }))).toEqual([]);
+  it("at risk asks for the plan, with its words", () => {
+    const check = { account_id: "a", checked_on: "2026-12-10", outcome: "NOT_MOVING" as const, reorder_on: null, note: "Free display and a PK in January" };
+    expect(movesOf(r, facts({ ...spoke, orders: book({ atRisk: true, check }) }), FREE, NOW)[0]).toMatchObject({ text: "At risk: win them back", fact: check.note, now: true });
+  });
+  it("then the last order well fulfilled, a contact a month, and builders", () => {
+    expect(now(r, facts({ orders: book() }))).toEqual(["fulfilled"]);
+    expect(now(r, facts({ ...spoke, lastContact: "2026-11-20T00:00:00Z", orders: book({ last: "2026-11-15" }) }))).toEqual(["follow"]);
+    expect(now(r, facts({ ...spoke, lastBuilder: null, orders: book() }))).toEqual(["builder"]);
+    expect(now(r, facts({ ...spoke, orders: book() }))).toEqual([]);
   });
 });
 

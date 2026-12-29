@@ -6,9 +6,10 @@
 // opens the place where it is done.
 //
 //   DEVELOPMENT is not a checklist: every account grows its own way. It is five
-//   moves that repeat until the dealer orders a second time.
+//   moves that repeat until the dealer has the habit of ordering.
 //   RECURRING is a rhythm: how often this dealer orders, and what keeps it so.
 
+import { HABIT_ORDERS, type OrderBook } from "./orders";
 import type { StagedDealer } from "./stages";
 
 export interface PlayFacts {
@@ -31,6 +32,8 @@ export interface PlayFacts {
   displayChecked: string | null;
   /** YYYY-MM-01, every month with an order, oldest first. */
   orderMonths: readonly string[];
+  /** How often it orders and how much, and the last look at its stock. */
+  orders: OrderBook;
 }
 
 /** Everything opens over the page: nobody is sent away to act (Andre, 2026-12-29). */
@@ -39,6 +42,10 @@ export type PlayAct =
   | { label: string; visit: string | null }
   /** Opens the quote form on the dealer. */
   | { label: string; quote: true }
+  /** Opens "Record an order". */
+  | { label: string; order: true }
+  /** Opens "Check the stock". */
+  | { label: string; stock: true }
   /** Opens "Add a next step" on the dealer, with these words already in it. */
   | { label: string; nextStep: string };
 
@@ -76,6 +83,17 @@ export interface Rhythm {
   next: string;
   /** The month it was expected in is over, and its file should be in. */
   overdue: boolean;
+}
+
+/** "Oct 2026" when only the month is known, "Dec 4" otherwise. */
+export function orderDay(b: OrderBook, now: Date): string {
+  if (!b.last) return "";
+  return b.lastMonthOnly ? monthLabel(monthNo(b.last)) : day(`${b.last}T12:00:00Z`, now);
+}
+/** "3 orders in 6 months, last Oct 2026". */
+export function orderFact(b: OrderBook, now: Date): string {
+  if (!b.last) return "No order known yet";
+  return `${b.in6} ${b.in6 === 1 ? "order" : "orders"} in 6 months, last ${orderDay(b, now)}`;
 }
 
 /** How often a dealer orders, from the months it ordered in. Null under two. */
@@ -141,15 +159,16 @@ export function playsOf(d: StagedDealer, f: PlayFacts, booked: { all: number; la
 
   if (d.stage === "RECURRING") {
     const r = orderRhythm(f.orderMonths, now);
+    const late = f.orders.alarm !== null || f.orders.atRisk;
     return [
       {
         key: "order",
         title: "Order rhythm",
         what: r ? (r.every === 1 ? "Orders every month." : `Orders about every ${r.every} months.`) : "Not enough orders to know the rhythm.",
-        fact: r ? (r.overdue ? `Last ${r.last}. Expected in ${r.next}` : `Last ${r.last}. Next around ${r.next}`) : "",
-        done: r !== null && !r.overdue,
-        due: r?.overdue ?? false,
-        act: { label: "Ask about the next order", nextStep: "Ask about the next order" },
+        fact: orderFact(f.orders, now),
+        done: !late,
+        due: late,
+        act: late ? { label: "Check the stock", stock: true } : { label: "Record an order", order: true },
       },
       visit,
       quote("Something new", "Offer a product they do not buy yet."),
@@ -191,7 +210,7 @@ export interface Tally {
 export function talliesOf(d: StagedDealer, f: PlayFacts): Tally[] {
   const n = (key: string, label: string, count: number): Tally => ({ key, label, count, there: count > 0 });
   return [
-    d.stage === "RECURRING" ? n("order", "Orders", d.purchases?.months ?? 0) : n("sample", "Samples", f.samples),
+    d.stage === "RECURRING" ? n("order", "Orders", f.orders.in12) : n("sample", "Samples", f.samples),
     n("visit", "Visits", f.visits),
     n("quote", "Quotes", d.quotes),
     n("follow", "Follow-ups", f.followUps),
@@ -201,12 +220,13 @@ export function talliesOf(d: StagedDealer, f: PlayFacts): Tally[] {
 
 /** The last thing that happened there: "Last: Quote Nov 4". Null when nothing did. */
 export function lastOf(d: StagedDealer, f: PlayFacts, now: Date): string | null {
-  const lastOrder = f.orderMonths.at(-1) ?? d.purchases?.last ?? null;
+  const lastOrder = d.purchases?.last ?? null;
   const events: { at: number; text: string }[] = [];
   if (f.lastVisit) events.push({ at: Date.parse(f.lastVisit), text: `Visit ${day(f.lastVisit, now)}` });
   if (f.lastQuote) events.push({ at: Date.parse(f.lastQuote), text: `Quote ${day(f.lastQuote, now)}` });
   if (f.lastSample) events.push({ at: Date.parse(f.lastSample), text: `Samples ${day(f.lastSample, now)}` });
-  if (lastOrder) {
+  if (f.orders.last) events.push({ at: Date.parse(`${f.orders.last}T12:00:00Z`), text: `Order ${orderDay(f.orders, now)}` });
+  else if (lastOrder) {
     // The file says the month; it is read as the month's end.
     const [y, m] = lastOrder.split("-").map(Number);
     events.push({ at: Date.UTC(y, m, 0), text: `Order ${monthLabel(monthNo(lastOrder))}` });
@@ -215,7 +235,7 @@ export function lastOf(d: StagedDealer, f: PlayFacts, now: Date): string | null 
   return newest ? `Last: ${newest.text}` : null;
 }
 
-/** Development ends at the second order: how many there are. */
+/** Development is about the habit: how many of the 3 orders in 6 months there are. */
 export function ordersToGo(f: PlayFacts): { done: number; goal: number } {
-  return { done: Math.min(new Set(f.orderMonths).size, 2), goal: 2 };
+  return { done: Math.min(f.orders.in6, HABIT_ORDERS), goal: HABIT_ORDERS };
 }

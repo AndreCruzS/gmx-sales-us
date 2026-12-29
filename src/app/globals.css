@@ -15029,3 +15029,72 @@ fieldset.visit-field > .visit-label {
     scroll-margin-bottom: 96px;
   }
 }
+
+/* ── An order, a look at the stock (dealer-records.tsx) ────────────────────── */
+.rec-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.rec-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.rec-field > span:first-child,
+.rec-choice > legend {
+  margin-bottom: 6px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+.rec-field > span:first-child {
+  margin-bottom: 0;
+}
+/* the dropdown's word starts at the edge, as the boxes do */
+.rec-field > :not(span):not(.field) {
+  margin-inline-start: -10px;
+}
+.rec-choice {
+  display: grid;
+  gap: 8px;
+}
+.rec-choice > label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--rule);
+  cursor: pointer;
+}
+.rec-choice > label[data-on] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.rec-choice input {
+  margin-top: 3px;
+  accent-color: var(--ink);
+}
+.rec-choice label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.rec-choice strong {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+/* Beside the stage: what the dealer's buying says. */
+.stage-tag[data-mark] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--graphite);
+  color: var(--ink);
+}
+.stage-tag[data-mark="risk"] {
+  box-shadow: inset 0 0 0 1px var(--terra);
+  color: var(--terra-deep);
+}

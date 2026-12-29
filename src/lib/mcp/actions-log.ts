@@ -10,7 +10,9 @@ export type LoggedEntity =
   | "contacts"
   | "account_notes"
   | "account_relationships"
-  | "opportunities";
+  | "opportunities"
+  | "dealer_orders"
+  | "dealer_stock_checks";
 
 /**
  * One row per agent write; it backs undo. `before` holds the prior values of

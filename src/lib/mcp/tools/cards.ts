@@ -22,6 +22,7 @@ import { doNow, whenLabel, type Booked } from "@/lib/openings/next-up";
 import { talliesOf } from "@/lib/openings/plays";
 import { STAGES, type Stage } from "@/lib/openings/stages";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
+import { orderFact } from "@/lib/openings/plays";
 import { cardsOf, dealerProgress } from "@/lib/openings/view";
 import { fetchAllPages } from "@/lib/supabase/page";
 import { AgentAuthError } from "../auth";
@@ -29,7 +30,8 @@ import type { AgentContext } from "../context";
 import { linkTo, receipt } from "../receipt";
 import { fail, ok, type CallToolResult } from "../result";
 import { tool, type GetCtx } from "../server";
-import { dbId, gate } from "./shared";
+import { logActionQuiet } from "../actions-log";
+import { dbId, dbRow, gate } from "./shared";
 
 // THE DEALERS AND THEIR CARDS, through the agent (Andre, 2026-12-29: "eles
 // precisam fazer isso tudo pelo conector também"). The list is the page's own
@@ -108,7 +110,14 @@ async function memberName(ctx: AgentContext, id: string): Promise<string | null>
 
 // ---- reading --------------------------------------------------------------
 
-async function rowsOf(ctx: AgentContext, who: string, now: Date, one?: { accountId: string; opening: BoardDealer | null }) {
+async function rowsOf(
+  ctx: AgentContext,
+  who: string,
+  now: Date,
+  one?: { accountId: string; opening: BoardDealer | null },
+  /** The one dealer, whoever has it. */
+  anybodys = false,
+) {
   const today = todayIn(undefined, now);
   const board = async (): Promise<BoardDealer[]> => {
     if (one) return one.opening ? [one.opening] : [];
@@ -135,7 +144,7 @@ async function rowsOf(ctx: AgentContext, who: string, now: Date, one?: { account
     }),
   ]);
   const refs: QuoteRef[] = quotes.map((q) => ({ account_id: q.primary_account_id, created_at: q.created_at, updated_at: q.updated_at }));
-  return { today, rows: dealerRows(reads, { openings, quotes: refs, agenda }, who, now) };
+  return { today, rows: dealerRows(reads, { openings, quotes: refs, agenda }, anybodys ? null : who, now) };
 }
 
 /** What was done there: how far in the opening, or how many of each past it. */
@@ -155,7 +164,7 @@ export function dealerLine(d: DealerRowData, now: Date, today: string): string {
   const when = whenLabel(d.next, today).text;
   const line = rowLine(d, now);
   return [
-    `- ${displayAccountName(d.name)} [${stageName(d.stage)}${d.pulse === "ACTIVE" ? "" : `, ${d.pulse.toLowerCase()}`}]${line ? ` ${line}` : ""}.`,
+    `- ${displayAccountName(d.name)} [${stageName(d.stage)}${d.pulse === "ACTIVE" ? "" : `, ${d.pulse.toLowerCase()}`}${d.high ? ", high priority" : ""}${d.atRisk ? ", AT RISK" : ""}]${line ? ` ${line}` : ""}.`,
     `${doneSoFar(d)}.`,
     `Next: ${next.action}${next.suggested ? " (suggested, nothing booked)" : ""}${when ? `, ${when}` : ""}.`,
     d.waiting ? `${d.waiting}.` : "",
@@ -256,6 +265,10 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
     `${displayAccountName(acc.name)}: ${stageName(d.stage)}${rep ? `, rep ${rep}` : ""}. ${doneSoFar(d)}. account id ${acc.id}`,
     `Next: ${next.action}${next.suggested ? " (suggested, nothing booked)" : ""}${when ? `, ${when}` : ""}.`,
   ];
+  const buys = d.facts.orders;
+  lines.push(
+    `Buying: ${orderFact(buys, now)}, ${buys.lf6.toLocaleString("en-US")} LF in 6 months${d.high ? " (high priority)" : ""}.${buys.quiet !== null && buys.habit ? ` ${buys.quiet} days known without an order.` : ""}${d.atRisk ? ` AT RISK, the plan: ${buys.check?.note ?? ""}` : ""}`,
+  );
   if (!opening) lines.push("The cards were not started: start_cards starts them.");
   else {
     const pending = d.stage === "RECURRING";
@@ -284,6 +297,76 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
     opening_id: opening?.opening_id ?? null,
     steps: (opening?.items ?? []).map((i) => ({ id: i.id, step: i.step_key, label: i.label, done: i.done_at !== null, due_at: i.due_at, help_id: isWaiting(i) ? i.help!.id : null })),
   });
+}
+
+// ---- the dealer's buying --------------------------------------------------
+
+export type RecordOrderArgs = {
+  account_id: string;
+  ordered_on: string;
+  kind: "STOCK" | "PROJECT";
+  lf?: number;
+  distributor_id?: string;
+  note?: string;
+};
+export type StockCheckArgs = {
+  account_id: string;
+  outcome: "SELLING" | "NOT_MOVING";
+  checked_on?: string;
+  reorder_on?: string;
+  note?: string;
+};
+
+async function writeBuying(
+  ctx: AgentContext,
+  toolName: string,
+  table: "dealer_orders" | "dealer_stock_checks",
+  accountId: string,
+  row: Record<string, unknown>,
+  said: string,
+): Promise<CallToolResult> {
+  const { data, error } = await ctx.db
+    .from(table)
+    .insert(dbRow({ ...row, org_id: ctx.me.orgId, account_id: accountId, created_via: ctx.via }))
+    .select("id")
+    .single();
+  if (error) {
+    if (error.code === "23503") return fail("One of the ids does not exist. Look the account up with find.");
+    if (error.code === "23514" && /violates/.test(error.message)) return fail("Something there is not valid. Check the day, the LF and the plan.");
+    return refused(error);
+  }
+  const note = await logActionQuiet(ctx, { tool: toolName, entity: table, entityId: data.id, op: "create" });
+  const now = new Date();
+  const { rows } = await rowsOf(ctx, ctx.me.membershipId, now, { accountId, opening: await openingOf(ctx, accountId) }, true);
+  const d = rows[0];
+  const after = d
+    ? `${displayAccountName(d.name)} is in ${stageName(d.stage)}: ${orderFact(d.facts.orders, now)}, ${d.facts.orders.lf6.toLocaleString("en-US")} LF${d.high ? ", high priority" : ""}${d.atRisk ? ", AT RISK" : ""}.`
+    : "";
+  return ok(receipt([`${said} Record ${data.id}.`, ...(after ? [after] : []), ...(note ? [note] : [])], accountRef(accountId)), { id: data.id, account_id: accountId });
+}
+
+export async function recordOrder(ctx: AgentContext, a: RecordOrderArgs): Promise<CallToolResult> {
+  return writeBuying(
+    ctx,
+    "record_order",
+    "dealer_orders",
+    a.account_id,
+    { ordered_on: a.ordered_on, kind: a.kind, lf: a.lf ?? null, distributor_id: a.distributor_id ?? null, note: a.note?.trim() || null },
+    `Recorded an order of ${a.ordered_on}, for ${a.kind === "STOCK" ? "stock" : "a project"}${a.lf ? `, ${a.lf.toLocaleString("en-US")} LF` : ""}.`,
+  );
+}
+
+export async function checkStock(ctx: AgentContext, a: StockCheckArgs): Promise<CallToolResult> {
+  if (a.outcome === "NOT_MOVING" && !a.note?.trim()) return fail("What does not move needs a plan to win the dealer back: ask the person for it, and pass it as note.");
+  if (a.outcome === "NOT_MOVING" && a.reorder_on) return fail("An expected order only goes with stock that is selling.");
+  return writeBuying(
+    ctx,
+    "check_stock",
+    "dealer_stock_checks",
+    a.account_id,
+    { checked_on: a.checked_on ?? todayIn(), outcome: a.outcome, reorder_on: a.reorder_on ?? null, note: a.note?.trim() || null },
+    a.outcome === "SELLING" ? `Stock check: it is selling${a.reorder_on ? `, next order expected ${a.reorder_on}` : ""}.` : "Stock check: it is not moving. The dealer is marked At risk.",
+  );
 }
 
 // ---- the steps ------------------------------------------------------------
@@ -547,6 +630,43 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
       inputSchema: z.object({ account_id: dbId() }),
     },
     tool<DealerCardArgs>(getCtx, (ctx, a) => dealerCard(ctx, a)),
+  );
+
+  server.registerTool(
+    "record_order",
+    {
+      title: "Record an order a dealer placed",
+      description:
+        "Write down an order of a DEALER, even one bought through a distributor. Orders are what puts a dealer in Retain (3 in 6 months, one of them for stock, no more than 60 days apart) and what gives it priority. Ask for the day, whether it was for stock or for a project, and how many LF; leave LF out if the person does not know. Never record the same order twice. Not for GMX's own sales to a distributor, and not for a quote." +
+        writeNote,
+      inputSchema: z.object({
+        account_id: dbId().describe("The dealer, from find"),
+        ordered_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("The day of the order, YYYY-MM-DD"),
+        kind: z.enum(["STOCK", "PROJECT"]).describe("STOCK: for their yard. PROJECT: for one job"),
+        lf: z.number().positive().optional().describe("Linear feet"),
+        distributor_id: dbId().optional().describe("The distributor it was bought through, from find"),
+        note: z.string().min(1).optional(),
+      }),
+    },
+    tool<RecordOrderArgs>(getCtx, (ctx, a) => recordOrder(ctx, a)),
+  );
+
+  server.registerTool(
+    "check_stock",
+    {
+      title: "Record a look at a dealer's stock",
+      description:
+        "Write down what was found when somebody looked at a dealer's stock. SELLING: pass the day the next order is expected (reorder_on) when the person knows it, and the dealer keeps its place in Retain. NOT_MOVING: the dealer is marked At risk, and note must be the plan to win it back, in the person's words. Asked for after 45 and 60 days without an order." +
+        writeNote,
+      inputSchema: z.object({
+        account_id: dbId(),
+        outcome: z.enum(["SELLING", "NOT_MOVING"]),
+        checked_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Default today"),
+        reorder_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        note: z.string().min(1).optional(),
+      }),
+    },
+    tool<StockCheckArgs>(getCtx, (ctx, a) => checkStock(ctx, a)),
   );
 
   server.registerTool(

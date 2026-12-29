@@ -133,6 +133,28 @@ describe.skipIf(!process.env.MCP_IT)("the dealers and their cards (local stack)"
     expect((await getAccount(anthony, { id: account })).isError).toBe(true);
   });
 
+  it("orders: three in six months, one for stock, make it Retain; the stock check marks it At risk and undo takes it back", async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const order = (n: number, kind: "STOCK" | "PROJECT", lf?: number, c = deon) => t.recordOrder(c, { account_id: account, ordered_on: day(n), kind, lf });
+    expect(text(await order(100, "PROJECT", 900))).toContain("is in Develop: 1 order in 6 months");
+    expect(text(await order(-9, "STOCK"))).toBe("That day has not come yet.");
+    expect((await order(5, "STOCK", 1, anthony)).isError).toBe(true);
+    // The office writes one down as well, and it counts the same.
+    expect((await order(55, "PROJECT", 800, admin)).isError).toBeFalsy();
+    const third = await order(10, "STOCK", 1200);
+    expect(text(third)).toContain("is in Retain: 3 orders in 6 months");
+    expect(text(third)).toContain("2,900 LF, high priority");
+    expect(text(await t.myDealers(deon, { stage: "RETAIN", limit: 100 }))).toContain(`${NAME} [Retain, new, high priority]`.replace(", new", ""));
+    expect(text(await t.checkStock(deon, { account_id: account, outcome: "NOT_MOVING" }))).toContain("needs a plan");
+    const stuck = await t.checkStock(deon, { account_id: account, outcome: "NOT_MOVING", note: `PK in January ${run}` });
+    expect(text(stuck)).toContain("AT RISK");
+    expect(text(await t.dealerCard(deon, { account_id: account }))).toContain(`AT RISK, the plan: PK in January ${run}`);
+    const { undoLast } = await import("../tools/undo");
+    expect(text(await undoLast(deon, {}))).toContain("Deleted the stock check.");
+    expect(text(await t.dealerCard(deon, { account_id: account }))).not.toContain("AT RISK");
+    expect(sql(`select count(*) from dealer_stock_checks where account_id = '${account}'`)).toBe("0");
+  });
+
   it("a colleague's dealer is out of reach, and the desk says whose list it wants", async () => {
     const dm = await step("decision_maker");
     expect((await t.dealerCard(anthony, { account_id: account })).isError).toBe(true);

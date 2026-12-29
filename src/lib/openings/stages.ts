@@ -2,13 +2,13 @@
 // same day: "quantos estão na fase de opening, quantos no development e
 // quantos no recurring"). Every dealer of a rep is in exactly one stage:
 //
-//   RECURRING    it bought in two or more of the last twelve months;
+//   RECURRING    it keeps ordering: 3 or more orders in 6 months, one of them for
+//                stock, no gap over 60 days (Bianca, same day; lib/openings/orders);
 //   DEVELOPMENT  it bought once, or its opening is done, or it has a quote;
 //   OPENING      everything else: its eight checks are running or not started.
 //
 // On the page they are Connect, Develop and Retain (Bianca, 2026-12-29); the
-// keys keep the names they were born with. What counts as Retain is still to be
-// confirmed by João.
+// keys keep the names they were born with.
 //
 // Buying outranks the checks: a dealer that keeps ordering is not "opening"
 // because nobody ticked a box. Pure: facts in, stage out.
@@ -16,6 +16,7 @@
 import { displayAccountName } from "@/lib/format";
 import type { SellThroughRow } from "@/lib/domain/sell-through";
 import { tierDealers } from "@/lib/domain/dealer-tiers";
+import type { FileMonth, OrderBook } from "./orders";
 import type { BoardDealer } from "./types";
 
 export type Stage = "OPENING" | "DEVELOPMENT" | "RECURRING";
@@ -25,8 +26,6 @@ export const STAGES: readonly { key: Stage; label: string; meaning: string }[] =
   { key: "DEVELOPMENT", label: "Develop", meaning: "Working towards repeat orders" },
   { key: "RECURRING", label: "Retain", meaning: "Ordering again and again" },
 ];
-
-const RECURRING_MONTHS = 2;
 
 export interface DealerRef {
   id: string;
@@ -41,6 +40,8 @@ export interface Purchases {
   last: string;
   /** YYYY-MM-01 of each one the monthly files name, oldest first. */
   periods: string[];
+  /** The same months with how much, and from which houses. */
+  byMonth?: FileMonth[];
 }
 
 /** NEW, moving or stopped (Bianca's buckets, meeting of 2026-12-29). */
@@ -55,8 +56,7 @@ export const PULSES: readonly { key: Pulse; label: string }[] = [
 /** A dealer is new this many days after its cards started (or it was added). */
 const NEW_DAYS = 14;
 /** Days with nothing done before a dealer counts as stopped: Bianca's for the
- *  first two (2026-12-29). Retain is ours until João answers: the distributors'
- *  files arrive a month late. */
+ *  first two (2026-12-29), and her 45 days without an order for the last. */
 const IDLE_DAYS: Record<Stage, number> = { OPENING: 14, DEVELOPMENT: 30, RECURRING: 45 };
 
 export interface StagedDealer extends DealerRef {
@@ -73,24 +73,32 @@ export function purchasesByAccount(
   asOf: string,
 ): Map<string, Purchases> {
   const last = new Map<string, string>();
-  const periods = new Map<string, Set<string>>();
+  const periods = new Map<string, Map<string, { lf: number; houses: Set<string> }>>();
   for (const r of rows) {
     if (!r.dealer_id) continue;
     const p = r.period.slice(0, 10);
     if (p >= asOf || Number(r.quantity) <= 0) continue;
     if (p > (last.get(r.dealer_id) ?? "")) last.set(r.dealer_id, p);
     if (r.period_kind === "YTD") continue;
-    const seen = periods.get(r.dealer_id) ?? new Set<string>();
-    seen.add(p);
+    const seen = periods.get(r.dealer_id) ?? new Map<string, { lf: number; houses: Set<string> }>();
+    const month = seen.get(p) ?? { lf: 0, houses: new Set<string>() };
+    if (r.unit === "LF") month.lf += Number(r.quantity);
+    if (r.distributor_id) month.houses.add(r.distributor_id);
+    seen.set(p, month);
     periods.set(r.dealer_id, seen);
   }
   const out = new Map<string, Purchases>();
   for (const t of tierDealers(rows, asOf)) {
-    if (t.accountId) out.set(t.accountId, {
-        months: t.purchaseMonths,
-        last: last.get(t.accountId) ?? "",
-        periods: [...(periods.get(t.accountId) ?? [])].sort(),
-      });
+    if (!t.accountId) continue;
+    const byMonth = [...(periods.get(t.accountId) ?? [])]
+      .map(([period, m]) => ({ period, lf: m.lf, houses: [...m.houses] }))
+      .sort((a, b) => a.period.localeCompare(b.period));
+    out.set(t.accountId, {
+      months: t.purchaseMonths,
+      last: last.get(t.accountId) ?? "",
+      periods: byMonth.map((m) => m.period),
+      byMonth,
+    });
   }
   return out;
 }
@@ -99,10 +107,10 @@ export function stageOf(d: {
   opening: BoardDealer | null;
   quotes: number;
   purchases: Purchases | null;
+  orders?: OrderBook;
 }): Stage {
-  const months = d.purchases?.months ?? 0;
-  if (months >= RECURRING_MONTHS) return "RECURRING";
-  if (months > 0 || d.quotes > 0 || d.opening?.opened_at) return "DEVELOPMENT";
+  if (d.orders?.habit) return "RECURRING";
+  if ((d.purchases?.months ?? 0) > 0 || d.orders?.last || d.quotes > 0 || d.opening?.opened_at) return "DEVELOPMENT";
   return "OPENING";
 }
 
@@ -112,6 +120,7 @@ export function stageDealers(
   openings: readonly BoardDealer[],
   quotesByAccount: ReadonlyMap<string, number>,
   purchases: ReadonlyMap<string, Purchases>,
+  orders: ReadonlyMap<string, OrderBook> = new Map(),
 ): StagedDealer[] {
   const refs = new Map(accounts.map((a) => [a.id, a] as const));
   const cards = new Map(openings.map((o) => [o.account_id, o] as const));
@@ -125,7 +134,7 @@ export function stageDealers(
         quotes: quotesByAccount.get(a.id) ?? 0,
         purchases: purchases.get(a.id) ?? null,
       };
-      return { ...a, ...facts, stage: stageOf(facts) };
+      return { ...a, ...facts, stage: stageOf({ ...facts, orders: orders.get(a.id) }) };
     })
     .sort((a, b) => displayAccountName(a.name).localeCompare(displayAccountName(b.name)));
 }

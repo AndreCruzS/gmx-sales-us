@@ -3,28 +3,23 @@
 // Development and Recurring inside a dealer: the moves that repeat, each with
 // what is known and one way to do it (lib/openings/plays.ts, a first draft).
 
-import type { Play } from "@/lib/openings/plays";
+import type { Play, PlayAct } from "@/lib/openings/plays";
 
 export function StagePlays({
   plays,
   goal,
-  onNextStep,
-  onVisit,
-  onQuote,
+  onAct,
 }: {
   plays: readonly Play[];
   /** "0 of 2 orders": what this stage is working towards. */
   goal: { done: number; goal: number } | null;
-  /** With what the step already says; empty for one's own words. */
-  onNextStep: (words: string) => void;
-  onVisit: (objective: string | null) => void;
-  onQuote: () => void;
+  onAct: (act: PlayAct) => void;
 }) {
   return (
     <div className="plays">
       {goal && (
         <p className="plays-goal">
-          <strong>The goal is the second order.</strong> {`${goal.done} of ${goal.goal} so far.`}
+          <strong>The goal is the habit: 3 orders in 6 months.</strong> {`${goal.done} of ${goal.goal} so far.`}
         </p>
       )}
       <ul className="plays-grid">
@@ -38,11 +33,7 @@ export function StagePlays({
             <button
               type="button"
               className="btn-primary act-btn"
-              onClick={() => {
-                if ("visit" in p.act) onVisit(p.act.visit);
-                else if ("quote" in p.act) onQuote();
-                else onNextStep(p.act.nextStep);
-              }}
+              onClick={() => onAct(p.act)}
             >
               {p.act.label}
             </button>

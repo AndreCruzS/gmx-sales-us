@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { DealForm } from "@/components/deal-form";
 import { DealerItemForm } from "@/components/dealer-item-form";
+import { OrderPanel, StockPanel } from "@/components/dealer-records";
 import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 import { PlanVisit } from "@/components/plan-visit";
 import { SidePanel } from "@/components/side-panel";
@@ -45,6 +46,7 @@ export function DealerRow({
   onStart,
   onBooked,
   onQuoted,
+  onRecorded,
 }: {
   dealer: DealerRowData;
   now: Date;
@@ -65,11 +67,15 @@ export function DealerRow({
   onBooked: (item: Booked) => void;
   /** A quote was saved here: the figures are read again. */
   onQuoted: () => void;
+  /** An order or a look at the stock was saved here: the dealers are read again. */
+  onRecorded: () => void;
 }) {
   // The next-step form: the words it opens with, or closed.
   const [adding, setAdding] = useState<string | null>(null);
   const [quoting, setQuoting] = useState(false);
   // The visit form, opened over the page: why it opened, or nothing yet.
+  // An order, or a look at the stock, being written down.
+  const [recording, setRecording] = useState<"order" | "stock" | null>(null);
   const [visiting, setVisiting] = useState<{ objective: string | null } | null>(null);
   // Which part is read: the stage the dealer is in, until another is pressed.
   const [part, setPart] = useState<Stage | null>(null);
@@ -87,6 +93,8 @@ export function DealerRow({
   const onAct = (act: PlayAct) => {
     if ("visit" in act) setVisiting({ objective: act.visit });
     else if ("quote" in act) setQuoting(true);
+    else if ("order" in act) setRecording("order");
+    else if ("stock" in act) setRecording("stock");
     else setAdding(act.nextStep);
   };
 
@@ -101,6 +109,8 @@ export function DealerRow({
                 {STAGES.find((s) => s.key === dealer.stage)!.label}
               </span>
             )}
+            {dealer.atRisk && <span className="stage-tag" data-mark="risk">At risk</span>}
+            {dealer.high && <span className="stage-tag" data-mark="high">High priority</span>}
           </span>
           <span className="drow-line">{line}</span>
         </span>
@@ -170,9 +180,7 @@ export function DealerRow({
             <StagePlays
               plays={playsOf({ ...dealer, stage: reading }, dealer.facts, booked, now)}
               goal={reading === "DEVELOPMENT" ? ordersToGo(dealer.facts) : null}
-              onNextStep={setAdding}
-              onVisit={(objective) => setVisiting({ objective })}
-              onQuote={() => setQuoting(true)}
+              onAct={onAct}
             />
           )}
           {reading === "OPENING" && fresh && (
@@ -216,6 +224,9 @@ export function DealerRow({
                   Add a next step
                 </button>
               )}
+              <button type="button" className="btn-primary act-btn" onClick={() => setRecording("order")}>
+                Record an order
+              </button>
               <Link href={`/accounts/${dealer.id}`} className="btn-primary act-btn">
                 Open the account
               </Link>
@@ -244,6 +255,8 @@ export function DealerRow({
           />
         </SidePanel>
       )}
+      {recording === "order" && <OrderPanel dealer={dealer} onClose={() => setRecording(null)} onSaved={onRecorded} />}
+      {recording === "stock" && <StockPanel dealer={dealer} onClose={() => setRecording(null)} onSaved={onRecorded} />}
       {quoting && (
         <SidePanel wide title="Create a quote" crumb={name} onClose={() => setQuoting(false)}>
           <DealForm accountId={dealer.id} stage="QUOTE" onSaved={() => { setQuoting(false); onQuoted(); }} />

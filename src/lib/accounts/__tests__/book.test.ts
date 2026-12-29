@@ -13,7 +13,8 @@ const reads = (over: Partial<DealerReads> = {}): DealerReads => ({
 });
 const none = { openings: [], quotes: [], tiers: new Map() };
 const did = (activity_type: string, occurred_at: string, account_id = "a") => ({ account_id, activity_type, occurred_at });
-const bought = (last: string, months = 2) => new Map([["a", { months, last, periods: [last] }]]);
+const bought = (...months: string[]) =>
+  new Map([["a", { months: months.length, last: months.at(-1)!, periods: months, byMonth: months.map((period) => ({ period, lf: 1000, houses: ["h"] })) }]]);
 
 describe("the line of a dealer", () => {
   it("names the last thing that moved there, and counts the days since", () => {
@@ -23,8 +24,8 @@ describe("the line of a dealer", () => {
     expect(quietLabel(r)).toBe("10 days");
   });
   it("reads an order by its month, and the newest thing wins", () => {
-    const [r] = bookRows(reads({ purchases: bought("2026-09-01"), lastSeen: seenByAccount([did("DEALER_VISIT", "2026-08-01T00:00:00Z")]) }), none, NOW);
-    expect(r).toMatchObject({ stage: "RECURRING", last: { what: "Order", monthOnly: true }, quiet: 90, stopped: true });
+    const [r] = bookRows(reads({ purchases: bought("2026-07-01", "2026-08-01", "2026-09-01"), lastSeen: seenByAccount([did("DEALER_VISIT", "2026-08-01T00:00:00Z")]) }), none, NOW);
+    expect(r).toMatchObject({ stage: "RECURRING", last: { what: "Order", monthOnly: true }, quiet: 90, stopped: true, high: true, atRisk: false });
     expect(moveDay(r.last!, NOW)).toBe("Sep 2026");
   });
   it("counts a quote, a kept promise and a Connect step", () => {
