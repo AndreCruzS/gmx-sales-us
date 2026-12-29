@@ -43,6 +43,15 @@ describe("the line of a dealer", () => {
     expect(m).toMatchObject({ last: { what: "E-mail" }, stopped: true });
     expect(inFigure(m, "NOTHING")).toBe(false);
   });
+  it("a colleague's dealer is not called empty nor stopped: its history is not seen", () => {
+    const read = (mine?: Set<string>, openings: BoardDealer[] = []) =>
+      bookRows(reads({ accounts: [acc("a", { owner_id: "other" })] }), { ...none, openings, mine }, NOW)[0];
+    expect(read(new Set(["me"]))).toMatchObject({ elsewhere: true, stopped: false });
+    expect(inFigure(read(new Set(["me"])), "NOTHING")).toBe(false);
+    expect(inFigure(read(), "NOTHING")).toBe(true);
+    const cards = { opening_id: "o", account_id: "a", owner_id: "me", started_at: "2026-10-01T00:00:00Z", opened_at: null, items: [] } as unknown as BoardDealer;
+    expect(read(new Set(["me"]), [cards]).elsewhere).toBe(false);
+  });
   it("is there whoever has the dealer, once", () => {
     const rows = bookRows(reads({ accounts: [acc("a", { owner_id: "other" }), acc("b")] }), { ...none, quotes: [{ account_id: "a", created_at: "2026-12-01T00:00:00Z" }] }, NOW);
     expect(rows.map((r) => r.id).sort()).toEqual(["a", "b"]);
