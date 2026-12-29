@@ -83,8 +83,9 @@ interface ExceptionRow {
   detail: string | null;
 }
 
+/** The day on the rep's own clock: in the evening the UTC day is already tomorrow. */
 function isoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 // Two alarm tiers, not one: a broken promise or money on the table is danger;
@@ -166,7 +167,12 @@ function VisitsPageInner() {
   // admin, display also the calendar with the appointments") — above their
   // own list, not instead of it. RLS hands a rep only their own visits, so
   // the wall is theirs alone; the rail and the hand-over stay a manager's.
-  const showCalendar = desk;
+  // And on the phone (Andre, 2026-12-29): the same month, small, with the day
+  // that is tapped open under it. A manager's phone keeps the list.
+  const showCalendar = desk || !manages(profile?.role);
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  // On the phone the open day takes the place of the list of every day.
+  const oneDay = !desk && openDay !== null;
 
   const planFor = searchParams.get("plan") || null;
   // The device holds the first few hundred accounts: one beyond them is asked
@@ -452,7 +458,7 @@ function VisitsPageInner() {
         )}
       </section>
 
-      {showCalendar && <AgendaCalendar bump={calBump} onError={setError} />}
+      {profile && showCalendar && <AgendaCalendar bump={calBump} onError={setError} onPick={setOpenDay} />}
 
       {/* The week nobody planned, beside the month it is about. Moved from
           the sales Overview (Bianca, 2026-09-08). */}
@@ -501,7 +507,7 @@ function VisitsPageInner() {
         </section>
       )}
 
-      {!calendarView &&
+      {!calendarView && !oneDay &&
         (["Overdue", "Today", "Tomorrow"] as const).map((label) =>
         groups[label].length === 0 ? null : (
           <section key={label}>
@@ -579,7 +585,7 @@ function VisitsPageInner() {
         </section>
       )}
 
-      {!calendarView && groups["Later this week"].length > 0 && (
+      {!calendarView && !oneDay && groups["Later this week"].length > 0 && (
         <section>
           <div className="section-head">
             <h2 className="t-section">Later this week</h2>

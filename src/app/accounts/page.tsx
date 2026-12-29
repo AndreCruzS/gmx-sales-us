@@ -139,15 +139,12 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
           supabase.from("territories").select("id, name"),
         ]);
         if (gone) return;
-        setPeople(
-          new Map(
-            ((ms.data as unknown as { id: string; users: { full_name: string | null } | null }[] | null) ?? []).flatMap((m) =>
-              m.users?.full_name ? [[m.id, m.users.full_name] as const] : [],
-            ),
-          ),
-        );
+        const members = (ms.data as unknown as { id: string; users: { full_name: string | null } | null }[] | null) ?? [];
+        setPeople(new Map(members.flatMap((m) => (m.users?.full_name ? [[m.id, m.users.full_name] as const] : []))));
+        // Short of an admin, one reads the memberships whose dealers one works.
+        const mine = admin ? undefined : new Set([me, ...members.map((m) => m.id)]);
         setRegions(new Map(((tr.data as { id: string; name: string }[] | null) ?? []).map((t) => [t.id, t.name] as const)));
-        setRows(bookRows(reads, { openings, quotes, tiers }, at));
+        setRows(bookRows(reads, { openings, quotes, tiers, mine }, at));
         setNow(at);
         setFailed(false);
       } catch {
@@ -160,7 +157,7 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
     return () => {
       gone = true;
     };
-  }, [admin, status.lastPulledAt]);
+  }, [admin, me, status.lastPulledAt]);
 
   const all = useMemo(() => rows ?? [], [rows]);
   const names = useMemo(() => new Map(all.map((r) => [r.id, r.name] as const)), [all]);
@@ -319,7 +316,7 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
                       [r.city, r.state].filter(Boolean).join(", "),
                       r.parentId ? names.get(r.parentId) : null,
                       desk && r.regionId ? regions.get(r.regionId) : null,
-                      !desk && r.ownerId !== me ? "With another rep" : null,
+                      r.elsewhere ? "With another rep" : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -349,7 +346,7 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
                       <span className="dw-row-meta">{moveDay(r.last, now)}</span>
                     </>
                   ) : (
-                    <span className="dw-row-meta">Nothing recorded yet</span>
+                    <span className="dw-row-meta">{r.elsewhere ? "Its rep has the history" : "Nothing recorded yet"}</span>
                   )}
                 </span>
                 <span role="cell" className="dw-row-days dw-num" data-overdue={(r.stopped && r.last !== null) || undefined}>

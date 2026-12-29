@@ -40,6 +40,8 @@ export interface BookRow {
   quiet: number | null;
   /** Quiet for longer than its stage allows. */
   stopped: boolean;
+  /** Somebody else's dealer: the reader sees the account, not what its rep recorded there. */
+  elsewhere: boolean;
   isNew: boolean;
 }
 
@@ -59,7 +61,13 @@ const DAY = 86_400_000;
 
 export function bookRows(
   reads: DealerReads,
-  own: { openings: readonly BoardDealer[]; quotes: readonly QuoteRef[]; tiers: ReadonlyMap<string, Tier> },
+  own: {
+    openings: readonly BoardDealer[];
+    quotes: readonly QuoteRef[];
+    tiers: ReadonlyMap<string, Tier>;
+    /** Whose dealers' history the reader may read (account_history); absent for an admin, who reads all. */
+    mine?: ReadonlySet<string>;
+  },
   now: Date,
 ): BookRow[] {
   const accounts = new Map(reads.accounts.map((a) => [a.id, a] as const));
@@ -89,6 +97,8 @@ export function bookRows(
     // An e-mail does not move a dealer on, but it is not "nothing" either.
     if (moves.length === 0 && seen) add(WHAT[seen.contactBy ?? ""] ?? "Note", seen.contact);
     const last = moves.sort((x, y) => Date.parse(y.at) - Date.parse(x.at))[0] ?? null;
+    const elsewhere =
+      own.mine !== undefined && !own.mine.has(a.owner_id) && !(d.opening?.owner_id && own.mine.has(d.opening.owner_id));
     return [
       {
         id: d.id,
@@ -106,7 +116,9 @@ export function bookRows(
         tier: own.tiers.get(d.id) ?? null,
         last,
         quiet: last ? Math.max(0, Math.floor((now.getTime() - Date.parse(last.at)) / DAY)) : null,
-        stopped: d.pulse === "INACTIVE",
+        // What is not seen is not called stopped, nor empty.
+        stopped: d.pulse === "INACTIVE" && !elsewhere,
+        elsewhere,
         isNew: d.pulse === "NEW",
       },
     ];
@@ -121,7 +133,7 @@ export const FIGURES: readonly { key: Figure; label: string }[] = [
   ...STAGES.map((s) => ({ key: s.key, label: s.label })),
   { key: "NOTHING", label: "Nothing recorded" },
 ];
-export const inFigure = (r: BookRow, f: Figure) => f === "ALL" || (f === "NOTHING" ? r.last === null : r.stage === f);
+export const inFigure = (r: BookRow, f: Figure) => f === "ALL" || (f === "NOTHING" ? r.last === null && !r.elsewhere : r.stage === f);
 
 export type BookSort = "QUIET" | "RECENT" | "NAME";
 export const SORTS: readonly { key: BookSort; label: string }[] = [
