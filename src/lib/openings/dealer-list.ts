@@ -29,6 +29,9 @@ export type AccountRow = DealerRef & {
   created_at: string;
   has_display_wall: boolean;
   display_last_verified_at: string | null;
+  state?: string | null;
+  territory_id?: string | null;
+  parent_account_id?: string | null;
 };
 /** One of the rep's quotes: whose, and when it was made and last changed. */
 export type QuoteRef = { account_id: string; created_at: string; updated_at?: string | null };
@@ -70,9 +73,12 @@ const MOVES: ReadonlySet<string> = new Set([
 export type LastSeen = {
   /** The last thing recorded, whatever it was. */
   contact: string;
+  contactBy?: string;
   builder: string | null;
   /** The last of the MOVES. */
   moved: string | null;
+  /** Which of them it was. */
+  movedBy?: string;
   visit: string | null;
   sample: string | null;
   visits: number;
@@ -87,6 +93,7 @@ export function seenByAccount(rows: readonly Seen[]): Map<string, LastSeen> {
     // Newest first: the first of each kind is the last one there was.
     const s = seen.get(v.account_id) ?? {
       contact: v.occurred_at,
+      contactBy: v.activity_type,
       builder: null,
       moved: null,
       visit: null,
@@ -95,7 +102,10 @@ export function seenByAccount(rows: readonly Seen[]): Map<string, LastSeen> {
       samples: 0,
       followUps: 0,
     };
-    if (MOVES.has(v.activity_type)) s.moved ??= v.occurred_at;
+    if (MOVES.has(v.activity_type) && s.moved === null) {
+      s.moved = v.occurred_at;
+      s.movedBy = v.activity_type;
+    }
     if (BUILDERS.has(v.activity_type)) s.builder ??= v.occurred_at;
     if (VISITS.has(v.activity_type)) {
       s.visit ??= v.occurred_at;
@@ -125,7 +135,7 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
     fetchAllPages<AccountRow>((from, to) => {
       const q = supabase
         .from("accounts")
-        .select("id, name, city, owner_id, created_at, has_display_wall, display_last_verified_at")
+        .select("id, name, city, state, owner_id, territory_id, parent_account_id, created_at, has_display_wall, display_last_verified_at")
         .eq("account_type", "DEALER");
       return (accountId ? q.eq("id", accountId) : q).order("id").range(from, to);
     }),
@@ -173,11 +183,14 @@ function newest(...at: (string | null | undefined)[]): string | null {
   return known.length ? known.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)) : null;
 }
 
-/** The rows of `who`: the dealers that are theirs, that they quoted or whose cards they have. */
+/**
+ * The rows of `who`: the dealers that are theirs, that they quoted or whose cards
+ * they have. With null, every dealer that was read, whoever has it.
+ */
 export function dealerRows(
   { accounts, purchases, lastSeen, lastDone }: DealerReads,
   own: { openings: readonly BoardDealer[]; quotes: readonly QuoteRef[]; agenda: readonly Booked[] },
-  who: string,
+  who: string | null,
   now: Date,
 ): DealerRowData[] {
   const count = new Map<string, number>();
@@ -189,9 +202,9 @@ export function dealerRows(
     const at = newest(q.created_at, q.updated_at)!;
     quoteMoved.set(q.account_id, newest(at, quoteMoved.get(q.account_id))!);
   }
-  const mine = accounts.filter((a) => a.owner_id === who || count.has(a.id));
+  const mine = accounts.filter((a) => who === null || a.owner_id === who || count.has(a.id));
   const staged = stageDealers(mine, own.openings, count, purchases);
-  const booked = bookedByAccount(own.agenda, who, staged);
+  const booked = bookedByAccount(own.agenda, who ?? "", staged);
   const byId = new Map(accounts.map((a) => [a.id, a] as const));
   return byUrgency(
     staged.map((d) => {

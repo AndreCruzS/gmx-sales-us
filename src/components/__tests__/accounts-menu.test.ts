@@ -3,9 +3,10 @@ import { ACCOUNTS_MENU, accountsMenuCurrent, underAccounts } from "@/components/
 import { moneyTabHrefs } from "@/components/tab-bar";
 
 describe("Contacts lives inside Accounts", () => {
-  it("offers the two readings of the board, accounts first", () => {
+  it("offers the three readings of the board, the dealers first", () => {
     expect(ACCOUNTS_MENU.map((m) => [m.href, m.label])).toEqual([
-      ["/accounts", "Accounts"],
+      ["/accounts", "Dealers"],
+      ["/accounts?type=DISTRIBUTOR", "Distributors"],
       ["/contacts", "Contacts"],
     ]);
   });

@@ -1,63 +1,57 @@
 "use client";
 
-// The territory. The account is the object a rep thinks in, so it gets a tab —
-// browsable, not only findable. The cached working set renders instantly and
-// works with no signal (D56); with signal the full territory loads behind it
-// and search reaches accounts beyond the cache.
+// THE BOOK OF ACCOUNTS, read by stage (Bianca, 2026-12-29: "eu olho para isso
+// daqui e o que que isso me ajuda? Nada"). It used to say only who supplies
+// whom; now it is one line per dealer, in the shape of the Display Walls list
+// she pointed at: which stage it is in, whose it is, the last thing that moved
+// there and for how many days nothing has. The figures on top are the quickest
+// filter. The rules are lib/accounts/book.ts, on the rep's Home's own.
 //
-// The same list serves a manager. `?owner=<membership_id>` scopes it to one
-// rep, which is how the dashboard scorecard goes from a count to the doors it
-// is counting. RLS already decides what is visible either way, so there is no
-// second list and no second set of rules.
+// The rep's Home says what to do now; this is the whole book. Everybody reads
+// the same page, RLS decides whose accounts are in it.
 //
-// `?type=DEALER` scopes it to one kind of door, which is how Home's Dealer
-// tile reaches "update an existing one". A dealer is not a separate object
-// from an account — it is an account_type — so it does not get a separate
-// screen either.
-//
-// Attention comes from the `exceptions` view rather than being recomputed here:
-// the rules for quiet and no captain are defined once in SQL and tested there.
-// This screen only decides how to show them.
+// `?owner=<membership_id>` opens it on one rep (the dashboard's scorecard) and
+// `?type=DISTRIBUTOR` on the houses, with whatever is neither.
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AccountsMenu } from "@/components/accounts-menu";
+import { ChipSelect } from "@/components/chip-select";
 import { useOffline } from "@/components/offline-provider";
 import { ChevronRightIcon, PlusIcon, SearchIcon } from "@/components/icons";
 import { Pager, usePaged, usePageSize } from "@/components/pager";
-import { ACCOUNT_TYPES, humanize, type AccountType } from "@/lib/domain/enums";
 import {
-  ACCOUNT_EXCEPTION_TYPES,
-  exceptionShort,
-} from "@/lib/domain/exceptions";
+  FIGURES,
+  SORTS,
+  bookRows,
+  fetchBookOpenings,
+  fetchBookQuotes,
+  inFigure,
+  moveDay,
+  quietLabel,
+  sortBook,
+  type BookRow,
+  type BookSort,
+  type Figure,
+} from "@/lib/accounts/book";
+import { tierDealers, type Tier } from "@/lib/domain/dealer-tiers";
+import { humanize } from "@/lib/domain/enums";
+import { isAdmin, manages } from "@/lib/domain/roles";
+import type { SellThroughRow } from "@/lib/domain/sell-through";
 import { displayAccountName } from "@/lib/format";
 import { getOfflineLayer, type CachedAccount } from "@/lib/offline";
+import { fetchDealerReads } from "@/lib/openings/dealer-list";
+import { STAGES } from "@/lib/openings/stages";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/page";
 
-interface AccountFlag {
-  type: string;
-  detail: string | null;
-  since: string | null;
-}
+const SELL_COLS =
+  "period, distributor_id, distributor_name, branch_id, branch_name, region_id, region_name, dealer_id, dealer_name, dealer_label, quantity, unit, period_kind, is_house_account, detail";
 
-// Only the account-shaped exceptions belong on an account list; the rest of the
-// union is about opportunities, quotes and agendas.
-const ACCOUNT_FLAGS: ReadonlySet<string> = new Set(ACCOUNT_EXCEPTION_TYPES);
-
-const FILTERS = [
-  { key: "all", label: "All", type: null },
-  { key: "quiet", label: exceptionShort("STRATEGIC_ACCOUNT_QUIET"), type: "STRATEGIC_ACCOUNT_QUIET" },
-  { key: "captain", label: exceptionShort("NO_CHAMPION"), type: "NO_CHAMPION" },
-  // No wall filter: display walls are tracked on Ana's platform (Bianca,
-  // 2026-09-18), so an unverified wall is not this list's question.
-] as const;
-
-type FilterKey = (typeof FILTERS)[number]["key"];
-
-const COLUMNS =
-  "id, name, account_type, city, territory_id, has_display_wall, display_last_verified_at, parent_account_id, updated_at";
+/** YYYY-MM-DD on the reader's own clock. */
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export default function AccountsPage() {
   // useSearchParams needs a boundary; the list is the fallback-free part.
@@ -69,468 +63,398 @@ export default function AccountsPage() {
 }
 
 function AccountsView() {
-  const { profile, status } = useOffline();
+  const { profile } = useOffline();
   const params = useSearchParams();
-  const owner = params.get("owner");
-  // Guarded against the enum, so a hand-typed ?type= can only ever narrow the
-  // list to something that exists rather than emptying it silently.
-  const typeParam = params.get("type");
-  const accountType = (ACCOUNT_TYPES as readonly string[]).includes(
-    typeParam ?? "",
-  )
-    ? (typeParam as AccountType)
-    : null;
-
-  const [cached, setCached] = useState<CachedAccount[]>([]);
-  const [territory, setTerritory] = useState<{
-    fresh: boolean;
-    rows: CachedAccount[];
-  }>({ fresh: false, rows: [] });
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<FilterKey>("all");
-  const [flags, setFlags] = useState<Map<string, AccountFlag[]>>(new Map());
-  const [ownerName, setOwnerName] = useState<{ id: string; name: string } | null>(
-    null,
-  );
-  // Server search results are stored WITH their term — otherwise a failed
-  // lookup leaves the previous term's rows on screen under the wrong query.
-  const [remote, setRemote] = useState<{ term: string; rows: CachedAccount[] }>(
-    { term: "", rows: [] },
-  );
-
-  useEffect(() => {
-    if (!profile) return;
-    void getOfflineLayer().local.getAccounts().then(setCached);
-  }, [profile, status.lastPulledAt]);
-
-  // The full territory (RLS already scopes it to what this person may see).
-  // Paged, not capped: 136 dealers already sat two thirds of the way to the
-  // old limit of 200, and a list that stops at 200 stops silently.
-  useEffect(() => {
-    if (!profile) return;
-    let stale = false;
-    void (async () => {
-      try {
-        const data = await fetchAllPages((from, to) => {
-          let q = getSupabaseBrowserClient()
-            .from("accounts")
-            .select(COLUMNS)
-            .order("name")
-            .order("id")
-            .range(from, to);
-          if (owner) q = q.eq("owner_id", owner);
-          if (accountType) q = q.eq("account_type", accountType);
-          return q;
-        });
-        if (!stale) {
-          setTerritory({ fresh: true, rows: data as CachedAccount[] });
-        }
-      } catch {
-        // no signal — the cached working set below is the view
-      }
-    })();
-    return () => {
-      stale = true;
-    };
-  }, [profile, status.lastPulledAt, owner, accountType]);
-
-  // What needs a visit. One query, one place the rules live.
-  useEffect(() => {
-    if (!profile) return;
-    let stale = false;
-    void (async () => {
-      try {
-        let q = getSupabaseBrowserClient()
-          .from("exceptions")
-          .select("exception_type, subject_id, owner_membership_id, detail, since")
-          .eq("subject_type", "account")
-          .limit(500);
-        if (owner) q = q.eq("owner_membership_id", owner);
-        const { data, error } = await q;
-        if (stale || error || !data) return;
-        const next = new Map<string, AccountFlag[]>();
-        for (const row of data) {
-          if (!row.subject_id || !row.exception_type) continue;
-          if (!ACCOUNT_FLAGS.has(row.exception_type)) continue;
-          // walls are Ana's platform's question now (Bianca, 2026-09-18)
-          if (row.exception_type === "DISPLAY_NOT_VERIFIED") continue;
-          const list = next.get(row.subject_id) ?? [];
-          list.push({
-            type: row.exception_type,
-            detail: row.detail,
-            since: row.since,
-          });
-          next.set(row.subject_id, list);
-        }
-        setFlags(next);
-      } catch {
-        // offline — the list still browses, just without the flags
-      }
-    })();
-    return () => {
-      stale = true;
-    };
-  }, [profile, status.lastPulledAt, owner]);
-
-  // Whose list this is, when a manager arrived from the scorecard. The id is
-  // stored beside the name so a name from a previous owner can never caption
-  // this one's list.
-  useEffect(() => {
-    if (!profile || !owner) return;
-    let stale = false;
-    void (async () => {
-      try {
-        const { data } = await getSupabaseBrowserClient()
-          .from("dashboard_rep_scorecard")
-          .select("rep_name")
-          .eq("membership_id", owner)
-          .maybeSingle();
-        if (!stale && data?.rep_name) {
-          setOwnerName({ id: owner, name: data.rep_name });
-        }
-      } catch {
-        // the heading falls back to a neutral label
-      }
-    })();
-    return () => {
-      stale = true;
-    };
-  }, [profile, owner]);
-
-  const lookupRemote = useCallback(
-    async (raw: string) => {
-      const term = raw.trim();
-      if (term.length < 2) {
-        setRemote({ term: "", rows: [] });
-        return;
-      }
-      try {
-        let q = getSupabaseBrowserClient()
-          .from("accounts")
-          .select(COLUMNS)
-          .ilike("name", `%${term}%`)
-          .limit(20);
-        if (owner) q = q.eq("owner_id", owner);
-        if (accountType) q = q.eq("account_type", accountType);
-        const { data, error } = await q;
-        setRemote({
-          term,
-          rows: error ? [] : ((data as CachedAccount[]) ?? []),
-        });
-      } catch {
-        setRemote({ term, rows: [] });
-      }
-    },
-    [owner, accountType],
-  );
-
-  useEffect(() => {
-    const timer = setTimeout(() => void lookupRemote(query), 250);
-    return () => clearTimeout(timer);
-  }, [query, lookupRemote]);
-
-  // Scoping to one rep is an online act — the device cache is this rep's own
-  // working set, so falling back to it would quietly show the wrong person's.
-  const offlineOnly = !territory.fresh && !owner;
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const list of flags.values()) {
-      for (const f of list) c[f.type] = (c[f.type] ?? 0) + 1;
-    }
-    return c;
-  }, [flags]);
-
-  const rows = useMemo(() => {
-    let base = territory.fresh ? territory.rows : owner ? [] : cached;
-    // The cached working set carries account_type, so the scope survives with
-    // no signal — a rep looking for a dealer in a yard gets dealers.
-    if (accountType) base = base.filter((a) => a.account_type === accountType);
-    const q = query.trim().toLowerCase();
-
-    let list = base;
-    if (q) {
-      const local = base.filter((a) =>
-        `${a.name} ${a.city ?? ""}`.toLowerCase().includes(q),
-      );
-      const seen = new Set(local.map((a) => a.id));
-      const extra =
-        remote.term === query.trim()
-          ? remote.rows.filter((a) => !seen.has(a.id))
-          : [];
-      list = [...local, ...extra];
-    }
-
-    const wanted = FILTERS.find((f) => f.key === filter)?.type ?? null;
-    if (wanted) {
-      list = list.filter((a) =>
-        (flags.get(a.id) ?? []).some((f) => f.type === wanted),
-      );
-    }
-
-    // Flagged first, longest-standing at the top — the same order the account
-    // list took in the demo, because it answers "who has been left alone".
-    const oldest = (a: CachedAccount) => {
-      const fs = flags.get(a.id);
-      if (!fs || fs.length === 0) return null;
-      const times = fs
-        .map((f) => (f.since ? Date.parse(f.since) : NaN))
-        .filter((n) => !Number.isNaN(n));
-      return times.length ? Math.min(...times) : 0;
-    };
-
-    return [...list].sort((a, b) => {
-      const oa = oldest(a);
-      const ob = oldest(b);
-      if (oa !== null && ob === null) return -1;
-      if (oa === null && ob !== null) return 1;
-      if (oa !== null && ob !== null && oa !== ob) return oa - ob;
-      return a.name.localeCompare(b.name);
-    });
-  }, [territory, cached, query, remote, filter, flags, owner, accountType]);
-
-  const flaggedTotal = useMemo(
-    () => rows.filter((a) => (flags.get(a.id) ?? []).length > 0).length,
-    [rows, flags],
-  );
-
-  // TWO STEPS OF DISTRIBUTION, SEEN AS TWO (Bianca, 2026-09-18: "separa
-  // para mim visualmente, porque senão parece que o sistema está errado").
-  // GMX sells to the distributor; the distributor sells to the dealer. One
-  // alphabetical list put Boise beside a dealer as if they were the same kind
-  // of door, so the list is read in its steps: houses, then dealers, then
-  // everyone else. The "Companies" lens this replaces is gone too — to find a
-  // banner, type it (her words: "eu dito Builder").
-  const parentName = useMemo(() => {
-    const byId = new Map<string, string>();
-    for (const a of [...cached, ...territory.rows]) byId.set(a.id, a.name);
-    return (a: CachedAccount) =>
-      a.parent_account_id && byId.has(a.parent_account_id)
-        ? displayAccountName(byId.get(a.parent_account_id)!)
-        : null;
-  }, [cached, territory.rows]);
-
-  const sections = useMemo(() => {
-    const steps: { key: string; title: string; rows: CachedAccount[] }[] = [
-      { key: "DISTRIBUTOR", title: "Distributors", rows: [] },
-      { key: "DEALER", title: "Dealers", rows: [] },
-      { key: "OTHER", title: "Everyone else", rows: [] },
-    ];
-    for (const a of rows) {
-      const at =
-        a.account_type === "DISTRIBUTOR" ? 0 : a.account_type === "DEALER" ? 1 : 2;
-      steps[at].rows.push(a);
-    }
-    return steps.filter((s) => s.rows.length > 0);
-  }, [rows]);
-
+  const houses = params.get("type") === "DISTRIBUTOR";
   return (
-    <div className="stack pt-2">
-      {/* Accounts · Contacts: the people are this board's second reading, for
-          every role (Andre, 2026-12-03). It replaced the desk's Contacts
-          button beside the search. */}
-      <AccountsMenu />
-
-      {(owner || accountType) && (
-        <div className="flex items-center justify-between gap-2">
-          <p className="t-hint">
-            {accountType
-              ? `${humanize(accountType)}s`
-              : ownerName?.id === owner
-                ? `${ownerName.name}’s accounts`
-                : "One rep’s accounts"}
-          </p>
-          <Link href="/accounts" className="t-hint underline underline-offset-2">
-            Show all
-          </Link>
-        </div>
-      )}
-
-      <div className="flex gap-2">
-        <label className="search-field flex-1">
-          <SearchIcon size={18} />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find an account…"
-            type="search"
-            enterKeyHint="search"
-            aria-label="Find an account"
-          />
-        </label>
-        <Link
-          href="/accounts/new"
-          className="btn-secondary shrink-0"
-          aria-label="Add account"
-        >
-          <PlusIcon size={18} style={{ color: "var(--ink-secondary)" }} />
+    <div className="dw-page pt-2">
+      <AccountsMenu current={houses ? "/accounts?type=DISTRIBUTOR" : "/accounts"} />
+      <header className="dw-head">
+        <h1 className="t-page">{houses ? "Distributors" : "Accounts"}</h1>
+        <Link href="/accounts/new" className="btn-secondary dw-new">
+          <PlusIcon size={15} strokeWidth={2.5} />
+          New account
         </Link>
-      </div>
-
-      {offlineOnly && (
-        <p className="tag tag-accent">
-          No signal — showing accounts saved on this device
-        </p>
-      )}
-
-      {/* Filters only appear once there is something to filter to. */}
-      {flags.size > 0 && (
-        <div className="chip-row chips-on-rule" role="group" aria-label="Filter accounts">
-          {FILTERS.map((f) => {
-            const n = f.type ? (counts[f.type] ?? 0) : rows.length;
-            if (f.type && n === 0) return null;
-            return (
-              <button
-                key={f.key}
-                type="button"
-                className="chip"
-                aria-pressed={filter === f.key}
-                onClick={() => setFilter(f.key)}
-              >
-                {f.label} <span className="chip-count">{n}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <section>
-        <div className="section-head">
-          <h2 className="t-section">
-            {query.trim()
-              ? "Matches"
-              : filter === "all"
-                ? "Your accounts"
-                : (FILTERS.find((f) => f.key === filter)?.label ?? "Accounts")}
-          </h2>
-          <span className="t-meta">{rows.length}</span>
-        </div>
-
-        {rows.length > 0 && filter === "all" && flaggedTotal > 0 && (
-          <p className="t-sub">
-            {flaggedTotal === 1
-              ? "1 needs a visit — it is at the top of its list."
-              : `${flaggedTotal} need a visit — they are at the top of their lists.`}
-          </p>
-        )}
-
-        {rows.length === 0 ? (
-          <p className="t-sub">
-            {query.trim()
-              ? `Nothing matches “${query.trim()}”.`
-              : filter !== "all"
-                ? "Nothing in this list — which is the good outcome."
-                : owner
-                  ? "No accounts against this rep yet."
-                  : "No accounts yet. They appear here as soon as your territory syncs."}
-          </p>
+      </header>
+      {profile &&
+        (houses ? (
+          <Houses key="houses" />
         ) : (
-          <div className="acct-steps">
-            {sections.map((sec) => (
-              <AccountStep
-                key={sec.key}
-                step={sec}
-                flags={flags}
-                parentName={parentName}
-                resetKey={`${query}|${filter}|${owner ?? ""}|${accountType ?? ""}`}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+          <Book key={params.get("owner") ?? "all"} role={profile.role ?? null} me={profile.membershipId} startOwner={params.get("owner") ?? ""} />
+        ))}
     </div>
   );
 }
 
-// ONE STEP, A PAGE AT A TIME (Andre, 2026-10-14: "the accounts page ... only
-// needs pagination"). Each step keeps its own pager so the desk's two columns
-// — houses beside dealers — stay two columns; one pager over both would put a
-// dealer under the Distributors head halfway down a page. The pager is the
-// app's one pager, on the floor of the step.
-function AccountStep({
-  step,
-  flags,
-  parentName,
-  resetKey,
-}: {
-  step: { key: string; title: string; rows: CachedAccount[] };
-  flags: Map<string, AccountFlag[]>;
-  parentName: (a: CachedAccount) => string | null;
-  /** Changes whenever the list under the pager is a different list — a new
-   *  term, another chip — so the reader starts at its first page. */
-  resetKey: string;
-}) {
-  const size = usePageSize(20, 10);
-  const { slice, page, pages, from, setPage } = usePaged(step.rows, size);
-  const ref = useRef<HTMLDivElement | null>(null);
+// ── The dealers ──────────────────────────────────────────────────────────────
+
+/** Last year's sales of every dealer, the unmatched ones too: the tier is a share of all of it. */
+async function fetchTiers(first: string): Promise<Map<string, Tier>> {
+  const [y, m] = first.split("-").map(Number);
+  const rows = await fetchAllPages<SellThroughRow>((from, to) =>
+    getSupabaseBrowserClient()
+      .from("sell_through_rows")
+      .select(SELL_COLS)
+      .gte("period", `${y - 1}-${String(m).padStart(2, "0")}-01`)
+      .lt("period", first)
+      .order("period")
+      .order("row_id")
+      .range(from, to) as unknown as PromiseLike<{ data: SellThroughRow[] | null; error: null }>,
+  );
+  return new Map(tierDealers(rows, first).flatMap((t) => (t.accountId ? [[t.accountId, t.tier] as const] : [])));
+}
+
+function Book({ role, me, startOwner }: { role: string | null; me: string; startOwner: string }) {
+  const { status } = useOffline();
+  const desk = manages(role) || role === "support";
+  const admin = isAdmin(role);
+  const [rows, setRows] = useState<BookRow[] | null>(null);
+  const [now, setNow] = useState<Date | null>(null);
+  const [people, setPeople] = useState<ReadonlyMap<string, string>>(new Map());
+  const [regions, setRegions] = useState<ReadonlyMap<string, string>>(new Map());
+  // With no signal: the names this device holds, and nothing it cannot know.
+  const [saved, setSaved] = useState<CachedAccount[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const [figure, setFigure] = useState<Figure>("ALL");
+  const [owner, setOwner] = useState(startOwner);
+  const [region, setRegion] = useState("");
+  const [tier, setTier] = useState("");
+  const [sort, setSort] = useState<BookSort>("QUIET");
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      const supabase = getSupabaseBrowserClient();
+      const at = new Date();
+      const today = isoDay(at);
+      try {
+        const [reads, openings, quotes, tiers, ms, tr] = await Promise.all([
+          fetchDealerReads(supabase, today),
+          fetchBookOpenings(supabase),
+          fetchBookQuotes(supabase),
+          admin ? fetchTiers(`${today.slice(0, 7)}-01`) : new Map<string, Tier>(),
+          supabase.from("memberships").select("id, users(full_name)"),
+          supabase.from("territories").select("id, name"),
+        ]);
+        if (gone) return;
+        setPeople(
+          new Map(
+            ((ms.data as unknown as { id: string; users: { full_name: string | null } | null }[] | null) ?? []).flatMap((m) =>
+              m.users?.full_name ? [[m.id, m.users.full_name] as const] : [],
+            ),
+          ),
+        );
+        setRegions(new Map(((tr.data as { id: string; name: string }[] | null) ?? []).map((t) => [t.id, t.name] as const)));
+        setRows(bookRows(reads, { openings, quotes, tiers }, at));
+        setNow(at);
+        setFailed(false);
+      } catch {
+        if (gone) return;
+        setFailed(true);
+        const cached = await getOfflineLayer().local.getAccounts().catch(() => []);
+        if (!gone) setSaved(cached.filter((a) => a.account_type === "DEALER"));
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [admin, status.lastPulledAt]);
+
+  const all = useMemo(() => rows ?? [], [rows]);
+  const names = useMemo(() => new Map(all.map((r) => [r.id, r.name] as const)), [all]);
+  const placed = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return all.filter(
+      (r) =>
+        (!owner || r.ownerId === owner) &&
+        (!region || r.regionId === region) &&
+        (!tier || (tier === "NONE" ? r.tier === null : r.tier === tier)) &&
+        (!term || `${r.name} ${r.city ?? ""} ${names.get(r.parentId ?? "") ?? ""}`.toLowerCase().includes(term)),
+    );
+  }, [all, owner, region, tier, q, names]);
+  const shown = useMemo(() => sortBook(placed.filter((r) => inFigure(r, figure)), sort), [placed, figure, sort]);
+
+  const size = usePageSize(20, 12);
+  const { slice, page, pages, from, setPage } = usePaged(shown, size);
+  const top = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setPage(0);
-  }, [resetKey, setPage]);
-  // The arrows sit at the step's foot; the next page starts at its head.
-  function turn(next: number) {
-    setPage(next);
-    ref.current?.scrollIntoView({ block: "start" });
+  }, [figure, owner, region, tier, sort, q, setPage]);
+
+  if (!rows || !now) {
+    if (!failed) return <span className="skel" style={{ width: "100%", height: 240 }} aria-busy="true" />;
+    return (
+      <>
+        <p className="dw-note" role="status">
+          No signal. These are the names saved on this device; the stages need a connection.
+        </p>
+        {saved && <NameList rows={saved} title="Dealers" />}
+      </>
+    );
   }
 
+  const tally = (of: (r: BookRow) => string | null, label: (id: string) => string) => {
+    const n = new Map<string, number>();
+    for (const r of all) {
+      const id = of(r);
+      if (id) n.set(id, (n.get(id) ?? 0) + 1);
+    }
+    return [...n].map(([id, c]) => ({ id, label: label(id), hint: String(c) })).sort((a, b) => a.label.localeCompare(b.label));
+  };
+  const person = (id: string) => people.get(id) ?? "Somebody else";
+
   return (
-    <div className="acct-step" data-step={step.key} ref={ref} style={{ scrollMarginTop: 72 }}>
-      <p className="acct-step-head">
-        {step.title}
-        <span className="chip-count">{step.rows.length}</span>
-      </p>
-      <ul className="list">
-        {slice.map((a) => {
-          const fs = flags.get(a.id) ?? [];
+    <>
+      <div className="dw-kpis book-figs" role="group" aria-label="Narrow the list by a figure">
+        {FIGURES.map((f) => {
+          const n = placed.filter((r) => inFigure(r, f.key)).length;
+          const on = figure === f.key;
           return (
-            <li key={a.id}>
-              <Link href={`/accounts/${a.id}`} className="row">
-                {/* initials differentiate rows the way one repeated glyph
-                    can't — the lead slot has to earn its 56px */}
-                <span className="row-lead">
-                  {displayAccountName(a.name)
-                    .split(" ")
-                    .slice(0, 2)
-                    .map((w) => w[0])
-                    .join("")
-                    .toUpperCase()}
-                </span>
-                <span className="row-body">
-                  <span className="t-title block truncate">
-                    {displayAccountName(a.name)}
-                  </span>
-                  <span className="t-sub block truncate">
-                    {/* what it is and where first — a yard names its
-                        banner — then whatever needs attention */}
-                    {[
-                      step.key === "OTHER" ? humanize(a.account_type) : null,
-                      a.city,
-                      parentName(a),
-                      ...fs.map((f) => exceptionShort(f.type)),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || humanize(a.account_type)}
-                  </span>
-                </span>
-                <ChevronRightIcon
-                  size={14}
-                  style={{ color: "var(--ink-muted)" }}
-                />
-              </Link>
-            </li>
+            <button
+              key={f.key}
+              type="button"
+              className="dw-kpi"
+              aria-pressed={on}
+              data-warn={(f.key === "NOTHING" && n > 0) || undefined}
+              onClick={() => setFigure(on ? "ALL" : f.key)}
+            >
+              <span className="fig-xl">{on ? <span className="hl">{n}</span> : n}</span>
+              <span className="dw-kpi-label">{f.label}</span>
+            </button>
           );
         })}
-      </ul>
-      {pages > 1 && (
-        <Pager
-          page={page}
-          pages={pages}
-          from={from}
-          shown={slice.length}
-          total={step.rows.length}
-          onPage={turn}
-          className="acct-pager"
-        />
+      </div>
+
+      <div className="dw-filters">
+        <div className="chip-row dw-filter-chips">
+          {desk && (
+            <ChipSelect
+              label="Narrow to one rep"
+              allLabel="Every rep"
+              value={owner}
+              options={tally((r) => r.ownerId, person)}
+              onChange={setOwner}
+            />
+          )}
+          {regions.size > 0 && tally((r) => r.regionId, (id) => regions.get(id) ?? "").length > 1 && (
+            <ChipSelect
+              label="Narrow to one region"
+              allLabel="Every region"
+              value={region}
+              options={tally((r) => r.regionId, (id) => regions.get(id) ?? "Another region")}
+              onChange={setRegion}
+            />
+          )}
+          {admin && (
+            <ChipSelect
+              label="Narrow to one tier"
+              allLabel="Every tier"
+              value={tier}
+              options={[
+                ...(["T1", "T2", "T3"] as const).map((t) => ({
+                  id: t as string,
+                  label: `Tier ${t.slice(1)}`,
+                  hint: String(all.filter((r) => r.tier === t).length),
+                })),
+                { id: "NONE", label: "No sales on file", hint: String(all.filter((r) => r.tier === null).length) },
+              ]}
+              onChange={setTier}
+            />
+          )}
+          <ChipSelect
+            label="Order the list"
+            allLabel={SORTS[0].label}
+            value={sort === "QUIET" ? "" : sort}
+            options={SORTS.slice(1).map((s) => ({ id: s.key, label: s.label }))}
+            onChange={(id) => setSort(SORTS.find((s) => s.key === id)?.key ?? "QUIET")}
+          />
+        </div>
+        <label className="search-field dw-search">
+          <SearchIcon size={16} />
+          <input
+            type="search"
+            placeholder="Find an account"
+            aria-label="Find an account"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
+      </div>
+
+      {shown.length === 0 ? (
+        <p className="dw-note">
+          {all.length === 0
+            ? "No dealer here yet."
+            : q.trim()
+              ? `Nothing matches “${q.trim()}”.`
+              : "No dealer with these filters."}
+        </p>
+      ) : (
+        <>
+          <div className="dw-list book-list" data-desk={desk || undefined} role="table" aria-label="Dealers" ref={top}>
+            <div className="dw-list-head" role="row">
+              <span role="columnheader">Dealer</span>
+              <span role="columnheader">Stage</span>
+              {desk && <span role="columnheader">Rep</span>}
+              <span role="columnheader">Last movement</span>
+              <span role="columnheader" className="dw-num">
+                Quiet
+              </span>
+            </div>
+            {slice.map((r) => (
+              <Link key={r.id} href={`/accounts/${r.id}`} className="dw-row" role="row">
+                <span role="cell" className="dw-row-wall">
+                  <span className="dw-row-name">
+                    {r.name}
+                    {r.tier && (
+                      <span className="tag" title={`Tier ${r.tier.slice(1)}, from the distributors' files`}>
+                        {r.tier}
+                      </span>
+                    )}
+                  </span>
+                  <span className="dw-row-meta">
+                    {[
+                      [r.city, r.state].filter(Boolean).join(", "),
+                      r.parentId ? names.get(r.parentId) : null,
+                      desk && r.regionId ? regions.get(r.regionId) : null,
+                      !desk && r.ownerId !== me ? "With another rep" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                <span role="cell" className="dw-row-step">
+                  <span className="dw-row-where">
+                    {STAGES.find((s) => s.key === r.stage)!.label}
+                    {r.checks && <span className="book-checks">{`${r.checks.done} of ${r.checks.total}`}</span>}
+                  </span>
+                  <span className="book-stage" aria-hidden="true">
+                    {STAGES.map((s, i) => {
+                      const at = STAGES.findIndex((x) => x.key === r.stage);
+                      return <span key={s.key} data-at={i < at ? "past" : i === at ? "here" : undefined} />;
+                    })}
+                  </span>
+                </span>
+                {desk && (
+                  <span role="cell" className="dw-row-with">
+                    {person(r.ownerId)}
+                  </span>
+                )}
+                <span role="cell" className="dw-row-due book-last">
+                  {r.last ? (
+                    <>
+                      {r.last.what}
+                      <span className="dw-row-meta">{moveDay(r.last, now)}</span>
+                    </>
+                  ) : (
+                    <span className="dw-row-meta">Nothing recorded yet</span>
+                  )}
+                </span>
+                <span role="cell" className="dw-row-days dw-num" data-overdue={(r.stopped && r.last !== null) || undefined}>
+                  {quietLabel(r)}
+                </span>
+              </Link>
+            ))}
+          </div>
+          {pages > 1 && (
+            <Pager
+              className="dw-pager"
+              page={page}
+              pages={pages}
+              from={from}
+              shown={slice.length}
+              total={shown.length}
+              onPage={(next) => {
+                setPage(next);
+                top.current?.scrollIntoView({ block: "start" });
+              }}
+            />
+          )}
+        </>
       )}
-    </div>
+    </>
+  );
+}
+
+// ── The houses, and whoever is neither ───────────────────────────────────────
+
+function Houses() {
+  const { status } = useOffline();
+  const [rows, setRows] = useState<CachedAccount[] | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      try {
+        const data = await fetchAllPages((from, to) =>
+          getSupabaseBrowserClient()
+            .from("accounts")
+            .select("id, name, account_type, city, territory_id, has_display_wall, display_last_verified_at, parent_account_id, updated_at")
+            .neq("account_type", "DEALER")
+            .order("name")
+            .order("id")
+            .range(from, to),
+        );
+        if (gone) return;
+        setRows(data as CachedAccount[]);
+        setOffline(false);
+      } catch {
+        const cached = await getOfflineLayer().local.getAccounts().catch(() => []);
+        if (gone) return;
+        setRows(cached.filter((a) => a.account_type !== "DEALER"));
+        setOffline(true);
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [status.lastPulledAt]);
+
+  if (!rows) return <span className="skel" style={{ width: "100%", height: 160 }} aria-busy="true" />;
+  const term = q.trim().toLowerCase();
+  const found = term ? rows.filter((a) => `${a.name} ${a.city ?? ""}`.toLowerCase().includes(term)) : rows;
+  const houses = found.filter((a) => a.account_type === "DISTRIBUTOR");
+  const others = found.filter((a) => a.account_type !== "DISTRIBUTOR");
+  return (
+    <>
+      {offline && <p className="dw-note" role="status">No signal. These are the accounts saved on this device.</p>}
+      <label className="search-field">
+        <SearchIcon size={16} />
+        <input type="search" placeholder="Find a distributor" aria-label="Find a distributor" value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {found.length === 0 && <p className="dw-note">{term ? `Nothing matches “${q.trim()}”.` : "No distributor here yet."}</p>}
+      {houses.length > 0 && <NameList rows={houses} title="Distributors" />}
+      {others.length > 0 && <NameList rows={others} title="Everyone else" kinds />}
+    </>
+  );
+}
+
+function NameList({ rows, title, kinds = false }: { rows: readonly CachedAccount[]; title: string; /** Say what each is. */ kinds?: boolean }) {
+  return (
+    <section className="acct-step" data-step={title}>
+      <p className="acct-step-head">
+        {title}
+        <span className="chip-count">{rows.length}</span>
+      </p>
+      <ul className="list">
+        {rows.map((a) => (
+          <li key={a.id}>
+            <Link href={`/accounts/${a.id}`} className="row">
+              <span className="row-body">
+                <span className="t-title block truncate">{displayAccountName(a.name)}</span>
+                <span className="t-sub block truncate">
+                  {[kinds ? humanize(a.account_type) : null, a.city].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <ChevronRightIcon size={14} style={{ color: "var(--ink-muted)" }} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

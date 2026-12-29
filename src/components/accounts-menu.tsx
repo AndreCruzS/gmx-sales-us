@@ -1,5 +1,8 @@
 "use client";
 
+// THE THREE READINGS OF ACCOUNTS: the dealers by stage, the houses that supply
+// them (Bianca, 2026-12-29), and the people.
+//
 // CONTACTS LIVES INSIDE ACCOUNTS (Andre, 2026-12-03). The people are the
 // second reading of the same board — the doors, and who answers them — so
 // they are no longer a destination of their own on anybody's bar. This strip
@@ -16,13 +19,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export const ACCOUNTS_MENU = [
-  { href: "/accounts", label: "Accounts" },
+  { href: "/accounts", label: "Dealers" },
+  { href: "/accounts?type=DISTRIBUTOR", label: "Distributors" },
   { href: "/contacts", label: "Contacts" },
 ] as const;
 
 /** True when this path is one of the Accounts board's readings. */
 export function underAccounts(pathname: string): boolean {
-  return ACCOUNTS_MENU.some((m) => pathname.startsWith(m.href));
+  return ACCOUNTS_MENU.some((m) => pathname.startsWith(m.href.split("?")[0]));
 }
 
 /** Which of the two readings this path is, by its href. */
@@ -30,8 +34,10 @@ export function accountsMenuCurrent(pathname: string): string | null {
   return ACCOUNTS_MENU.find((m) => pathname.startsWith(m.href))?.href ?? null;
 }
 
-export function AccountsMenu() {
-  const current = accountsMenuCurrent(usePathname());
+/** `current` is said by a page that holds two of the readings (dealers, distributors). */
+export function AccountsMenu({ current: said }: { current?: string }) {
+  const byPath = accountsMenuCurrent(usePathname());
+  const current = said ?? byPath;
   return (
     <nav className="chip-row accounts-menu" data-span="full" aria-label="Accounts board">
       {ACCOUNTS_MENU.map(({ href, label }) => (
