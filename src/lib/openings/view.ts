@@ -2,6 +2,7 @@
 // Pure: the caller passes `now`; nothing here reads the clock.
 
 import { manages } from "@/lib/domain/roles";
+import { isWaiting, waitingLabel } from "./help";
 import type { BoardDealer, BoardItem, BoardTask, CardKey, NextStep, SummaryRep } from "./types";
 
 export type Label = { text: string; late: boolean };
@@ -11,6 +12,8 @@ export type ItemView = BoardItem & { done: boolean };
 
 export type CardView = {
   key: CardKey;
+  /** "First step": which of the three it is, in words (Bianca, 2026-12-29). */
+  step: string;
   title: string;
   done: number;
   total: number;
@@ -23,16 +26,16 @@ export type CardView = {
   items: ItemView[];
 };
 
-const CARDS: { key: CardKey; title: string }[] = [
-  { key: "DEALER", title: "1 · Dealer" },
-  { key: "DISTRIBUTOR", title: "2 · Distributor" },
-  { key: "MARKETING", title: "3 · Marketing" },
+const CARDS: { key: CardKey; step: string; title: string }[] = [
+  { key: "DEALER", step: "First step", title: "Dealer" },
+  { key: "DISTRIBUTOR", step: "Second step", title: "Distributor" },
+  { key: "MARKETING", step: "Third step", title: "Marketing" },
 ];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+
+const DAY = 86_400_000;
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 const pct = (done: number, total: number) =>
@@ -42,45 +45,41 @@ const pct = (done: number, total: number) =>
 const OPENING_ZONE = "America/New_York";
 
 /**
- * The time to or past a deadline. Up to 48 hours it counts hours. Past that it
- * counts calendar days, the way the item's task line does (taskLabel): by the
- * task's own date and zone when the task is on the deadline's day (in the
- * task's zone, the office zone for an all-day task), so the card's head and
- * its task line agree. A task moved to another day on its own (from /tasks)
- * says nothing about the item's deadline: the count is then the deadline's
- * own day in the office zone, as for an item with no task.
+ * The days to or past a deadline, by the calendar, the way the item's task
+ * line counts them (taskLabel): by the task's own date and zone when the task
+ * is on the deadline's day (in the task's zone, the office zone for an all-day
+ * task), so the card's head and its task line agree. A task moved to another
+ * day on its own (from /tasks) says nothing about the item's deadline: the
+ * count is then the deadline's own day in the office zone, as for an item with
+ * no task.
  */
 export function dueLabel(dueAt: string, now: Date, task: BoardTask | null = null): Label {
   const due = new Date(dueAt);
-  const diff = due.getTime() - now.getTime();
-  const late = diff < 0;
-  const span = Math.abs(diff);
-  let amount: string;
-  if (span < 2 * DAY) {
-    amount = plural(Math.max(1, (late ? Math.floor : Math.ceil)(span / HOUR)), "hour");
-  } else {
-    const sameDay = task !== null && task.due_date === dateIn(due, task.time_zone ?? OPENING_ZONE);
-    const days = sameDay
-      ? dayNumber(task.due_date) - dayNumber(dateIn(now, task.time_zone))
-      : dayNumber(dateIn(due, OPENING_ZONE)) - dayNumber(dateIn(now, OPENING_ZONE));
-    amount = plural(Math.max(1, late ? -days : days), "day");
-  }
-  return { text: late ? `${amount} past the 24 hours` : `Due in ${amount}`, late };
+  const late = due.getTime() < now.getTime();
+  const sameDay = task !== null && task.due_date === dateIn(due, task.time_zone ?? OPENING_ZONE);
+  const days = sameDay
+    ? dayNumber(task.due_date) - dayNumber(dateIn(now, task.time_zone))
+    : dayNumber(dateIn(due, OPENING_ZONE)) - dayNumber(dateIn(now, OPENING_ZONE));
+  if (late) return { text: days < 0 ? `${plural(-days, "day")} late` : "Late today", late };
+  if (days <= 0) return { text: "Due today", late };
+  return { text: days === 1 ? "Due tomorrow" : `Due in ${days} days`, late };
 }
 
 const isOpenLate = (item: BoardItem, now: Date) =>
   item.done_at === null &&
   item.due_at !== null &&
+  !isWaiting(item) &&
   new Date(item.due_at).getTime() < now.getTime();
 
-export function cardsOf(dealer: BoardDealer, now: Date): CardView[] {
-  const built = CARDS.map(({ key, title }) => {
+/** `pending`: what is unticked has no deadline (a dealer already ordering again and again). */
+export function cardsOf(dealer: BoardDealer, now: Date, pending = false): CardView[] {
+  const built = CARDS.map(({ key, step, title }) => {
     const items: ItemView[] = dealer.items
       .filter((i) => i.card === key)
       .sort((a, b) => a.position - b.position)
       .map((i) => ({ ...i, done: i.done_at !== null }));
     const done = items.filter((i) => i.done_at !== null).length;
-    return { key, title, items, done, total: items.length, complete: items.length > 0 && done === items.length };
+    return { key, step, title, items, done, total: items.length, complete: items.length > 0 && done === items.length };
   });
   const currentKey = built.find((c) => !c.complete)?.key;
 
@@ -92,14 +91,19 @@ export function cardsOf(dealer: BoardDealer, now: Date): CardView[] {
       status = "Done";
     } else if (current) {
       const due = c.items
-        .filter((i) => i.done_at === null && i.due_at !== null)
+        .filter((i) => i.done_at === null && i.due_at !== null && !isWaiting(i))
         .sort((a, b) => new Date(a.due_at!).getTime() - new Date(b.due_at!).getTime())[0];
-      if (due) {
+      if (pending) {
+        status = "Pending";
+      } else if (due) {
         const label = dueLabel(due.due_at!, now, due.task);
         status = label.text;
         late = label.late;
       } else {
-        status = "Now";
+        // Nothing left but what somebody else owes an answer to.
+        const open = c.items.filter((i) => i.done_at === null);
+        const asked = open.find(isWaiting);
+        status = asked && open.every(isWaiting) ? waitingLabel(asked.help!) : "Now";
       }
     }
     return { ...c, pct: pct(c.done, c.total), status, late, current };
@@ -117,9 +121,21 @@ function tickDay(doneAt: string, now: Date): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}${sameYear ? "" : `, ${d.getFullYear()}`}`;
 }
 
+/** A step done by naming somebody, not by a tick alone. */
+export function namesPerson(item: BoardItem): boolean {
+  return item.rule === "CONTACT_DECISION_MAKER" || item.rule === "CONTACT_LEGEND";
+}
+
+/** "Mike Torres, Store Manager": who a done step names. */
+export function personLabel(item: BoardItem): string | null {
+  if (item.evidence_kind !== "CONTACT" || !item.evidence_label) return null;
+  return item.evidence_label.replace(/^contact /, "");
+}
+
 export function originLabel(item: BoardItem, now: Date): string {
   if (item.done_at === null) return "";
   if (item.origin === "AUTO") {
+    if (personLabel(item)) return "Auto · read from contacts";
     return item.evidence_label ? `Auto · ${item.evidence_label}` : "Auto";
   }
   const first = item.done_by_name?.trim().split(/\s+/)[0] ?? "";
@@ -341,5 +357,8 @@ export interface HeadLink {
  */
 export function headLinks(role: string | null, home: boolean): HeadLink[] {
   const help = { href: "/help", label: "How this works" };
-  return home && !manages(role) ? [{ href: "/today", label: "Today" }, help] : [help];
+  // A rep reads the day on the dealers themselves (Andre, 2026-12-29); support
+  // still has it apart.
+  if (home && role === "rep") return []; // the "?" on the line of filters
+  return home && role === "support" ? [{ href: "/today", label: "Today" }, help] : [help];
 }

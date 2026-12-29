@@ -87,9 +87,9 @@ select is((select count(*)::int
              from next_actions n join account_opening_items i on i.id = n.opening_item_id
              join account_openings o on o.id = i.opening_id
             where o.account_id = 'e5900000-0000-0000-0000-000000000001'
-              and n.time_zone = 'America/New_York'
-              and (n.due_date + n.due_time) at time zone n.time_zone = '2026-12-02 15:00+00'::timestamptz),
-          2, 'both are due 24 hours after the PK');
+              and n.time_zone is null and n.due_time is null
+              and n.due_date = '2026-12-02'),
+          2, 'both are due the next business day, with no hour');
 select is((select array_agg(distinct row(n.kind, n.item_type, n.progress, n.completed_at is null)::text)
              from next_actions n join account_opening_items i on i.id = n.opening_item_id
              join account_openings o on o.id = i.opening_id
@@ -130,8 +130,8 @@ select is((select count(*)::int from next_actions n
 select is((select count(*)::int from next_actions n
              join account_opening_items i on i.id = n.opening_item_id
             where i.opening_id = (select v::uuid from _k where k = 'op2')
-              and (n.due_date + n.due_time) at time zone n.time_zone = '2026-12-03 15:00+00'::timestamptz),
-          2, 'still due 24 hours after the start, not after the assignment');
+              and n.due_date = '2026-12-03'),
+          2, 'still due by the start, not by the assignment');
 
 insert into _k select 'op2_tasks', array_agg(n.id order by n.id)::text from next_actions n
   join account_opening_items i on i.id = n.opening_item_id
@@ -249,7 +249,7 @@ insert into _k select 'legend3_events', count(*)::text from account_opening_even
 delete from next_actions where opening_item_id = (select v::uuid from _k where k = 'legend3');
 select is((select row(done_at, due_at)::text
              from pg_temp.item('e5900000-0000-0000-0000-000000000003', 'mail_legend')),
-          row(null::timestamptz, '2026-12-04 15:00+00'::timestamptz)::text,
+          row(null::timestamptz, '2026-12-04 23:59 America/New_York'::timestamptz)::text,
           'deleting a linked task leaves the item as it was');
 select is((select count(*)::text from account_opening_events
             where item_id = (select v::uuid from _k where k = 'legend3')),
@@ -257,7 +257,7 @@ select is((select count(*)::text from account_opening_events
 
 -- ── A date set from the card ────────────────────────────────────────────────
 
-select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
 insert into _k select 'portal3_task',
        opening_item_due((select v::uuid from _k where k = 'portal3'), '2026-12-20')::text;
 reset role;
@@ -269,7 +269,7 @@ select is((select row(id, due_date, due_time, time_zone, owner_id)::text
 select isnt((pg_temp.item('e5900000-0000-0000-0000-000000000003', 'portal_registered')).due_at,
             null, 'the item now has a deadline');
 
-select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
 select is(opening_item_due((select v::uuid from _k where k = 'portal3'), '2026-12-22', '09:30'),
           (select v::uuid from _k where k = 'portal3_task'), 'a new date returns the same task');
 reset role;
@@ -280,7 +280,7 @@ select is((select row(count(*), min(due_date), min(due_time), min(time_zone))::t
 select is((pg_temp.item('e5900000-0000-0000-0000-000000000003', 'portal_registered')).due_at,
           '2026-12-22 09:30 America/New_York'::timestamptz, 'the item''s deadline moved with it');
 
-select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
 select throws_ok($$ select opening_item_due((select v::uuid from _k where k = 'dm3'), '2026-12-20') $$,
                  '23514', null, 'a done item takes no date');
 reset role;
@@ -327,18 +327,18 @@ select is((select row(n.priority, n.priority <> 'ELIMINATE' and n.completed_at i
                                   and n.due_date < pg_temp.today_la())::text
              from pg_temp.task('e5900000-0000-0000-0000-000000000001', 'mail_decision_maker') n),
           row('DO_NOW'::next_action_priority, true)::text,
-          'a task whose 24 hours are gone is Do now, and late by the rule /tasks uses');
+          'a task whose business day is gone is Do now, and late by the rule /tasks uses');
 
 insert into _k select 'mkt1', (pg_temp.item('e5900000-0000-0000-0000-000000000001', 'marketing_presented')).id::text;
-select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
 select lives_ok($$ select opening_item_due((select v::uuid from _k where k = 'mkt1'), current_date + 60) $$,
-                'TJ dates the marketing item two months out');
+                'Bianca dates the marketing item two months out');
 reset role;
 select is((pg_temp.task('e5900000-0000-0000-0000-000000000001', 'marketing_presented')).priority,
           'PLAN', 'its new task is Plan');
-select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+select tests.authenticate_as('bianca@gmxgroup.com', 'gmx-us');
 select lives_ok($$ select opening_item_due((select v::uuid from _k where k = 'mkt1'), '2026-12-01') $$,
-                'TJ moves it to a day already gone');
+                'Bianca moves it to a day already gone');
 reset role;
 select is((pg_temp.task('e5900000-0000-0000-0000-000000000001', 'marketing_presented')).priority,
           'DO_NOW', 'the priority follows the date: Do now');

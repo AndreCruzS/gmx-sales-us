@@ -23,6 +23,8 @@ import {
   type LeadSource,
 } from "@/lib/domain/enums";
 import { getOfflineLayer, type CachedAccount } from "@/lib/offline";
+import { isAdmin } from "@/lib/domain/roles";
+import { useAlreadyHere } from "@/lib/ui/use-already-here";
 import { useZipLookup, zipLookupNote } from "@/lib/ui/use-zip-lookup";
 
 export default function NewAccountPage() {
@@ -46,6 +48,7 @@ export default function NewAccountPage() {
   const [championNote, setChampionNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { warning, canInsist, mayCreate } = useAlreadyHere({ name, city, state }, isAdmin(profile?.role));
 
   useEffect(() => {
     void getOfflineLayer().local.getAccounts().then(setAccounts);
@@ -99,6 +102,11 @@ export default function NewAccountPage() {
 
     setBusy(true);
     setError(null);
+    // A dealer that is already somebody's is said once; a second press saves.
+    if (!(await mayCreate())) {
+      setBusy(false);
+      return;
+    }
     // Compensation: multiple outbox ops; if any enqueue fails, roll back the
     // ones already queued so a retry can't create duplicates (same pattern
     // as CardSheet.save / ReviewSheet.send in src/app/review/page.tsx).
@@ -407,6 +415,11 @@ export default function NewAccountPage() {
           </span>
         </label>
 
+        {warning && (
+          <p className="t-sub" role="alert" style={{ color: "var(--danger)" }}>
+            {warning}
+          </p>
+        )}
         {error && (
           <p className="t-sub" style={{ color: "var(--danger)" }}>
             {error}
@@ -414,7 +427,7 @@ export default function NewAccountPage() {
         )}
 
         <button type="submit" disabled={busy} className="btn-primary">
-          Save account
+          {canInsist ? "Save anyway" : "Save account"}
         </button>
       </section>
     </form>

@@ -27,15 +27,9 @@ describe.skipIf(!process.env.MCP_IT)("discovery tools (local stack)", () => {
   });
 
   it("find returns every branch of a banner", async () => {
-    // tj may not see the Ganahl banner (CA territory); fall back to the admin.
-    let ctx = tj;
-    let r = await t.find(ctx, { query: "Ganahl", kind: "account" });
-    let items = (r.structuredContent?.items ?? []) as { name: string; city: string | null }[];
-    if (items.length < 2) {
-      ctx = admin;
-      r = await t.find(ctx, { query: "Ganahl", kind: "account" });
-      items = (r.structuredContent?.items ?? []) as { name: string; city: string | null }[];
-    }
+    // The admin: a rep sees only the yards that are theirs or that they work.
+    const r = await t.find(admin, { query: "Ganahl", kind: "account" });
+    const items = (r.structuredContent?.items ?? []) as { name: string; city: string | null }[];
     const names = items.map((i) => i.name);
     expect(names).toEqual(expect.arrayContaining(["Ganahl Anaheim", "Ganahl Buena Park", "Ganahl Corona"]));
     expect(items.find((i) => i.name === "Ganahl Anaheim")?.city).toBe("Anaheim");

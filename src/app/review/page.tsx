@@ -40,7 +40,9 @@ import {
   type CachedAgendaItem,
   type OutboxRecord,
 } from "@/lib/offline";
+import { isAdmin } from "@/lib/domain/roles";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useAlreadyHere } from "@/lib/ui/use-already-here";
 
 /** "Visit · Buffalo Lumber Co", or "To book · 2" when nothing happened yet. */
 function captureHead(c: CaptureRow, accounts: CachedAccount[]): string {
@@ -633,6 +635,7 @@ function CardSheet({
   const [sourceDetail, setSourceDetail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { warning, canInsist, mayCreate } = useAlreadyHere({ name: newName, city: newCity }, isAdmin(profile.role));
 
   // Referral sources need a referring account (D7) — that flow belongs on the
   // account screen, not a card sheet. Quick-create offers the rest.
@@ -695,6 +698,11 @@ function CardSheet({
     }
     setBusy(true);
     setError(null);
+    // A company that is already somebody's is said once; a second press saves.
+    if (accountMode === "new" && !(await mayCreate())) {
+      setBusy(false);
+      return;
+    }
     // Compensation: multiple outbox ops; if any enqueue fails, roll back the
     // ones already queued so a retry can't create duplicates.
     const enqueuedSeqs: number[] = [];
@@ -978,6 +986,11 @@ function CardSheet({
             </>
           )}
 
+          {accountMode === "new" && warning && (
+            <p className="t-sub" role="alert" style={{ color: "var(--danger)" }}>
+              {warning}
+            </p>
+          )}
           {error && (
             <p className="t-sub" style={{ color: "var(--danger)" }}>
               {error}
@@ -991,7 +1004,7 @@ function CardSheet({
               className="btn-primary flex-1"
               style={{ maxWidth: "none" }}
             >
-              Save contact
+              {accountMode === "new" && canInsist ? "Save anyway" : "Save contact"}
             </button>
             <button onClick={discard} className="btn-secondary" type="button">
               Throw away

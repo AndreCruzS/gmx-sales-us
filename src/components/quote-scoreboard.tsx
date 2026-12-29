@@ -33,17 +33,41 @@ function compactMoney(v: number): string {
   return formatMoney(Math.round(v));
 }
 
+/** What closed, what is out and how often it turns into a sale: the line beside
+ *  "My dealers" on a rep's Home (Andre, 2026-12-29). The board itself stays at
+ *  the foot of the page, one press away. */
+export function QuoteBrief({ summary: s }: { summary: QuoteSummary }) {
+  const facts = [
+    { label: "Quotes won", value: s.wonCount > 0 ? compactMoney(s.closed) : "—" },
+    { label: "Quotes out", value: s.openCount > 0 ? compactMoney(s.pipeline) : "—" },
+    { label: "Win rate", value: s.winRate !== null ? `${Math.round(s.winRate * 100)}%` : "—" },
+  ];
+  return (
+    <a href="#quotes" className="quote-brief" aria-label="My quotes on the platform">
+      {facts.map((f) => (
+        <span key={f.label} className="quote-brief-fact">
+          <span className="quote-brief-n">{f.value}</span>
+          <span className="quote-brief-label">{f.label}</span>
+        </span>
+      ))}
+    </a>
+  );
+}
+
 export function QuoteScoreboard({
   summary,
   details,
   who,
   span,
+  briefed = false,
 }: {
   summary: QuoteSummary;
   details: ReadonlyMap<string, WinDetail>;
   /** The rep being read, or null for the team. */
   who: string | null;
   span: string;
+  /** The first three figures are already said over the page (QuoteBrief). */
+  briefed?: boolean;
 }) {
   const s = summary;
   const none = s.quotesSent === 0;
@@ -92,6 +116,7 @@ export function QuoteScoreboard({
   return (
     <section
       className="adapt card qs-board"
+      id="quotes"
       data-desk="scoreboard"
       data-span={span}
       key={`qs-${who ?? "all"}`}
@@ -106,13 +131,13 @@ export function QuoteScoreboard({
       </div>
 
       <div className="qs-tiles">
-        {tiles.map((t, i) => (
+        {(briefed ? tiles.slice(3) : tiles).map((t, i) => (
           <div key={t.label} className="qs-tile">
             <div className="t-meta uppercase tracking-wide">{t.label}</div>
             {/* The first tile is the figure this board is about: it takes
                 the highlighter (one per view). */}
             <div className="fig fig-xl mt-1">
-              {i === 0 ? <span className="hl">{t.value}</span> : t.value}
+              {i === 0 && !briefed ? <span className="hl">{t.value}</span> : t.value}
             </div>
             <div className="t-hint mt-0.5">{t.hint}</div>
           </div>

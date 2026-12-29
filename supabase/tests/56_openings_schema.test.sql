@@ -56,14 +56,14 @@ select is(
 
 select is(
   (select array_agg(key order by position) from opening_step_definitions
-    where org_id = '11111111-1111-1111-1111-111111111111' and due_hours = 24),
-  array['mail_decision_maker', 'mail_legend'],
-  'due_hours is 24 for the two Dealer e-mails and null for the rest');
+    where org_id = '11111111-1111-1111-1111-111111111111' and due_business_days = 1),
+  array['decision_maker', 'legend', 'mail_decision_maker', 'mail_legend'],
+  'the four Dealer checks are due the next business day');
 
 select is(
   (select count(*)::int from opening_step_definitions
-    where org_id = '11111111-1111-1111-1111-111111111111' and due_hours is null),
-  6, 'six items carry no deadline');
+    where org_id = '11111111-1111-1111-1111-111111111111' and due_hours is null and due_business_days is null),
+  4, 'the other four carry no deadline');
 
 select is(
   (select array_agg(card || ':' || rule order by position) from opening_step_definitions

@@ -80,14 +80,14 @@ select is((select count(*)::int from account_opening_items i
 select is((select array_agg(i.step_key order by i.step_key) from account_opening_items i
              join account_openings o on o.id = i.opening_id
             where o.account_id = 'e5700000-0000-0000-0000-000000000001'
-              and i.due_at = o.started_at + interval '24 hours'),
-          array['mail_decision_maker', 'mail_legend'],
-          'the two mail items are due 24 hours after the start');
+              and i.due_at = private.business_day_after(o.started_at, 1)),
+          array['decision_maker', 'legend', 'mail_decision_maker', 'mail_legend'],
+          'the four Dealer checks are due at the end of the next business day');
 select is((select count(*)::int from account_opening_items i
              join account_openings o on o.id = i.opening_id
             where o.account_id = 'e5700000-0000-0000-0000-000000000001'
               and i.due_at is null),
-          6, 'the other six carry no deadline');
+          4, 'the other four carry no deadline');
 select is((select count(*)::int from account_opening_items i
              join account_openings o on o.id = i.opening_id
             where o.account_id = 'e5700000-0000-0000-0000-000000000001'

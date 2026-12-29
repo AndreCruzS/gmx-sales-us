@@ -274,7 +274,7 @@ describe.skipIf(!process.env.MCP_IT)("agenda tools (local stack)", () => {
   it("importance: urgent caps the deadline, the OWNER's role picks Plan or Delegate, the receipt shows the deadline", async () => {
     const today = todayIn();
     const cap = addBusinessDays(today, 2);
-    const mine = await t.planFollowUp(tj, { action: `Imp ${run} a`, due_date: "2026-12-30", important: false, urgent: true });
+    const mine = await t.planFollowUp(tj, { action: `Imp ${run} a`, due_date: addBusinessDays(todayIn(), 30), important: false, urgent: true });
     expect(mine.isError).toBeFalsy();
     expect(text(mine)).toContain(`Deadline: ${cap}`);
     const id = (mine.structuredContent as { id: string }).id;
@@ -282,12 +282,12 @@ describe.skipIf(!process.env.MCP_IT)("agenda tools (local stack)", () => {
     expect(row).toMatchObject({ priority: "PLAN", important: false, due_date: cap });
 
     // Bianca (admin) plans the same for herself: Delegate.
-    const hers = await t.planFollowUp(admin, { action: `Imp ${run} b`, due_date: "2026-12-30", important: false, urgent: true });
+    const hers = await t.planFollowUp(admin, { action: `Imp ${run} b`, due_date: addBusinessDays(todayIn(), 30), important: false, urgent: true });
     const { data: b } = await admin.db.from("next_actions").select("priority").eq("id", (hers.structuredContent as { id: string }).id).single();
     expect(b!.priority).toBe("DELEGATE");
 
     // Bianca plans for tj: tj is a rep, so Plan, not Delegate.
-    const args = { action: `Imp ${run} c`, due_date: "2026-12-30", important: false, urgent: true, owner_id: tj.me.membershipId };
+    const args = { action: `Imp ${run} c`, due_date: addBusinessDays(todayIn(), 30), important: false, urgent: true, owner_id: tj.me.membershipId };
     const held = await t.planFollowUp(admin, args);
     const done = await t.planFollowUp(admin, { ...args, confirmation: held.structuredContent!.confirmation as string });
     const { data: c } = await admin.db.from("next_actions").select("priority, owner_id").eq("id", (done.structuredContent as { id: string }).id).single();
@@ -295,10 +295,10 @@ describe.skipIf(!process.env.MCP_IT)("agenda tools (local stack)", () => {
   });
 
   it("importance: a visit has none, and urgent alone is not enough", async () => {
-    const v = await t.planFollowUp(tj, { action: `Imp ${run} v`, due_date: "2026-12-30", kind: "VISIT", important: true });
+    const v = await t.planFollowUp(tj, { action: `Imp ${run} v`, due_date: addBusinessDays(todayIn(), 30), kind: "VISIT", important: true });
     expect(v.isError).toBe(true);
     expect(text(v)).toContain("have no priority");
-    const u = await t.planFollowUp(tj, { action: `Imp ${run} u`, due_date: "2026-12-30", urgent: true });
+    const u = await t.planFollowUp(tj, { action: `Imp ${run} u`, due_date: addBusinessDays(todayIn(), 30), urgent: true });
     expect(u.isError).toBe(true);
     expect(text(u)).toContain("Give important");
   });
@@ -311,7 +311,7 @@ describe.skipIf(!process.env.MCP_IT)("agenda tools (local stack)", () => {
       activity_type: "DEALER_VISIT",
       occurred_at: `${today}T12:00:00-08:00`,
       what_happened: `Debrief ${run}`,
-      follow_ups: [{ action: `Debrief fu ${run}`, due_date: "2026-12-30" }],
+      follow_ups: [{ action: `Debrief fu ${run}`, due_date: addBusinessDays(todayIn(), 30) }],
     });
     const id = (visit.structuredContent as { follow_up_ids: string[] }).follow_up_ids[0];
     const set = await tj.db.from("next_actions").update({ priority: "PLAN", important: true, source: "VISIT_CAPTURE" }).eq("id", id);
@@ -346,7 +346,7 @@ describe.skipIf(!process.env.MCP_IT)("agenda tools (local stack)", () => {
   });
 
   it("importance on an eliminated follow-up with nothing else to change says so", async () => {
-    const c = await t.planFollowUp(tj, { action: `Elim ${run}`, due_date: "2026-12-30" });
+    const c = await t.planFollowUp(tj, { action: `Elim ${run}`, due_date: addBusinessDays(todayIn(), 30) });
     const id = (c.structuredContent as { id: string }).id;
     const set = await tj.db.from("next_actions").update({ priority: "ELIMINATE", important: false }).eq("id", id);
     expect(set.error).toBeNull();

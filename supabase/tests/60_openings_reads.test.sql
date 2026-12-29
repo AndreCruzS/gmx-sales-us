@@ -114,7 +114,7 @@ select is((select array_agg(k order by k) from jsonb_object_keys(
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.item(
              pg_temp.card((select v::jsonb from _k where k = 'b_tj'), 'e6000000-0000-0000-0000-000000000001'),
              'mail_legend')) k),
-          array['card', 'done_at', 'done_by_name', 'due_at', 'evidence_kind', 'evidence_label', 'id',
+          array['card', 'done_at', 'done_by_name', 'due_at', 'evidence_kind', 'evidence_label', 'help', 'id',
                 'label', 'origin', 'position', 'rule', 'step_key', 'task'],
           'an item has exactly the agreed keys');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.item(
@@ -289,6 +289,11 @@ select throws_ok($$ select opening_board(null, true) $$, '42501', null,
 reset role;
 select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
 -- Dealer 2: TJ ticks all eight, so it is opened.
+select opening_name_contact(i.id, p_name => 'T60 ' || i.step_key)
+  from account_opening_items i
+ where i.opening_id = (select o.id from account_openings o
+                        where o.account_id = 'e6000000-0000-0000-0000-000000000002')
+   and i.step_key in ('decision_maker', 'legend') and i.done_at is null;
 select is((select count(*)::int from account_opening_items i,
                   lateral opening_item_set(i.id, true) r
             where i.opening_id = (select o.id from account_openings o

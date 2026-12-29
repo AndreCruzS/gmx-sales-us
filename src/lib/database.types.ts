@@ -11251,6 +11251,20 @@ export type Database = {
       }
     }
     Functions: {
+      account_already_here: {
+        Args: { p_city?: string; p_name: string; p_state?: string }
+        Returns: {
+          city: string
+          mine: boolean
+          name: string
+          rep_name: string
+          state: string
+        }[]
+      }
+      account_give_to: {
+        Args: { p_account_id: string; p_owner_id: string }
+        Returns: undefined
+      }
       create_opportunity_with_action: {
         Args: { p_next_action: Json; p_opportunity: Json }
         Returns: undefined
@@ -11279,6 +11293,18 @@ export type Database = {
         Returns: Json
       }
       opening_for_account: { Args: { p_account_id: string }; Returns: Json }
+      opening_help_answer: {
+        Args: { p_answer: string; p_help_id: string }
+        Returns: undefined
+      }
+      opening_help_ask: {
+        Args: { p_item_id: string; p_note?: string; p_reason: string }
+        Returns: string
+      }
+      opening_help_mail: { Args: { p_help_id: string }; Returns: Json }
+      opening_help_open: { Args: never; Returns: Json }
+      opening_help_take: { Args: { p_help_id: string }; Returns: undefined }
+      opening_help_withdraw: { Args: { p_help_id: string }; Returns: undefined }
       opening_item_due: {
         Args: { p_due_date: string; p_due_time?: string; p_item_id: string }
         Returns: string
@@ -11286,6 +11312,17 @@ export type Database = {
       opening_item_set: {
         Args: { p_done: boolean; p_item_id: string }
         Returns: Json
+      }
+      opening_name_contact: {
+        Args: {
+          p_contact_id?: string
+          p_email?: string
+          p_item_id: string
+          p_job_title?: string
+          p_name?: string
+          p_phone?: string
+        }
+        Returns: string
       }
       opening_start: {
         Args: { p_account_id: string; p_owner_id?: string }
