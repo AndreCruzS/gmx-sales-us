@@ -6,6 +6,7 @@ import { fail, type CallToolResult } from "./result";
 import { registerAgendaTools } from "./tools/agenda";
 import { registerDiscoveryTools } from "./tools/discovery";
 import { registerAccountTools } from "./tools/accounts";
+import { registerCardTools } from "./tools/cards";
 import { registerPkTools } from "./tools/pk";
 import { registerQuoteTools } from "./tools/quotes";
 import { registerUndoTools } from "./tools/undo";
@@ -59,6 +60,7 @@ export function buildMcpServer(server: McpServer, getContext: GetCtx = getCtx) {
   registerAgendaTools(server, getContext);
   registerPkTools(server, getContext);
   registerAccountTools(server, getContext);
+  registerCardTools(server, getContext);
   registerQuoteTools(server, getContext);
   registerViewTools(server, getContext);
   registerUndoTools(server, getContext);

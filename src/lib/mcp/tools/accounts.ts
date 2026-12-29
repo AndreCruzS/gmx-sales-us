@@ -72,8 +72,8 @@ export function openingLines(dealer: BoardDealer, now: Date): string[] {
   const open = dealer.items.filter((i) => i.done_at === null).sort((a, b) => a.position - b.position);
   return [
     `Opening: ${done} of ${total} checks`,
-    // The task's id, so the agent can close or move it (update_follow_up).
-    ...open.map((i) => `- ${i.label}${i.task ? ` — ${taskLabel(i.task, now).text} — id ${i.task.id}` : ""}`),
+    // The step's id, so the agent can mark it (tick_card_steps).
+    ...open.map((i) => `- ${i.label}${i.task ? ` — ${taskLabel(i.task, now).text}` : ""} — step id ${i.id}`),
   ];
 }
 
@@ -386,7 +386,7 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Open an account",
       description:
-        "Everything about one account: its details, contacts, open follow-ups, the 10 latest notes and the subjects of the last 5 email threads. Look the account up with find first. The updated_at values are what update_account and update_contact need.",
+        "Everything about one account: its details, contacts, open follow-ups, the 10 latest notes and the subjects of the last 5 email threads. For a dealer's cards, stage and what to do there use dealer_card. Look the account up with find first. The updated_at values are what update_account and update_contact need.",
       inputSchema: z.object({ id: dbId() }),
     },
     tool<GetAccountArgs>(getCtx, (ctx, a) => getAccount(ctx, a)),

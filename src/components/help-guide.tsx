@@ -11,10 +11,11 @@
 // The work after a PK is Bianca's SOP (1 Dec 2026), in her words.
 
 import type { ReactNode } from "react";
-import { DealerRow, type DealerRowData } from "@/components/openings/dealer-row";
+import { DealerRow } from "@/components/openings/dealer-row";
 import { DealerStages } from "@/components/openings/dealer-stages";
 import { OpeningCard } from "@/components/openings/opening-card";
 import { StagePlays } from "@/components/openings/stage-plays";
+import type { DealerRowData } from "@/lib/openings/dealer-list";
 import type { ItemHelp } from "@/lib/openings/help";
 import { ordersToGo, playsOf, type PlayFacts } from "@/lib/openings/plays";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";

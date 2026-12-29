@@ -46,14 +46,14 @@ describe("openingLines", () => {
       ]),
       NOW,
     );
-    expect(lines).toEqual(["Opening: 1 of 3 checks", "- Step 2 — Task · due Dec 10 — id t", "- Step 3"]);
+    expect(lines).toEqual(["Opening: 1 of 3 checks", "- Step 2 — Task · due Dec 10 — step id i2", "- Step 3 — step id i3"]);
   });
-  it("gives an open item's task id, so the agent can close or move that task", () => {
+  it("gives an open item's step id, so the agent can mark it", () => {
     const lines = openingLines(
       dealer([item(1, { task: { id: "task-42", due_date: "2026-12-07", due_time: null, time_zone: "UTC" } })]),
       NOW,
     );
-    expect(lines[1]).toBe("- Step 1 — Task · 1 day late — id task-42");
+    expect(lines[1]).toBe("- Step 1 — Task · 1 day late — step id i1");
   });
   it("says when the dealer opened", () => {
     const lines = openingLines(
