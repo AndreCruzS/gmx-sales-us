@@ -12707,30 +12707,28 @@ textarea.pkd-select {
   display: flex;
   gap: 12px;
 }
-/* A small card each: the figure, what it is made of, how it moved. */
+/* A small card each: the figure, what it is made of, how it moved. It stands a
+   hair above the page, as the middle of the rings does. */
 .quote-brief-fact {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 148px;
-  padding: 12px 14px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-tag);
+  min-width: 172px;
+  padding: 16px 18px 14px;
+  border-radius: 14px;
   background: var(--surface-card);
+  box-shadow: 0 0 0 1px rgba(43, 42, 42, 0.07), 0 2px 6px rgba(43, 42, 42, 0.07);
+  transition: box-shadow 160ms ease;
 }
 .quote-brief:hover .quote-brief-fact {
-  border-color: var(--ink);
+  box-shadow: 0 0 0 1px rgba(43, 42, 42, 0.14), 0 4px 12px rgba(43, 42, 42, 0.1);
 }
-.quote-brief-trend {
-  margin-top: 6px;
-  font-size: var(--text-sm);
+.quote-brief-label {
+  font-size: var(--text-md);
   color: var(--muted);
 }
-.quote-brief-trend[data-moved] {
-  font-weight: 600;
-  color: var(--ink);
-}
 .quote-brief-n {
+  margin-top: 6px;
   font-family: var(--font-fig);
   font-variant-numeric: tabular-nums;
   font-size: 34px;
@@ -12739,18 +12737,47 @@ textarea.pkd-select {
   letter-spacing: -0.02em;
   color: var(--ink);
 }
-.quote-brief-label {
-  font-size: var(--text-md);
-  font-weight: 600;
+.quote-brief-how {
+  margin-top: 4px;
+  font-size: var(--text-sm);
   color: var(--ink);
 }
-.quote-brief-how {
+.quote-brief-trend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+  margin-top: auto;
+  padding-top: 10px;
   font-size: var(--text-sm);
   color: var(--muted);
 }
-.quote-brief:hover .quote-brief-label {
+.quote-brief-trend[data-moved] {
   color: var(--ink);
-  text-decoration: underline;
+}
+.quote-brief-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--signal);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+.quote-brief-ring {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 30px;
+  height: 30px;
+}
+.quote-brief-ring circle {
+  fill: none;
+  stroke-width: 15;
 }
 #quotes {
   scroll-margin-top: 76px;
@@ -12766,10 +12793,17 @@ textarea.pkd-select {
   }
   .quote-brief-fact {
     min-width: 0;
-    padding: 10px;
+    padding: 12px 11px 10px;
+    border-radius: 12px;
   }
   .quote-brief-n {
     font-size: 24px;
+  }
+  .quote-brief-ring {
+    top: 11px;
+    right: 10px;
+    width: 20px;
+    height: 20px;
   }
 }
 .stage-line {
