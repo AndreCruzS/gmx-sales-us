@@ -38,16 +38,30 @@ function compactMoney(v: number): string {
  *  the foot of the page, one press away. */
 export function QuoteBrief({ summary: s }: { summary: QuoteSummary }) {
   const facts = [
-    { label: "Quotes won", value: s.wonCount > 0 ? compactMoney(s.closed) : "—" },
-    { label: "Quotes out", value: s.openCount > 0 ? compactMoney(s.pipeline) : "—" },
-    { label: "Win rate", value: s.winRate !== null ? `${Math.round(s.winRate * 100)}%` : "—" },
+    {
+      label: "Quotes won",
+      value: s.wonCount > 0 ? compactMoney(s.closed) : "—",
+      how: s.wonCount > 0 ? `${QTY.format(s.wonCount)} ${s.wonCount === 1 ? "quote" : "quotes"}` : "none won yet",
+    },
+    {
+      label: "Quotes out",
+      value: s.openCount > 0 ? compactMoney(s.pipeline) : "—",
+      how: s.openCount > 0 ? `${QTY.format(s.openCount)} waiting on an answer` : "none waiting",
+    },
+    {
+      // How it is worked out stands under it: a quote still out does not count.
+      label: "Win rate",
+      value: s.winRate !== null ? `${Math.round(s.winRate * 100)}%` : "—",
+      how: s.winRate !== null ? `${QTY.format(s.wonCount)} won of ${QTY.format(s.decided)} answered` : "no answer yet",
+    },
   ];
   return (
     <a href="#quotes" className="quote-brief" aria-label="My quotes on the platform">
       {facts.map((f) => (
         <span key={f.label} className="quote-brief-fact">
-          <span className="quote-brief-n">{f.value}</span>
           <span className="quote-brief-label">{f.label}</span>
+          <span className="quote-brief-n">{f.value}</span>
+          <span className="quote-brief-how">{f.how}</span>
         </span>
       ))}
     </a>
