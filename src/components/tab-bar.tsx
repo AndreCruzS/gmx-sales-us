@@ -29,6 +29,7 @@ import { SyncBadge } from "./sync-badge";
 import { MaximoBadge } from "./maximo-logo";
 import { SignOutButton } from "./sign-out";
 import { useAgentAccess } from "@/lib/mcp/use-agent-access";
+import { useOpenHelp } from "@/lib/openings/use-help";
 import { useWallAccess } from "@/lib/walls/use-wall-access";
 import { WallChatCalled } from "@/components/walls/wall-chat-notice";
 import { WallIcon } from "./walls/wall-icon";
@@ -174,6 +175,8 @@ export function TabBar() {
   const agentAccess = useAgentAccess(profile?.email);
   const wall = useWallAccess();
   const reviewCount = useReviewCount();
+  // A rep stuck on a step calls whoever answers, on whatever screen they are.
+  const helpCount = useOpenHelp(manages(profile?.role) ? (profile?.membershipId ?? null) : null)?.length ?? 0;
   // Three states, not two: a menu that is on its way out is still on screen.
   const [addState, setAddState] = useState<"closed" | "open" | "closing">(
     "closed",
@@ -465,7 +468,14 @@ export function TabBar() {
             data-active={underReps(pathname)}
             aria-current={underReps(pathname) ? "page" : undefined}
           >
-            <REPS_TAB.Icon size={21} />
+            <span className="tab-icon">
+              <REPS_TAB.Icon size={21} />
+              {helpCount > 0 && (
+                <span className="tab-badge" aria-label={`${helpCount} waiting for help`}>
+                  {helpCount > 9 ? "9+" : helpCount}
+                </span>
+              )}
+            </span>
             {REPS_TAB.label}
           </Link>
         )}

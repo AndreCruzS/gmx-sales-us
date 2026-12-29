@@ -8,6 +8,8 @@ import { sortDealers } from "@/lib/openings/view";
 import type { BoardDealer } from "@/lib/openings/types";
 import type { SaveDate } from "./item-date";
 import { OpeningColumn } from "./opening-column";
+import type { HelpActions } from "./help-ask";
+import type { SaveName } from "./opening-item";
 
 export type BoardProps = {
   dealers: BoardDealer[];
@@ -21,6 +23,10 @@ export type BoardProps = {
   onToggle: (itemId: string, done: boolean) => void;
   /** Give an open item a day (its task follows); resolves false when refused. */
   onSetDate?: SaveDate;
+  /** Name the person a step asks for. */
+  onName?: SaveName;
+  /** Ask for help on a step: a rep, or the support member who works for them. */
+  help?: HelpActions;
   onNextStepAdded?: () => void;
   /** Hung under each column: Give to…, for the dealers with no rep yet. */
   footer?: (dealer: BoardDealer) => ReactNode;
@@ -48,6 +54,8 @@ export function OpeningBoard({
   error,
   onToggle,
   onSetDate,
+  onName,
+  help,
   onNextStepAdded,
   footer,
 }: BoardProps) {
@@ -63,6 +71,8 @@ export function OpeningBoard({
             disabled={disabled || offline}
             onToggle={onToggle}
             onSetDate={onSetDate}
+            onName={onName}
+            help={help}
             onNextStepAdded={onNextStepAdded}
             footer={footer?.(d)}
           />

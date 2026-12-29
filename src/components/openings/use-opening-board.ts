@@ -12,9 +12,19 @@
 // A date is not optimistic: the item's task is made or moved by the database,
 // so the board is read again after it. A refusal is shown where a tick's is.
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { fetchBoard, setDue, setItem } from "@/lib/openings/data";
+import {
+  askHelp,
+  fetchBoard,
+  nameContact,
+  sendHelpMail,
+  setDue,
+  setItem,
+  withdrawHelp,
+  type PersonInput,
+} from "@/lib/openings/data";
+import type { HelpReason } from "@/lib/openings/help";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 
 function subscribeOnline(onChange: () => void) {
@@ -137,5 +147,54 @@ export function useOpeningBoard(query: BoardQuery | null) {
     [reload],
   );
 
-  return { dealers, now, loadError, tickError, online, reload, toggle, setDate };
+  /** Name the person a step asks for; the refusal, or null once read again. */
+  const name = useCallback(
+    async (itemId: string, person: PersonInput): Promise<string | null> => {
+      setTickError(null);
+      try {
+        await nameContact(getSupabaseBrowserClient(), itemId, person);
+      } catch (e) {
+        return e instanceof Error ? e.message : "The person was not saved";
+      }
+      await reload();
+      return null;
+    },
+    [reload],
+  );
+
+  /** Ask for help on a step. It is in the app at once; the e-mail follows, and
+   *  only a refusal of the e-mail is said, above the cards. */
+  const askFor = useCallback(
+    async (itemId: string, reason: HelpReason, note: string): Promise<string | null> => {
+      setTickError(null);
+      let id: string;
+      try {
+        id = await askHelp(getSupabaseBrowserClient(), itemId, reason, note);
+      } catch (e) {
+        return e instanceof Error ? e.message : "The request was not saved";
+      }
+      void sendHelpMail(id, "asked").then((why) => {
+        if (why) setTickError(`Your request is in the app, but the e-mail about it did not go: ${why}`);
+      });
+      await reload();
+      return null;
+    },
+    [reload],
+  );
+
+  const withdraw = useCallback(
+    async (helpId: string): Promise<string | null> => {
+      try {
+        await withdrawHelp(getSupabaseBrowserClient(), helpId);
+      } catch (e) {
+        return e instanceof Error ? e.message : "The request was not taken back";
+      }
+      await reload();
+      return null;
+    },
+    [reload],
+  );
+  const help = useMemo(() => ({ ask: askFor, withdraw }), [askFor, withdraw]);
+
+  return { dealers, now, loadError, tickError, online, reload, toggle, setDate, name, help };
 }

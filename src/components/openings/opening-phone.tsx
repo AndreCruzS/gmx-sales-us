@@ -17,6 +17,8 @@ export function OpeningPhone({
   error,
   onToggle,
   onSetDate,
+  onName,
+  help,
   onNextStepAdded,
   footer,
 }: BoardProps) {
@@ -50,6 +52,8 @@ export function OpeningPhone({
           disabled={disabled || offline}
           onToggle={onToggle}
           onSetDate={onSetDate}
+          onName={onName}
+          help={help}
           onNextStepAdded={onNextStepAdded}
           footer={footer?.(current)}
         />

@@ -31,7 +31,9 @@ import {
 import { getOfflineLayer, type CachedAccount } from "@/lib/offline";
 import { type RelationshipType } from "@/lib/domain/enums";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { AccountOwner } from "@/components/account-owner";
 import { ViaAgent } from "@/components/via-agent";
+import { isAdmin } from "@/lib/domain/roles";
 import type { Via } from "@/lib/domain/via";
 
 interface Account {
@@ -46,6 +48,8 @@ interface Account {
   has_display_wall: boolean;
   display_last_verified_at: string | null;
   parent_account_id: string | null;
+  /** Not on the device's copy: offline the page does not say whose it is. */
+  owner_id?: string;
   lead_source: string;
   // baseVersion for the edit sheet's LWW guard (D61). Optional because the
   // offline cache predates it — with no version there is no edit offline,
@@ -263,7 +267,7 @@ export default function AccountPage() {
       const { data: acc, error } = await supabase
         .from("accounts")
         .select(
-          "id, name, account_type, city, state, website, strategic_importance, relationship_status, has_display_wall, display_last_verified_at, parent_account_id, lead_source, updated_at",
+          "id, name, account_type, city, state, website, strategic_importance, relationship_status, has_display_wall, display_last_verified_at, parent_account_id, owner_id, lead_source, updated_at",
         )
         .eq("id", id)
         .single();
@@ -651,6 +655,12 @@ export default function AccountPage() {
               {account.city ? ` · ${account.city}` : ""}
               {account.state ? `, ${account.state}` : ""}
             </p>
+            <AccountOwner
+              account={account}
+              me={profile?.membershipId ?? null}
+              admin={isAdmin(profile?.role)}
+              onGiven={load}
+            />
           </>
         )}
 

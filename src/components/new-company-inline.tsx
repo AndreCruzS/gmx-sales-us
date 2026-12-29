@@ -23,6 +23,8 @@ import {
   type LeadSource,
 } from "@/lib/domain/enums";
 import { getOfflineLayer, type CachedAccount } from "@/lib/offline";
+import { isAdmin } from "@/lib/domain/roles";
+import { useAlreadyHere } from "@/lib/ui/use-already-here";
 import { useZipLookup, zipLookupNote } from "@/lib/ui/use-zip-lookup";
 
 // Dealer first: it is the company a rep adds from the field, nine times in ten.
@@ -58,8 +60,10 @@ export function NewCompanyInline({
   const note = zipLookupNote(lookup);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { warning, canInsist, mayCreate } = useAlreadyHere({ name, city, state }, isAdmin(profile?.role));
 
   async function create() {
+    if (busy) return;
     if (!profile) return setError("You're signed out.");
     if (!name.trim()) return setError("The company needs a name.");
     if (!leadSource) return setError("How did you get to them? Pick the source.");
@@ -68,6 +72,8 @@ export function NewCompanyInline({
 
     setBusy(true);
     setError(null);
+    // A company that is already somebody's is said once; a second press goes on.
+    if (!(await mayCreate())) return setBusy(false);
     const layer = getOfflineLayer();
     const id = crypto.randomUUID();
     let seq: number | null = null;
@@ -224,6 +230,11 @@ export function NewCompanyInline({
         />
       )}
 
+      {warning && (
+        <p className="t-sub" role="alert" style={{ color: "var(--danger)" }}>
+          {warning}
+        </p>
+      )}
       {error && (
         <p className="t-sub" style={{ color: "var(--danger)" }}>
           {error}
@@ -235,7 +246,7 @@ export function NewCompanyInline({
           Cancel
         </button>
         <button type="button" className="btn-primary" onClick={() => void create()} disabled={busy}>
-          {submitLabel}
+          {canInsist ? "Create it anyway" : submitLabel}
         </button>
       </div>
     </div>

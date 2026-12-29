@@ -39,6 +39,14 @@ export class SupabaseSyncBackend implements SyncBackend {
     const { error } = await this.supabase
       .from(table)
       .upsert(row, { onConflict: "id", ignoreDuplicates: true });
+    // Not a replay but another account of that very name (UNIQUE org + name):
+    // taken for one, the company would vanish and take its visits with it.
+    if (error?.code === DUPLICATE_KEY && error.message.includes("accounts_org_id_name_key")) {
+      throw new SyncRejectionError(
+        "An account with this exact name is already here. Ask an admin to move it to you, or give this one its own name.",
+        "constraint",
+      );
+    }
     if (error && error.code !== DUPLICATE_KEY) {
       classify(error.code ?? null, error.message);
     }

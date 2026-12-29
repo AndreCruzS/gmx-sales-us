@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { findAlreadyHere, takenBy } from "@/lib/accounts/already-here";
 import { applyDecisionMaker, isDecisionMaker, type InfluenceLevel } from "@/lib/domain/decision-maker";
 import { ACCOUNT_TYPES, LEAD_SOURCES_ALL, REFERRAL_LEAD_SOURCES } from "@/lib/domain/enums";
 import { placeAddress, type TerritoryCityRow, type TerritoryStateRow } from "@/lib/domain/placement";
@@ -30,6 +31,7 @@ export type CreateAccountArgs = {
   lead_source: (typeof LEAD_SOURCES_ALL)[number];
   source_detail?: string;
   referring_account_id?: string;
+  create_anyway?: boolean;
 };
 export type UpdateAccountArgs = {
   id: string;
@@ -166,6 +168,18 @@ export async function getAccount(ctx: AgentContext, args: GetAccountArgs): Promi
 export async function createAccount(ctx: AgentContext, args: CreateAccountArgs): Promise<CallToolResult> {
   const state = args.state.trim().toUpperCase();
   const city = args.city.trim();
+
+  // Somebody may have it already, out of this person's sight: said once, and
+  // created only when the person says it is another one. The very same name is
+  // never taken twice.
+  const found = await findAlreadyHere(ctx.db, { name: args.name, city, state });
+  const taken = takenBy(args.name, found, ctx.me.role === "admin");
+  if (taken?.sameName) return fail(`${taken.line} Nothing was created.`);
+  if (taken && !args.create_anyway) {
+    return fail(
+      `${taken.line} Nothing was created. Only if the person says this is a different account, call create_account again with create_anyway: true.`,
+    );
+  }
 
   // Where the account lands, as the app's new-account form does: the address's own
   // region (by state; California by city), else the creator's patch (admins have none).
@@ -383,7 +397,7 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Create an account",
       description:
-        'Create a new account (dealer, distributor, contractor...). Its name follows the rule "<Company> <City>", for example "Big Creek Lumber Boise". Use find first to make sure it does not exist already. Ask the person for the city, the state (two letters), the type and where the lead came from; do not guess. The person owns the new account.' +
+        'Create a new account (dealer, distributor, contractor...). Its name follows the rule "<Company> <City>", for example "Big Creek Lumber Boise". Use find first to make sure it does not exist already. If it is already in the system, also with another rep, you are told who has it and nothing is created: tell the person. Ask the person for the city, the state (two letters), the type and where the lead came from; do not guess. The person owns the new account.' +
         writeNote,
       inputSchema: z.object({
         name: z.string().min(1).describe('"<Company> <City>", e.g. "Big Creek Lumber Boise"'),
@@ -394,6 +408,7 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
         lead_source: z.enum(LEAD_SOURCES_ALL).describe("Where the lead came from; ask the person"),
         source_detail: z.string().optional().describe("Required when lead_source is OTHER"),
         referring_account_id: dbId().optional().describe("Required for referral lead sources"),
+        create_anyway: z.boolean().optional().describe("Only after you were told it already exists and the person said it is a different account"),
       }),
     },
     tool<CreateAccountArgs>(getCtx, (ctx, a) => createAccount(ctx, a)),

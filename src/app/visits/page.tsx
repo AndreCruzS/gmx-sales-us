@@ -20,15 +20,11 @@ import { useOffline } from "@/components/offline-provider";
 import { AgendaCalendar } from "@/components/agenda-calendar";
 import { AgendaTabs } from "@/components/agenda-tabs";
 import { AttentionWidgets } from "@/components/attention-widgets";
-import { NewCompanyInline } from "@/components/new-company-inline";
+import { PlanVisit } from "@/components/plan-visit";
 import { RepsMenu } from "@/components/reps-menu";
 import { manages } from "@/lib/domain/roles";
 import { CalendarIcon, CheckIcon } from "@/components/icons";
-import {
-  VISIT_OBJECTIVES,
-  humanize,
-  type VisitObjective,
-} from "@/lib/domain/enums";
+import { humanize } from "@/lib/domain/enums";
 import { AGENDA_EXCEPTION_TYPES, DANGER_EXCEPTIONS } from "@/lib/domain/exceptions";
 import { relativizeDates } from "@/lib/format";
 import {
@@ -37,7 +33,6 @@ import {
   formatTime,
   isAgendaKind,
   timeOrder,
-  timedFields,
 } from "@/lib/domain/commitments";
 import {
   getOfflineLayer,
@@ -173,26 +168,28 @@ function VisitsPageInner() {
   // the wall is theirs alone; the rail and the hand-over stay a manager's.
   const showCalendar = desk;
 
-  const [planAccount, setPlanAccount] = useState(() => {
-    const plan = searchParams.get("plan");
-    return plan && plan !== "new" ? plan : "";
-  });
-  const [planAction, setPlanAction] = useState("");
-  // A visit to a company not on the books yet: the short form opens inside
-  // the plan and the plan carries on with it (João, 2026-09-16).
-  const [planCreating, setPlanCreating] = useState(false);
-  const [planDate, setPlanDate] = useState(isoDate(new Date()));
-  const [planTime, setPlanTime] = useState("");
-  const [planObjective, setPlanObjective] = useState<VisitObjective | "">(
-    () => {
-      const objective = searchParams.get("objective");
-      return objective &&
-        (VISIT_OBJECTIVES as readonly string[]).includes(objective)
-        ? (objective as VisitObjective)
-        : "";
-    },
-  );
-  const [planObjectiveDetail, setPlanObjectiveDetail] = useState("");
+  const planFor = searchParams.get("plan") || null;
+  // The device holds the first few hundred accounts: one beyond them is asked
+  // for by itself, and if it cannot be read the form opens to pick one.
+  const [farDoor, setFarDoor] = useState<{ id: string; name: string } | "none" | null>(null);
+  const nearDoor = useMemo(() => {
+    const a = planFor ? accounts.find((x) => x.id === planFor) : undefined;
+    return a ? { id: a.id, name: a.name } : null;
+  }, [planFor, accounts]);
+  useEffect(() => {
+    if (!planFor || planFor === "new" || nearDoor) return;
+    let gone = false;
+    void (async () => {
+      const { data } = await getSupabaseBrowserClient().from("accounts").select("id, name").eq("id", planFor).maybeSingle();
+      if (!gone) setFarDoor((data as { id: string; name: string } | null) ?? "none");
+    })().catch(() => {
+      if (!gone) setFarDoor("none");
+    });
+    return () => {
+      gone = true;
+    };
+  }, [planFor, nearDoor]);
+  const planDoor = nearDoor ?? (farDoor === "none" ? null : farDoor);
   const [dayRefs, setDayRefs] = useState(() => ({ today: "", tomorrow: "" }));
 
   const load = useCallback(async () => {
@@ -304,72 +301,14 @@ function VisitsPageInner() {
     }
   }
 
-  async function planVisit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!profile) return;
-    // D48: every visit is intentional — the objective is set when planned.
-    if (!planObjective) {
-      setError("Every visit has a purpose — pick it.");
-      return;
-    }
-    if (planObjective === "OTHER" && !planObjectiveDetail.trim()) {
-      setError("A word on what the purpose is.");
-      return;
-    }
-    if (!planAccount || !planAction.trim()) {
-      setError("The account and what you'll do there are needed.");
-      return;
-    }
-    setError(null);
-    const id = crypto.randomUUID();
-    const layer = getOfflineLayer();
-    await layer.sync.enqueue({
-      clientId: id,
-      entityType: "next_action",
-      op: "create",
-      payload: {
-        id,
-        org_id: profile.orgId,
-        action: planAction.trim(),
-        owner_id: profile.membershipId,
-        due_date: planDate,
-        account_id: planAccount,
-        objective: planObjective,
-        objective_detail: planObjectiveDetail.trim() || null,
-        kind: "VISIT",
-        // A time is optional: without one the visit is all day, as before.
-        ...timedFields(planTime, "VISIT"),
-      },
-      baseVersion: null,
-      blobRef: null,
-    });
-    const acctName = accounts.find((a) => a.id === planAccount)?.name;
-    setItems((prev) =>
-      [
-        ...prev,
-        {
-          id,
-          action: planAction.trim(),
-          due_date: planDate,
-          completed_at: null,
-          account_id: planAccount,
-          opportunity_id: null,
-          objective: planObjective,
-          kind: "VISIT",
-          due_time: planTime || null,
-          updated_at: new Date().toISOString(),
-          accountName: acctName,
-        },
-      ].sort(byDayAndTime),
-    );
+  /** Whoever was sent here only for the form goes back where they came from:
+   *  always from an account's own "Plan a visit"; from the add menu when the
+   *  form is closed, while a visit planned stays to be seen on the agenda. */
+  function leavePlan(planned: boolean) {
     setShowPlan(false);
-    setPlanTime("");
-    setPlanAction("");
-    setPlanObjective("");
-    setPlanObjectiveDetail("");
-    void layer.sync.drain();
-    // the wall calendar re-reads once the outbox lands it
-    setTimeout(() => setCalBump((b) => b + 1), 800);
+    if (!planFor) return;
+    if ((planFor !== "new" || !planned) && window.history.length > 1) router.back();
+    else router.replace("/visits");
   }
 
   async function logout() {
@@ -453,11 +392,11 @@ function VisitsPageInner() {
             quiet on the right instead of pushing the day below the fold. */}
         <div className="agenda-plan flex justify-end">
           <button
-            onClick={() => setShowPlan((v) => !v)}
+            onClick={() => setShowPlan(true)}
             className="btn-secondary flex items-center gap-1.5"
           >
             <CalendarIcon size={15} style={{ color: "var(--ink-secondary)" }} />
-            {showPlan ? "Close" : "Plan a visit"}
+            Plan a visit
           </button>
         </div>
 
@@ -467,103 +406,36 @@ function VisitsPageInner() {
           </p>
         )}
 
-        {showPlan && (
-          <form
-            onSubmit={planVisit}
-            className="card card-pad mt-3 flex flex-col gap-2"
-          >
-            {planCreating ? (
-              <NewCompanyInline
-                initialName=""
-                submitLabel="Plan the visit here"
-                onCancel={() => setPlanCreating(false)}
-                onCreated={(a) => {
-                  setAccounts((list) => [a, ...list]);
-                  setPlanAccount(a.id);
-                  setPlanCreating(false);
-                }}
-              />
-            ) : (
-              <>
-                <select
-                  value={planAccount}
-                  onChange={(e) => setPlanAccount(e.target.value)}
-                  className="field"
-                  style={{ background: "var(--surface-page)" }}
-                >
-                  <option value="">Which account?</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-                {!planAccount && (
-                  <button
-                    type="button"
-                    className="newco-offer"
-                    onClick={() => setPlanCreating(true)}
-                  >
-                    <span aria-hidden="true">+</span> Not on the list — new company
-                  </button>
-                )}
-              </>
-            )}
-            <input
-              placeholder="What will you do there?"
-              value={planAction}
-              onChange={(e) => setPlanAction(e.target.value)}
-              className="field"
-              style={{ background: "var(--surface-page)" }}
-            />
-            <div className="plan-when">
-              <input
-                type="date"
-                value={planDate}
-                onChange={(e) => setPlanDate(e.target.value)}
-                className="field"
-                style={{ background: "var(--surface-page)" }}
-                aria-label="Which day"
-              />
-              {/* Optional: with a time it is a timed event on the calendar;
-                  without, all day (2026-11-04). */}
-              <input
-                type="time"
-                value={planTime}
-                onChange={(e) => setPlanTime(e.target.value)}
-                className="field"
-                style={{ background: "var(--surface-page)" }}
-                aria-label="What time (optional)"
-              />
-            </div>
-            <select
-              value={planObjective}
-              onChange={(e) =>
-                setPlanObjective(e.target.value as VisitObjective | "")
-              }
-              className="field"
-              style={{ background: "var(--surface-page)" }}
-            >
-              <option value="">Why are you going?</option>
-              {VISIT_OBJECTIVES.map((o) => (
-                <option key={o} value={o}>
-                  {humanize(o)}
-                </option>
-              ))}
-            </select>
-            {planObjective === "OTHER" && (
-              <input
-                placeholder="What's the purpose?"
-                value={planObjectiveDetail}
-                onChange={(e) => setPlanObjectiveDetail(e.target.value)}
-                className="field"
-                style={{ background: "var(--surface-page)" }}
-              />
-            )}
-            <button type="submit" className="btn-primary mt-1">
-              Put it on the plan
-            </button>
-          </form>
+        {showPlan && (planFor === "new" || planFor === null || planDoor || farDoor === "none") && (
+          <PlanVisit
+            account={planDoor}
+            objective={searchParams.get("objective")}
+            accounts={accounts}
+            onClose={() => leavePlan(false)}
+            onPlanned={(v) => {
+              setItems((prev) =>
+                [
+                  ...prev,
+                  {
+                    id: v.id,
+                    action: v.action,
+                    due_date: v.due_date,
+                    completed_at: null,
+                    account_id: v.account_id,
+                    opportunity_id: null,
+                    objective: v.objective,
+                    kind: "VISIT",
+                    due_time: v.due_time,
+                    updated_at: new Date().toISOString(),
+                    accountName: v.account_name,
+                  },
+                ].sort(byDayAndTime),
+              );
+              // the wall calendar re-reads once the outbox lands it
+              setTimeout(() => setCalBump((n) => n + 1), 800);
+              leavePlan(true);
+            }}
+          />
         )}
 
         {error && (

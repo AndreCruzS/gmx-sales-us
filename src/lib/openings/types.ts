@@ -1,6 +1,8 @@
 // The JSON the opening reads return (opening_board, opening_summary,
 // opening_for_account), key for key. Nothing here is computed.
 
+import type { ItemHelp } from "./help";
+
 export type CardKey = "DEALER" | "DISTRIBUTOR" | "MARKETING";
 
 /** An item's own task, present only while that task is open. */
@@ -37,6 +39,8 @@ export type BoardItem = {
   evidence_label: string | null;
   /** ISO timestamp; null when the step has no deadline */
   due_at: string | null;
+  /** Help asked for on this step: the open request, or the last one answered. */
+  help?: ItemHelp | null;
   task: BoardTask | null;
 };
 

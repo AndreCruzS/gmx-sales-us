@@ -12,6 +12,8 @@ import type { BoardDealer } from "@/lib/openings/types";
 import type { SaveDate } from "./item-date";
 import { NextStepBlock } from "./next-step-block";
 import { OpeningCard } from "./opening-card";
+import type { HelpActions } from "./help-ask";
+import type { SaveName } from "./opening-item";
 
 export function OpeningColumn({
   dealer,
@@ -19,6 +21,8 @@ export function OpeningColumn({
   disabled,
   onToggle,
   onSetDate,
+  onName,
+  help,
   onNextStepAdded,
   footer,
 }: {
@@ -27,6 +31,8 @@ export function OpeningColumn({
   disabled: boolean;
   onToggle: (itemId: string, done: boolean) => void;
   onSetDate?: SaveDate;
+  onName?: SaveName;
+  help?: HelpActions;
   onNextStepAdded?: () => void;
   footer?: ReactNode;
 }) {
@@ -54,6 +60,8 @@ export function OpeningColumn({
           disabled={disabled}
           onToggle={onToggle}
           onSetDate={onSetDate}
+          onName={onName}
+          help={help}
         />
       ))}
       <NextStepBlock dealer={dealer} now={now} onAdded={onNextStepAdded} />

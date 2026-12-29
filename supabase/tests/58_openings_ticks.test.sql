@@ -200,8 +200,8 @@ select is((select row(r ->> 'step_key', r ->> 'origin', r ->> 'done_by', r ->> '
              from opening_item_set((select v::uuid from _k where k = 'portal2'), true) r),
           row('portal_registered', 'PERSON', 'c0000000-0000-0000-0000-000000000003', null::text)::text,
           'TJ ticks portal_registered: origin PERSON, done by TJ');
-select is(opening_item_set((select v::uuid from _k where k = 'dm3'), true) ->> 'origin',
-          'PERSON', 'TJ ticks a rule item by hand');
+select isnt(opening_name_contact((select v::uuid from _k where k = 'dm3'), p_name => 'Gil Hand'), null,
+            'TJ names the decision maker by hand');
 reset role;
 
 update contacts set influence_level = null where id = 'e5820000-0000-0000-0000-000000000005';
@@ -243,6 +243,11 @@ select is((select count(*)::int from account_opening_events
 -- ── All eight: the dealer is opened ─────────────────────────────────────────
 
 select tests.authenticate_as('tj@gmxgroup.com', 'gmx-us');
+-- The two people first: those steps are ticked by naming somebody.
+select opening_name_contact(i.id, p_name => 'T58 ' || i.step_key)
+  from account_opening_items i
+ where i.opening_id = (select v::uuid from _k where k = 'op2')
+   and i.step_key in ('decision_maker', 'legend') and i.done_at is null;
 select is((select count(*)::int from account_opening_items i,
                   lateral opening_item_set(i.id, true) r
             where i.opening_id = (select v::uuid from _k where k = 'op2')),

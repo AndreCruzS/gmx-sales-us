@@ -25,13 +25,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ChipOption } from "@/components/chip-select";
 import { GiveTo } from "@/components/openings/give-to";
+import { HelpList } from "@/components/openings/help-list";
+import { MyDealers } from "@/components/openings/my-dealers";
 import { OpeningBoard } from "@/components/openings/opening-board";
 import { OpeningPhone } from "@/components/openings/opening-phone";
 import { OpeningSummary } from "@/components/openings/opening-summary";
 import { StartCards } from "@/components/openings/start-cards";
 import { useOpeningBoard, type BoardQuery } from "@/components/openings/use-opening-board";
 import { useOffline } from "@/components/offline-provider";
-import { QuoteScoreboard, type WinDetail } from "@/components/quote-scoreboard";
+import { QuoteBrief, QuoteScoreboard, type WinDetail } from "@/components/quote-scoreboard";
 import { manages } from "@/lib/domain/roles";
 import {
   quoteProduct,
@@ -39,10 +41,12 @@ import {
   type QuoteLine,
   type SummaryEvent,
 } from "@/lib/domain/quote-summary";
-import { fetchSummary } from "@/lib/openings/data";
+import { answerHelp, fetchSummary, sendHelpMail, takeHelp, type PersonInput } from "@/lib/openings/data";
+import { refreshHelp, useOpenHelp } from "@/lib/openings/use-help";
 import type { BoardDealer, OpeningSummary as Summary } from "@/lib/openings/types";
 import { NO_REP_PICK, boardScope, canWork, headLinks, totals } from "@/lib/openings/view";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getOfflineLayer } from "@/lib/offline";
 import { fetchAllPages } from "@/lib/supabase/page";
 
 const LEGEND = "Auto = read from contacts · untick it if it is wrong";
@@ -99,6 +103,8 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
   const { profile, status } = useOffline();
   const role = profile?.role ?? null;
   const desk = manages(role) || role === "support";
+  // A rep's Home reads all their dealers, in three groups (my-dealers.tsx).
+  const mine = home && !desk;
   const me = profile?.membershipId ?? null;
 
   const [reps, setReps] = useState<RepRow[]>([]);
@@ -262,7 +268,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
   );
   const board = useOpeningBoard(query);
 
-  const { reload, toggle, setDate } = board;
+  const { reload, toggle, setDate, name } = board;
   const refresh = useCallback(() => {
     void reload();
     if (desk) void readSummary();
@@ -283,6 +289,64 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
       return ok;
     },
     [setDate, readSummary, desk],
+  );
+
+  // What was just saved is still in the outbox: sent and pulled first, then
+  // the figures are read, so the rep sees it land.
+  const onQuoted = useCallback(() => {
+    const { sync } = getOfflineLayer();
+    void sync
+      .drain()
+      .then(() => sync.pull())
+      .catch(() => undefined)
+      .then(() => attempt());
+  }, [attempt]);
+
+  // Naming somebody ticks a step: the desk's summary is read again.
+  const onName = useCallback(
+    async (itemId: string, person: PersonInput) => {
+      const refused = await name(itemId, person);
+      if (refused === null && desk) void readSummary();
+      return refused;
+    },
+    [name, readSummary, desk],
+  );
+
+  // ── WHO NEEDS HELP — asked on a step by a rep, answered here ──────────────
+  const requests = useOpenHelp(manages(role) ? me : null);
+  const [helpNote, setHelpNote] = useState<string | null>(null);
+  const [helpAt, setHelpAt] = useState<Date | null>(null);
+  useEffect(() => {
+    if (requests === null) return;
+    const timer = setTimeout(() => setHelpAt(new Date()), 0);
+    return () => clearTimeout(timer);
+  }, [requests]);
+  const onHelp = useCallback(
+    async (act: () => Promise<void>): Promise<string | null> => {
+      setHelpNote(null);
+      try {
+        await act();
+      } catch (e) {
+        return e instanceof Error ? e.message : "It was not saved";
+      }
+      await Promise.all([refreshHelp(), reload()]);
+      return null;
+    },
+    [reload],
+  );
+  const onTakeHelp = useCallback(
+    (id: string) => onHelp(() => takeHelp(getSupabaseBrowserClient(), id)),
+    [onHelp],
+  );
+  const onAnswerHelp = useCallback(
+    (id: string, answer: string) =>
+      onHelp(async () => {
+        await answerHelp(getSupabaseBrowserClient(), id, answer);
+        void sendHelpMail(id, "answered").then((why) => {
+          if (why) setHelpNote(`The answer is on the step, but the e-mail to the rep did not go: ${why}`);
+        });
+      }),
+    [onHelp],
   );
 
   const repOptions = useMemo<ChipOption[]>(() => {
@@ -326,21 +390,32 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
     return m;
   }, [deals, names]);
 
+  const myQuotes = useMemo(
+    () => deals
+        .filter((d) => d.owner_id === me)
+        .map((d) => ({ account_id: d.primary_account_id, created_at: d.created_at })),
+    [deals, me],
+  );
+
   const wide = useWide();
   const unassigned = summary?.unassigned ?? 0;
   const heading = desk ? "Reps" : "My dealers";
-  // The title, and under it the ways out: the rep's day and the help page.
+  // The title, and the ways out of the screen.
+  const links = headLinks(role, home);
   const head = (
-    <>
+    <div className={mine ? "op-title" : undefined}>
       <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">{heading}</h1>
+      {mine && loadedAt !== null && <QuoteBrief summary={scoreboard} />}
+      {links.length > 0 && (
       <nav className="op-head-links" aria-label="More">
-        {headLinks(role, home).map((l) => (
+        {links.map((l) => (
           <Link key={l.href} href={l.href} className="t-action">
             {l.label}
           </Link>
         ))}
       </nav>
-    </>
+      )}
+    </div>
   );
 
   // SHAPE WITHOUT VALUES — blocks where the figures will be, never a zero
@@ -436,7 +511,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
     if (dealers === null || board.now === null) {
       return <span className="skel" style={{ width: "100%", height: 220 }} />;
     }
-    if (dealers.length === 0) {
+    if (dealers.length === 0 && !mine) {
       return (
         <>
           {board.loadError && (
@@ -457,9 +532,39 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
       offline: !board.online,
       error: board.tickError,
       onToggle,
-      onSetDate,
+      // The deadlines are the app's; a rep does not move them (2026-12-29).
+      onSetDate: role === "rep" ? undefined : onSetDate,
+      onName,
+      // Whoever answers does not ask: admins and managers have the list above.
+      help: manages(role) ? undefined : board.help,
       onNextStepAdded: refresh,
     };
+    if (mine && me) {
+      return (
+        <>
+          {board.loadError && (
+            <p className="op-alert" role="alert">
+              {board.loadError}
+            </p>
+          )}
+          <MyDealers
+            dealers={dealers}
+            now={now}
+            disabled={disabled}
+            offline={!board.online}
+            error={board.tickError}
+            onToggle={onToggle}
+            onName={onName}
+            help={board.help}
+            me={me}
+            quotes={myQuotes}
+            syncedAt={status.lastPulledAt}
+            onStarted={refresh}
+            onQuoted={onQuoted}
+          />
+        </>
+      );
+    }
     const sum = totals(dealers, now);
     // The desk, and a rep on a wide screen, read the board; a rep's phone
     // reads one dealer at a time.
@@ -529,6 +634,24 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
         {head}
       </section>
 
+      {!home && helpNote && (
+        <section data-desk="help-note" data-span="full">
+          <p className="op-alert" role="alert">
+            {helpNote}
+          </p>
+        </section>
+      )}
+      {!home && requests !== null && requests.length > 0 && helpAt && (
+        <section className="help-area" data-desk="help" data-span="full">
+          <div className="op-head">
+            <h2 className="t-title">
+              Needs help <span className="chip-count">{requests.length}</span>
+            </h2>
+          </div>
+          <HelpList requests={requests} now={helpAt} me={me} onTake={onTakeHelp} onAnswer={onAnswerHelp} />
+        </section>
+      )}
+
       {desk && (
         <section className="adapt sales-filters" data-desk="filters">
           <div className="chip-row" role="group" aria-label="Whose cards">
@@ -580,6 +703,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
           details={winDetails}
           who={chosen?.rep_name ?? null}
           span="full"
+          briefed={mine}
         />
       )}
     </div>

@@ -43,6 +43,25 @@ describe.skipIf(!process.env.MCP_IT)("accounts, contacts and views (local stack)
     expect(log).toEqual([{ tool: "create_account", entity: "accounts" }]);
   });
 
+  it("create_account says who has it already, and creates a look-alike only when told to", async () => {
+    const name = `Taken ${run} Boise`;
+    try {
+      expect((await create(admin, name)).isError).toBeFalsy();
+      const again = await create(tj, name);
+      expect(again.isError).toBe(true);
+      expect(text(again)).toContain(`${name} is already in the system, with `);
+      expect(sql(`select count(*) from accounts where name = '${name}'`)).toBe("1");
+      const like = { name: `TAKEN-${run} Boise`, account_type: "DEALER", city: "Boise", state: "ID", lead_source: "COLD_OUTREACH" } as const;
+      expect(text(await a.createAccount(tj, like))).toContain("create_anyway: true");
+      expect((await a.createAccount(tj, { ...like, create_anyway: true })).isError).toBeFalsy();
+      // The very same name is refused whoever insists, in any city.
+      const same = await a.createAccount(tj, { ...like, name, city: "Nampa", create_anyway: true });
+      expect(text(same)).toContain("give it its own name");
+    } finally {
+      sql(`delete from accounts where name in ('${name}', 'TAKEN-${run} Boise')`);
+    }
+  });
+
   it("add_contact, get_account, update_contact with the stale guard, notes", async () => {
     const acc = await create(tj, `Test Yard ${run} Boise`);
     const accountId = (acc.structuredContent as { id: string }).id;

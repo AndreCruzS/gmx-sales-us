@@ -1,0 +1,384 @@
+"use client";
+
+// HOW THIS WORKS — the guide to a rep's Home, opened over it from the "?" on
+// the line of filters and kept whole at /help (Andre, 2026-12-29: "uma página
+// mais bem elaborada, que tenha print, que explique direitinho cada coisa").
+//
+// THE PICTURES ARE THE SCREEN'S OWN PIECES with made-up dealers, not images:
+// they look exactly like the app and change with it. They are inert and hidden
+// from a screen reader, which reads the words beside them.
+//
+// The work after a PK is Bianca's SOP (1 Dec 2026), in her words.
+
+import type { ReactNode } from "react";
+import { DealerRow, type DealerRowData } from "@/components/openings/dealer-row";
+import { DealerStages } from "@/components/openings/dealer-stages";
+import { OpeningCard } from "@/components/openings/opening-card";
+import { StagePlays } from "@/components/openings/stage-plays";
+import type { ItemHelp } from "@/lib/openings/help";
+import { ordersToGo, playsOf, type PlayFacts } from "@/lib/openings/plays";
+import type { BoardDealer, BoardItem } from "@/lib/openings/types";
+import { cardsOf } from "@/lib/openings/view";
+
+// ── The made-up dealers ──────────────────────────────────────────────────────
+
+const NOW = new Date("2027-01-13T17:00:00Z");
+const TODAY = "2027-01-13";
+const NO_FACTS: PlayFacts = {
+  lastVisit: null,
+  lastQuote: null,
+  lastSample: null,
+  visits: 0,
+  samples: 0,
+  followUps: 0,
+  displayWall: false,
+  displayChecked: null,
+  orderMonths: [],
+};
+
+const STEPS: [key: string, card: BoardItem["card"], label: string, rule: BoardItem["rule"]][] = [
+  ["decision_maker", "DEALER", "Decision maker identified", "CONTACT_DECISION_MAKER"],
+  ["legend", "DEALER", "Legend identified", "CONTACT_LEGEND"],
+  ["mail_decision_maker", "DEALER", "Email the decision maker: the 4 steps of the program", "EMAIL"],
+  ["mail_legend", "DEALER", "Email the legend: visit, PK with builders, projects", "EMAIL"],
+  ["mail_distributor", "DISTRIBUTOR", "Email the distributor's rep and manager: where the account stands", "EMAIL"],
+  ["mail_distributor_next", "DISTRIBUTOR", "Next steps written in that email", "EMAIL"],
+  ["portal_registered", "MARKETING", "Registered in the dealer portal", "PERSON"],
+  ["marketing_presented", "MARKETING", "Marketing tools presented, or support turned on", "PERSON"],
+];
+
+const ASKED: ItemHelp = {
+  id: "h",
+  reason: "DECIDER_UNREACHABLE",
+  note: null,
+  asked_at: "2027-01-13T14:00:00Z",
+  asked_by_name: "You",
+  taken_by_name: "Bianca",
+  answer: null,
+  answered_by_name: null,
+  closed_at: null,
+};
+
+function sampleOpening(name: string, people: string[], over: { due: string; help?: ItemHelp }): BoardDealer {
+  return {
+    opening_id: name,
+    account_id: name,
+    account_name: name,
+    city: null,
+    state: null,
+    owner_id: "me",
+    pk_activity_id: "pk",
+    started_at: "2027-01-11T18:00:00Z",
+    opened_at: null,
+    next_step: null,
+    items: STEPS.map(([key, card, label, rule], i) => ({
+      id: `${name}-${key}`,
+      step_key: key,
+      card,
+      position: i + 1,
+      label,
+      rule,
+      done_at: i < people.length ? "2027-01-12T18:00:00Z" : null,
+      origin: i < people.length ? "PERSON" : null,
+      done_by_name: i < people.length ? "You" : null,
+      evidence_kind: i < people.length ? "CONTACT" : null,
+      evidence_label: people[i] ? `contact ${people[i]}` : null,
+      due_at: card === "DEALER" ? over.due : null,
+      help: key === "mail_decision_maker" ? (over.help ?? null) : null,
+      task: null,
+    })),
+  };
+}
+
+function sampleRow(over: Partial<DealerRowData> & Pick<DealerRowData, "name" | "stage">): DealerRowData {
+  return {
+    id: over.name,
+    city: null,
+    opening: null,
+    quotes: 0,
+    purchases: null,
+    next: null,
+    booked: [],
+    pulse: "ACTIVE",
+    idle: 0,
+    waiting: null,
+    facts: NO_FACTS,
+    orderMissed: false,
+    ...over,
+  };
+}
+
+const LATE = "2027-01-13T04:59:00Z";
+const OPENING = sampleRow({
+  name: "Oak Street Lumber",
+  city: "Riverside",
+  stage: "OPENING",
+  pulse: "NEW",
+  opening: sampleOpening("Oak Street Lumber", ["Ana Reyes, General Manager", "Joe Park, Yard Lead"], { due: LATE }),
+  next: { action: "Email the decision maker: the 4 steps of the program", date: "2027-01-12", time: null },
+});
+const DEVELOPMENT = sampleRow({
+  name: "Harbor Building Supply",
+  city: "Long Beach",
+  stage: "DEVELOPMENT",
+  quotes: 2,
+  facts: { ...NO_FACTS, visits: 1, lastVisit: "2026-12-04T18:00:00Z", lastQuote: "2027-01-08T18:00:00Z" },
+  next: { action: "Walk the yard with the buyer", date: TODAY, time: "10:00" },
+});
+const RECURRING = sampleRow({
+  name: "Mission Hardwoods",
+  city: "San Diego",
+  stage: "RECURRING",
+  facts: {
+    ...NO_FACTS,
+    visits: 3,
+    lastVisit: "2026-12-02T18:00:00Z",
+    displayWall: true,
+    displayChecked: "2026-12-02T18:00:00Z",
+    orderMonths: ["2026-10-01", "2026-11-01", "2026-12-01"],
+  },
+});
+const WAITING = sampleOpening("Canyon Lumber", ["Ana Reyes, General Manager", "Joe Park, Yard Lead"], { due: LATE, help: ASKED });
+
+const nothing = () => undefined;
+
+// ── The pieces of the guide ──────────────────────────────────────────────────
+
+/** A piece of the screen, as a picture: it cannot be pressed. */
+function Shot({ children, caption }: { children: ReactNode; caption: string }) {
+  return (
+    <figure className="help-shot">
+      <div className="help-shot-frame" inert aria-hidden="true">
+        {children}
+      </div>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
+function SampleRows({ rows }: { rows: DealerRowData[] }) {
+  return (
+    <ul className="drows">
+      {rows.map((d) => (
+        <DealerRow
+          key={d.id}
+          dealer={d}
+          now={NOW}
+          today={TODAY}
+          tagged
+          open={false}
+          disabled
+          starting={false}
+          onOpen={nothing}
+          onToggle={nothing}
+          onBooked={nothing}
+          onQuoted={nothing}
+        />
+      ))}
+    </ul>
+  );
+}
+
+const PARTS = [
+  ["stages", "The three circles"],
+  ["line", "Reading a dealer"],
+  ["now", "Do now and the filters"],
+  ["opening", "Opening: after a PK"],
+  ["help", "When you are stuck"],
+  ["growing", "Development and Recurring"],
+  ["quotes", "Your quotes"],
+] as const;
+
+export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
+  const id = (key: string) => `${idPrefix}-${key}`;
+  return (
+    <div className="help-guide">
+      <p className="help-lead">
+        This page answers two questions for every dealer you have: <strong>where do I stand</strong>, and{" "}
+        <strong>what do I do next</strong>.
+      </p>
+      <nav className="help-index" aria-label="In this guide">
+        <ol>
+          {PARTS.map(([key, label]) => (
+            <li key={key}>
+              <a
+                href={`#${id(key)}`}
+                onClick={(e) => {
+                  // The address keeps the dealer that is open behind the guide.
+                  e.preventDefault();
+                  document.getElementById(id(key))?.scrollIntoView({ block: "start" });
+                }}
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <section className="help-part" id={id("stages")}>
+        <h2>The three circles</h2>
+        <Shot caption="The yellow shows how many of your dealers are in each stage.">
+          <DealerStages counts={{ OPENING: 3, DEVELOPMENT: 5, RECURRING: 4 }} late={{ OPENING: 1, DEVELOPMENT: 0, RECURRING: 0 }} value="DEVELOPMENT" onChange={nothing} />
+        </Shot>
+        <dl className="help-terms">
+          <div>
+            <dt>Opening</dt>
+            <dd>You met them. The first 8 steps are not finished.</dd>
+          </div>
+          <div>
+            <dt>Development</dt>
+            <dd>The 8 steps are done, or there is a quote, or they ordered in one month. You are working towards the second order.</dd>
+          </div>
+          <div>
+            <dt>Recurring</dt>
+            <dd>They ordered in two or more of the last 12 months.</dd>
+          </div>
+        </dl>
+        <p>Press a circle to see only its dealers. Press it again to see everybody.</p>
+        <p className="help-note">Orders come from the files the distributors send, about a month later. A dealer moves by itself: you never change the stage by hand.</p>
+      </section>
+
+      <section className="help-part" id={id("line")}>
+        <h2>Reading a dealer</h2>
+        <Shot caption="Who it is, what has happened, and what to do next.">
+          <SampleRows rows={[OPENING, DEVELOPMENT, RECURRING]} />
+        </Shot>
+        <ul>
+          <li>
+            <strong>On the left,</strong> the dealer, its stage and the last thing that happened.
+          </li>
+          <li>
+            <strong>In the middle,</strong> what has been done. While it is opening, how many of the 8 steps. After that, everything there is to do with a dealer, and how many times you did it in the last 12 months.
+          </li>
+          <li>
+            <strong>On the right,</strong> what to do next and by when. With nothing booked, the app suggests something.
+          </li>
+        </ul>
+        <p>Press the dealer to open it. Everything you do there opens over this page, so you never lose your place.</p>
+      </section>
+
+      <section className="help-part" id={id("now")}>
+        <h2>Do now and the filters</h2>
+        <p>
+          <strong>Do now</strong> is the top of your list: up to five dealers with something late, something for today, or an order that should have come and did not. Start there.
+        </p>
+        <dl className="help-terms">
+          <div>
+            <dt>Late</dt>
+            <dd>A step, a visit or a to-do is past its day.</dd>
+          </div>
+          <div>
+            <dt>Waiting for help</dt>
+            <dd>You asked for help and somebody owes you the answer.</dd>
+          </div>
+          <div>
+            <dt>New</dt>
+            <dd>Started in the last 14 days.</dd>
+          </div>
+          <div>
+            <dt>Active</dt>
+            <dd>Something happened there lately.</dd>
+          </div>
+          <div>
+            <dt>Inactive</dt>
+            <dd>Nothing for 14 days while opening, or for 45 days after that.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="help-part" id={id("opening")}>
+        <h2>Opening: after a PK</h2>
+        <p>A PK session is just the beginning. After every PK the work has three steps: the dealer, the distributor and marketing.</p>
+        <Shot caption="The first step: two people named, two e-mails to send.">
+          <OpeningCard card={cardsOf(OPENING.opening!, NOW)[0]} dealer={OPENING.opening!} now={NOW} disabled onToggle={nothing} />
+        </Shot>
+        <h3>First step: the dealer</h3>
+        <p>By the end of the next business day. At the PK, identify two people:</p>
+        <ul>
+          <li>
+            <strong>The decision maker.</strong> The owner, GM, branch manager or sales manager: the person who is in charge of purchasing, or can influence it. If they were not at the PK, ask our distribution partner who we need to convince.
+          </li>
+          <li>
+            <strong>The legend.</strong> The person who will take the lead and drive Maximo sales. The one we want and need pushing for it.
+          </li>
+        </ul>
+        <p>Then send two e-mails:</p>
+        <ul>
+          <li>
+            <strong>To the decision maker.</strong> Reinforce the 4 steps of the Maximo program: everyday product, display, stock, product champion.
+          </li>
+          <li>
+            <strong>To the legend.</strong> Keep the relationship going: schedule a visit, schedule a PK with their builders, keep in touch, ask about future projects.
+          </li>
+        </ul>
+        <h3>Second step: the distributor</h3>
+        <p>At the end of the week, or after a blitz. E-mail the distributor&rsquo;s sales rep and their manager. For each dealer you visited, say where the account stands and what the next steps are.</p>
+        <h3>Third step: marketing</h3>
+        <ul>
+          <li>Register the dealer in the dealer portal.</li>
+          <li>Once the dealer says yes to the program, turn on marketing support. If they need more before they order, schedule a meeting to present our marketing tools.</li>
+        </ul>
+        <h3>How to mark a step</h3>
+        <ul>
+          <li>Press the words of a step to read what it asks for. Tick its box when it is done.</li>
+          <li>
+            The decision maker and the legend are done by <strong>naming the person</strong>, not by ticking a box.
+          </li>
+          <li>
+            <strong>Auto</strong> means the app ticked it for you, because that person is already in your contacts. If it is wrong, untick it.
+          </li>
+          <li>The app sets the deadlines. Only the office moves one.</li>
+        </ul>
+        <p className="help-rule">Never leave a PK without a next step.</p>
+      </section>
+
+      <section className="help-part" id={id("help")}>
+        <h2>When you are stuck</h2>
+        <p>
+          Open the step, press <strong>Stuck? Need help</strong> and say what is stopping you. Bianca and João are told right away.
+        </p>
+        <Shot caption="Somebody has it. The step does not count as late while you wait.">
+          <OpeningCard card={cardsOf(WAITING, NOW)[0]} dealer={WAITING} now={NOW} disabled onToggle={nothing} />
+        </Shot>
+        <p>The answer shows on the same step, and you get one more business day to do it.</p>
+      </section>
+
+      <section className="help-part" id={id("growing")}>
+        <h2>Development and Recurring</h2>
+        <p>Here there is no checklist. These things repeat, in any order, for as long as you work the dealer.</p>
+        <Shot caption="A yellow line means it is time for it again.">
+          <StagePlays plays={playsOf(DEVELOPMENT, DEVELOPMENT.facts, { all: 1, late: 0 }, NOW)} goal={ordersToGo(DEVELOPMENT.facts)} onNextStep={nothing} onVisit={nothing} onQuote={nothing} />
+        </Shot>
+        <ul>
+          <li>
+            <strong>In Development</strong> the goal is the second order.
+          </li>
+          <li>
+            <strong>In Recurring</strong> the app learns how often the dealer orders, and tells you when an order is missing.
+          </li>
+        </ul>
+        <p className="help-note">What you record is what counts. A visit nobody wrote down does not show here.</p>
+      </section>
+
+      <section className="help-part" id={id("quotes")}>
+        <h2>Your quotes</h2>
+        <p>The three figures beside the title come from the quotes you record here. Press them to see the whole picture at the foot of the page.</p>
+        <dl className="help-terms">
+          <div>
+            <dt>Quotes won</dt>
+            <dd>The value of the quotes that became sales.</dd>
+          </div>
+          <div>
+            <dt>Quotes out</dt>
+            <dd>The value still waiting for an answer.</dd>
+          </div>
+          <div>
+            <dt>Win rate</dt>
+            <dd>Of the quotes decided, how many you won.</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  );
+}

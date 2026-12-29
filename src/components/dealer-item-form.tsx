@@ -108,12 +108,15 @@ async function loadOptions(me: string, needDealers: boolean): Promise<Options> {
 export function DealerItemForm({
   accountId,
   accountName,
+  words = "",
   onDone,
   onSaved,
 }: {
   /** The dealer, when the form opens from a dealer's sheet. */
   accountId?: string;
   accountName?: string;
+  /** What the to-do already says when the form opens. */
+  words?: string;
   onDone: () => void;
   /** The row as the board lists it, so it can show before the server has it. */
   onSaved?: (item: DealerItem) => void;
@@ -128,7 +131,7 @@ export function DealerItemForm({
   const [dealerId, setDealerId] = useState<string | null>(accountId ?? null);
   const [dealerQuery, setDealerQuery] = useState("");
   const [type, setType] = useState<ItemType>("ACTION");
-  const [what, setWhat] = useState("");
+  const [what, setWhat] = useState(words);
   const [due, setDue] = useState(() => isoOf(new Date()));
   const [owner, setOwner] = useState<string>("");
   const [enteringFor, setEnteringFor] = useState<string>("");

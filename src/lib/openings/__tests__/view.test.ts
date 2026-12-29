@@ -68,29 +68,27 @@ function dealer(items: BoardItem[], o: Partial<BoardDealer> = {}): BoardDealer {
 }
 
 describe("dueLabel", () => {
-  it("counts hours up to 48h, rounding up", () => {
-    expect(dueLabel(at(6), NOW)).toEqual({ text: "Due in 6 hours", late: false });
-    expect(dueLabel(at(1), NOW)).toEqual({ text: "Due in 1 hour", late: false });
-    expect(dueLabel(at(5.2), NOW).text).toBe("Due in 6 hours");
+  it("says today and tomorrow", () => {
+    expect(dueLabel(at(6), NOW)).toEqual({ text: "Due today", late: false });
+    expect(dueLabel(at(24), NOW)).toEqual({ text: "Due tomorrow", late: false });
   });
   it("counts days after that", () => {
     expect(dueLabel(at(72), NOW)).toEqual({ text: "Due in 3 days", late: false });
   });
-  it("says how far past the 24 hours", () => {
-    expect(dueLabel(at(-5), NOW)).toEqual({ text: "5 hours past the 24 hours", late: true });
-    expect(dueLabel(at(-4.2), NOW).text).toBe("4 hours past the 24 hours");
-    expect(dueLabel(at(-0.2), NOW).text).toBe("1 hour past the 24 hours");
-    expect(dueLabel(at(-48), NOW)).toEqual({ text: "2 days past the 24 hours", late: true });
+  it("says how late", () => {
+    expect(dueLabel(at(-0.2), NOW)).toEqual({ text: "Late today", late: true });
+    expect(dueLabel(at(-24), NOW)).toEqual({ text: "1 day late", late: true });
+    expect(dueLabel(at(-48), NOW)).toEqual({ text: "2 days late", late: true });
   });
   it("past two days, counts calendar days, as the task line does", () => {
     // Due Oct 22, 11:00 in New York; NOW is Dec 8, 07:00 there: 46 whole
     // 24-hour periods, 47 calendar days.
     const task = { id: "t", due_date: "2026-10-22", due_time: "11:00:00", time_zone: "America/New_York" };
     const head = dueLabel("2026-10-22T15:00:00Z", NOW, task);
-    expect(head).toEqual({ text: "47 days past the 24 hours", late: true });
+    expect(head).toEqual({ text: "47 days late", late: true });
     expect(taskLabel(task, NOW).text).toBe("Task · 47 days late");
     // With no task, the deadline's own day in New York.
-    expect(dueLabel("2026-10-22T15:00:00Z", NOW).text).toBe("47 days past the 24 hours");
+    expect(dueLabel("2026-10-22T15:00:00Z", NOW).text).toBe("47 days late");
   });
   it("on a card, the head and the item's task line give the same count", () => {
     const task = { id: "t", due_date: "2026-10-22", due_time: null, time_zone: null };
@@ -102,7 +100,7 @@ describe("dueLabel", () => {
     const head = cardsOf(d, NOW)[0].status;
     const days = taskLabel(task, NOW).text.match(/(\d+) days late/)?.[1];
     expect(days).toBeDefined();
-    expect(head).toBe(`${days} days past the 24 hours`);
+    expect(head).toBe(`${days} days late`);
   });
 });
 
@@ -111,7 +109,7 @@ describe("dueLabel, when the task was moved on its own (from /tasks)", () => {
     // The item was due Dec 1 in New York; its task was moved to Dec 20.
     const task = { id: "t", due_date: "2026-12-20", due_time: null, time_zone: null };
     expect(dueLabel("2026-12-01T15:00:00Z", NOW, task)).toEqual({
-      text: "7 days past the 24 hours",
+      text: "7 days late",
       late: true,
     });
   });
@@ -139,14 +137,15 @@ describe("cardsOf", () => {
       item("MARKETING"),
     ]);
     const cards = cardsOf(d, NOW);
-    expect(cards.map((c) => c.title)).toEqual(["1 · Dealer", "2 · Distributor", "3 · Marketing"]);
-    expect(cards.map((c) => c.status)).toEqual(["Due in 6 hours", "Later", "Later"]);
+    expect(cards.map((c) => c.title)).toEqual(["Dealer", "Distributor", "Marketing"]);
+    expect(cards.map((c) => c.step)).toEqual(["First step", "Second step", "Third step"]);
+    expect(cards.map((c) => c.status)).toEqual(["Due today", "Later", "Later"]);
     expect(cards.map((c) => c.current)).toEqual([true, false, false]);
     expect(cards[0]).toMatchObject({ done: 2, total: 4, pct: 50, late: false });
   });
   it("flags the current card late when its earliest deadline has passed", () => {
     const d = dealer([item("DEALER", { due_at: at(-5) }), item("DISTRIBUTOR"), item("MARKETING")]);
-    expect(cardsOf(d, NOW)[0]).toMatchObject({ status: "5 hours past the 24 hours", late: true });
+    expect(cardsOf(d, NOW)[0]).toMatchObject({ status: "Late today", late: true });
   });
   it("4/4, 1/2, 0/2: Done, Now, Later", () => {
     const d = dealer([
@@ -465,7 +464,7 @@ describe("whose board the screen asks for", () => {
 
 describe("the links under the title", () => {
   it("offers Today only on the Home of a rep or a support member", () => {
-    expect(headLinks("rep", true).map((l) => l.href)).toEqual(["/today", "/help"]);
+    expect(headLinks("rep", true)).toEqual([]);
     expect(headLinks("support", true).map((l) => l.href)).toEqual(["/today", "/help"]);
     expect(headLinks("rep", false).map((l) => l.href)).toEqual(["/help"]);
     expect(headLinks("admin", true).map((l) => l.href)).toEqual(["/help"]);
