@@ -375,7 +375,7 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
           </div>
           <div>
             <dt>Win rate</dt>
-            <dd>Of the quotes decided, how many you won.</dd>
+            <dd>Quotes won, divided by quotes answered (won or lost). One still waiting does not count, and neither does its value. 3 won and 1 lost is 75%.</dd>
           </div>
         </dl>
       </section>
