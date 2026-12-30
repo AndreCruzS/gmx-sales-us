@@ -26,6 +26,7 @@ create table public.dealer_step_marks (
   put_up      boolean not null default false,
   created_by  uuid references public.memberships(id) on delete set null default private.active_membership_id(),
   created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
   constraint photo_is_of_the_display check ((photo_path is not null) = (step_key = 'display_installed')),
   constraint note_is_the_product check ((note is not null) = (step_key = 'new_product'))
 );
@@ -82,6 +83,8 @@ end;
 $$;
 revoke all on function private.step_mark_undone() from public;
 
+create trigger set_updated_at before update on public.dealer_step_marks
+  for each row execute function private.set_updated_at();
 -- By name: whose account it is comes before anything is touched.
 create trigger a_only_on_my_accounts before insert on public.dealer_step_marks
   for each row execute function private.only_on_my_accounts('account_id');

@@ -2455,6 +2455,7 @@ export type Database = {
           photo_path: string | null
           put_up: boolean
           step_key: string
+          updated_at: string
         }
         Insert: {
           account_id: string
@@ -2466,6 +2467,7 @@ export type Database = {
           photo_path?: string | null
           put_up?: boolean
           step_key: string
+          updated_at?: string
         }
         Update: {
           account_id?: string
@@ -2477,6 +2479,7 @@ export type Database = {
           photo_path?: string | null
           put_up?: boolean
           step_key?: string
+          updated_at?: string
         }
         Relationships: [
           {
