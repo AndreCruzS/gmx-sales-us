@@ -83,7 +83,7 @@ export function QuoteBrief({ summary: s, before: b }: { summary: QuoteSummary; /
     },
   ];
   return (
-    <a href="#quotes" className="quote-brief" aria-label="My quotes on the platform">
+    <a href="#quotes" className="quote-brief" aria-label="Quotes on the platform">
       {facts.map((f) => (
         <span key={f.label} className="quote-brief-fact">
           <span className="quote-brief-label">{f.label}</span>

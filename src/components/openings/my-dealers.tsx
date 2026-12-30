@@ -6,7 +6,7 @@
 // only its own.
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HelpGuide } from "@/components/help-guide";
 import { SidePanel } from "@/components/side-panel";
 import { DealerRow } from "@/components/openings/dealer-row";
@@ -26,6 +26,9 @@ const ONLY: readonly { key: Only; label: string }[] = [
   ...PULSES,
 ];
 
+/** Lines drawn before "Show more"; a rep's own list is all of it, nearly always. */
+const AT_ONCE = 40;
+
 /** YYYY-MM-DD on the rep's own clock. */
 const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -44,16 +47,30 @@ export function MyDealers({
   syncedAt,
   onStarted,
   onQuoted,
+  desk,
 }: Omit<BoardProps, "footer" | "help" | "onNextStepAdded" | "onSetDate"> & {
-  me: string;
-  help: HelpActions;
+  /** Whose dealers; null, on the desk, is everybody's. */
+  me: string | null;
+  help?: HelpActions;
   quotes: readonly QuoteRef[];
   /** When this device last pulled: the booked steps are read again then. */
   syncedAt: string | number | null | undefined;
   onStarted: () => void;
   onQuoted: () => void;
+  /** Read by the desk on /reps: what it already read, and what only it may do. */
+  desk?: {
+    reads: DealerReads;
+    agenda: readonly Booked[];
+    /** Read it all again. */
+    reload: () => void;
+    /** Whose name a dealer's cards start in; nobody's when it is not with a rep. */
+    startFor: (accountId: string) => string | undefined;
+    footer: (d: DealerRowData) => ReactNode;
+    /** Whose dealer it is, said on its line when the list is everybody's. */
+    ownerOf?: (d: DealerRowData) => string | null;
+  };
 }) {
-  const [reads, setReads] = useState<DealerReads | null>(null);
+  const [ownReads, setReads] = useState<DealerReads | null>(null);
   // Read again when an order or a look at the stock was written down here.
   const [stamp, setStamp] = useState(0);
   // Written down with no signal: which pull the device had then. It counts, and
@@ -61,9 +78,14 @@ export function MyDealers({
   const [heldAt, setHeldAt] = useState<string | number | null | undefined>(undefined);
   const held = heldAt !== undefined && heldAt === (syncedAt ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [agenda, setAgenda] = useState<readonly Booked[]>([]);
+  const [ownAgenda, setAgenda] = useState<readonly Booked[]>([]);
+  const byDesk = desk !== undefined;
+  const reads = desk?.reads ?? ownReads;
+  const agenda = desk?.agenda ?? ownAgenda;
   const [stage, setStage] = useState<Stage | null>(null);
   const [guide, setGuide] = useState(false);
+  /** How many lines of each part are drawn: a team has hundreds. */
+  const [shown, setShown] = useState<Record<string, number>>({});
   const [only, setOnly] = useState<Only | null>(null);
   // The open dealer is kept in the address, so that coming back from a quote or
   // the account lands on the dealer one left (Andre, 2026-12-29).
@@ -78,7 +100,7 @@ export function MyDealers({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (held) return;
+    if (held || byDesk) return;
     let gone = false;
     void (async () => {
       try {
@@ -93,9 +115,10 @@ export function MyDealers({
     return () => {
       gone = true;
     };
-  }, [stamp, held]);
+  }, [stamp, held, byDesk]);
 
   useEffect(() => {
+    if (byDesk) return;
     let gone = false;
     void getOfflineLayer()
       .local.getAgenda()
@@ -106,7 +129,7 @@ export function MyDealers({
     return () => {
       gone = true;
     };
-  }, [syncedAt]);
+  }, [syncedAt, byDesk]);
 
   const rows = useMemo<DealerRowData[] | null>(
     () => (reads ? dealerRows(reads, { openings, quotes, agenda }, me, now) : null),
@@ -119,12 +142,13 @@ export function MyDealers({
     cameBackTo.current = null;
   }, [rows]);
 
+  const startFor = desk?.startFor;
   const start = useCallback(
     async (accountId: string) => {
       setBusyId(accountId);
       setError(null);
       try {
-        await startCards(getSupabaseBrowserClient(), accountId);
+        await startCards(getSupabaseBrowserClient(), accountId, startFor?.(accountId));
         onStarted();
       } catch (e) {
         setError(e instanceof Error ? e.message : "The cards could not be started");
@@ -132,7 +156,7 @@ export function MyDealers({
         setBusyId(null);
       }
     },
-    [onStarted],
+    [onStarted, startFor],
   );
 
   if (!rows) {
@@ -206,8 +230,8 @@ export function MyDealers({
         </p>
       )}
       {here.length === 0 ? (
-        rows.length > 0 ? (
-          <p className="t-sub">No dealer here right now.</p>
+        rows.length > 0 || desk ? (
+          <p className="t-sub">{rows.length > 0 ? "No dealer here right now." : "No dealer with them yet."}</p>
         ) : (
           <div className="no-dealers">
             <h2>No dealer is yours yet</h2>
@@ -232,7 +256,7 @@ export function MyDealers({
               </h2>
             )}
         <ul className="drows" aria-label={part.label ?? "My dealers"}>
-          {part.rows.map((d) => (
+          {part.rows.slice(0, shown[part.label ?? ""] ?? AT_ONCE).map((d) => (
             <DealerRow
               key={d.id}
               dealer={d}
@@ -248,11 +272,22 @@ export function MyDealers({
               help={help}
               onStart={offline || busyId !== null ? undefined : () => void start(d.id)}
               onQuoted={onQuoted}
-              onRecorded={() => (navigator.onLine ? setStamp((n) => n + 1) : setHeldAt(syncedAt ?? null))}
-              onBooked={(item) => setAgenda((list) => [...list, item])}
+              onRecorded={() => (!navigator.onLine ? setHeldAt(syncedAt ?? null) : desk ? desk.reload() : setStamp((n) => n + 1))}
+              onBooked={(item) => (desk ? desk.reload() : setAgenda((list) => [...list, item]))}
+              footer={desk?.footer(d)}
+              owner={desk?.ownerOf?.(d) ?? null}
             />
           ))}
         </ul>
+            {part.rows.length > (shown[part.label ?? ""] ?? AT_ONCE) && (
+              <button
+                type="button"
+                className="btn-quiet drows-more"
+                onClick={() => setShown((s) => ({ ...s, [part.label ?? ""]: (s[part.label ?? ""] ?? AT_ONCE) + AT_ONCE }))}
+              >
+                {`Show ${Math.min(AT_ONCE, part.rows.length - (shown[part.label ?? ""] ?? AT_ONCE))} more of ${part.rows.length}`}
+              </button>
+            )}
           </section>
         ))
       )}

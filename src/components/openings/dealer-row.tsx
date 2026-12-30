@@ -6,7 +6,7 @@
 // (meeting of 2026-12-29).
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 import { displayAccountName } from "@/lib/format";
 import { rowLine, rowNext, type DealerRowData } from "@/lib/openings/dealer-list";
@@ -43,6 +43,8 @@ export function DealerRow({
   onBooked,
   onQuoted,
   onRecorded,
+  footer,
+  owner = null,
 }: {
   dealer: DealerRowData;
   now: Date;
@@ -65,6 +67,10 @@ export function DealerRow({
   onQuoted: () => void;
   /** An order or a look at the stock was saved here: the dealers are read again. */
   onRecorded: () => void;
+  /** What only the desk may do with the dealer: move it to another rep. */
+  footer?: ReactNode;
+  /** Whose dealer it is, where the list is everybody's. */
+  owner?: string | null;
 }) {
   // Which part is read: the stage the dealer is in, until another is pressed.
   const [part, setPart] = useState<Stage | null>(null);
@@ -95,7 +101,7 @@ export function DealerRow({
             {dealer.atRisk && <span className="stage-tag" data-mark="risk">At risk</span>}
             {dealer.high && <span className="stage-tag" data-mark="high">High priority</span>}
           </span>
-          <span className="drow-line">{line}</span>
+          <span className="drow-line">{owner ? [owner, line].filter(Boolean).join(" · ") : line}</span>
         </span>
         {dealer.stage === "OPENING" ? (
           // The opening is a checklist: how far along the eight.
@@ -213,6 +219,7 @@ export function DealerRow({
               <Link href={`/accounts/${dealer.id}`} className="btn-primary act-btn">
                 Open the account
               </Link>
+              {footer}
             </div>
           </section>
         </div>
