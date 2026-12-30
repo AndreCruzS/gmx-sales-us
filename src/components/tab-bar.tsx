@@ -130,7 +130,7 @@ const ADD_ITEMS: readonly AddItem[] = [
   {
     href: "/say",
     label: "Say it",
-    hint: "Book, chase or quote in one sentence",
+    hint: "Log, book or quote in one sentence",
     Icon: MicrophoneIcon,
   },
 ];

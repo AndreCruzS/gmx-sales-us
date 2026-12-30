@@ -48,6 +48,7 @@ const plexMono = localFont({
 import { OfflineProvider } from "@/components/offline-provider";
 import { HelpBanner } from "@/components/help-banner";
 import { NavBar } from "@/components/nav-bar";
+import { SayPanel } from "@/components/say/say-panel";
 import { SetupBanner } from "@/components/setup-banner";
 import { SwRegister } from "@/components/sw-register";
 import { TabBar } from "@/components/tab-bar";
@@ -107,6 +108,7 @@ export default function RootLayout({
             {children}
           </main>
           <TabBar />
+          <SayPanel />
           <WallChatNotice />
         </OfflineProvider>
         <SwRegister />

@@ -19,6 +19,7 @@ import { dealerRows, fetchDealerReads, keepsRow, type DealerReads, type DealerRo
 import { doNow, whenLabel, type Booked } from "@/lib/openings/next-up";
 import { PULSES, type Stage } from "@/lib/openings/stages";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { onSaid } from "@/lib/voice/say-open";
 
 const ONLY: readonly { key: Only; label: string }[] = [
   { key: "LATE", label: "Late" },
@@ -116,6 +117,10 @@ export function MyDealers({
       gone = true;
     };
   }, [stamp, held, byDesk]);
+
+  // Something said over this page was written: the dealers are read again.
+  const again = desk?.reload;
+  useEffect(() => onSaid(() => (again ? again() : setStamp((n) => n + 1))), [again]);
 
   useEffect(() => {
     if (byDesk) return;

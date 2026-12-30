@@ -12,6 +12,8 @@
 //   · "include" — a checkbox, and the sheet writes it on Save (Review).
 // A quote always keeps its button: it opens the quote builder on the account.
 
+import type { ReactNode } from "react";
+import { ChipSelect } from "@/components/chip-select";
 import { CheckIcon } from "@/components/icons";
 import { formatTime, timedFields } from "@/lib/domain/commitments";
 import { VISIT_OBJECTIVES, humanize, type VisitObjective } from "@/lib/domain/enums";
@@ -89,6 +91,16 @@ export function bookingPayload(
   };
 }
 
+/** One thing about it, by its name: a box with no name says nothing. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="say-field">
+      <span className="say-field-name">{label}</span>
+      <div className="say-field-value">{children}</div>
+    </div>
+  );
+}
+
 export function BookingCard({
   card,
   choices,
@@ -113,12 +125,12 @@ export function BookingCard({
   return (
     <section className="card card-pad say-card" data-off={(mode === "include" && !c.include) || undefined}>
       <div className="say-card-head">
-        <p className="t-meta uppercase tracking-wide">
+        <p className="say-card-title">
           {headLabel(c)}
           {mate && <span className="say-mate"> · with {mate.name}</span>}
         </p>
         {c.dueDate && (
-          <p className="t-meta">
+          <p className="say-card-when">
             {DAY.format(new Date(`${c.dueDate}T12:00:00`))}
             {c.time && lands(c) === "agenda" ? ` · ${formatTime(c.time)}` : ""}
           </p>
@@ -127,103 +139,82 @@ export function BookingCard({
       {c.done ? (
         <p className="t-sub flex items-center gap-1.5">
           <CheckIcon size={16} />{" "}
-          {lands(c) === "agenda" ? "On the agenda" : lands(c) === "quote" ? "Opened" : "On your routine list"} —{" "}
-          {c.action}
+          {lands(c) === "agenda" ? "On the agenda" : lands(c) === "quote" ? "Opened" : "On your routine list"}: {c.action}
         </p>
       ) : (
         <>
-          <input
+          <textarea
             className="field say-action"
-            style={{ background: "var(--surface-page)" }}
+            rows={2}
             value={c.action}
             onChange={(e) => onPatch({ action: e.target.value })}
             aria-label={c.kind === "QUOTE" ? "What they want" : "What to do"}
           />
           <div className="say-fields">
-            <select
-              className="field"
-              style={{ background: "var(--surface-page)" }}
-              value={c.accountId ?? ""}
-              onChange={(e) => onPatch({ accountId: e.target.value || null })}
-              aria-label="Which account"
-            >
-              <option value="">
-                {mate
-                  ? `No account · with ${mate.name}`
-                  : c.accountHeard
-                    ? `Which account? (heard “${c.accountHeard}”)`
-                    : "Which account?"}
-              </option>
-              {choices.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-            {c.kind !== "QUOTE" && (
-              <input
-                type="date"
-                className="field"
-                style={{ background: "var(--surface-page)" }}
-                value={c.dueDate ?? ""}
-                onChange={(e) => onPatch({ dueDate: e.target.value || null })}
-                aria-label="Which day"
+            <Row label={c.kind === "FOLLOW_UP" && mate ? "Account" : "Dealer"}>
+              <ChipSelect
+                label="Which account"
+                value={c.accountId ?? ""}
+                options={choices.map((a) => ({ id: a.id, label: a.name }))}
+                allLabel={mate ? `None, it is with ${mate.name}` : c.accountHeard ? `Pick it (heard “${c.accountHeard}”)` : "Pick it"}
+                onChange={(id) => onPatch({ accountId: id || null })}
               />
-            )}
+            </Row>
             {c.kind === "FOLLOW_UP" && (
-              <select
-                className="field"
-                style={{ background: "var(--surface-page)" }}
-                value={c.followUpType ?? "TASK"}
-                onChange={(e) => onPatch({ followUpType: e.target.value as FollowUpType })}
-                aria-label="What it is"
-              >
-                <option value="CALL">Call</option>
-                <option value="MEETING">Meeting</option>
-                <option value="TASK">To-do</option>
-              </select>
-            )}
-            {(c.kind === "VISIT" || (c.kind === "FOLLOW_UP" && c.followUpType !== "TASK")) && (
-              <input
-                type="time"
-                className="field"
-                style={{ background: "var(--surface-page)" }}
-                value={c.time ?? ""}
-                onChange={(e) => onPatch({ time: e.target.value || null })}
-                aria-label={c.kind === "VISIT" ? "What time (optional)" : "What time"}
-              />
+              <Row label="What">
+                <ChipSelect
+                  label="What it is"
+                  value={c.followUpType && c.followUpType !== "TASK" ? c.followUpType : ""}
+                  options={[
+                    { id: "CALL", label: "Call" },
+                    { id: "MEETING", label: "Meeting" },
+                  ]}
+                  allLabel="To-do"
+                  onChange={(id) => onPatch({ followUpType: (id || "TASK") as FollowUpType })}
+                />
+              </Row>
             )}
             {c.kind === "VISIT" && (
-              <select
-                className="field"
-                style={{ background: "var(--surface-page)" }}
-                value={c.objective ?? ""}
-                onChange={(e) => onPatch({ objective: (e.target.value || null) as VisitObjective | null })}
-                aria-label="Why are you going"
-              >
-                <option value="">Why are you going?</option>
-                {VISIT_OBJECTIVES.filter((o) => o !== "OTHER").map((o) => (
-                  <option key={o} value={o}>
-                    {humanize(o)}
-                  </option>
-                ))}
-              </select>
+              <Row label="Why">
+                <ChipSelect
+                  label="Why are you going"
+                  value={c.objective ?? ""}
+                  options={VISIT_OBJECTIVES.filter((o) => o !== "OTHER").map((o) => ({ id: o, label: humanize(o) }))}
+                  allLabel="Pick it"
+                  onChange={(id) => onPatch({ objective: (id || null) as VisitObjective | null })}
+                />
+              </Row>
+            )}
+            {c.kind !== "QUOTE" && (
+              <Row label="When">
+                <input
+                  type="date"
+                  className="field"
+                  value={c.dueDate ?? ""}
+                  onChange={(e) => onPatch({ dueDate: e.target.value || null })}
+                  aria-label="Which day"
+                />
+                {(c.kind === "VISIT" || c.followUpType !== "TASK") && (
+                  <input
+                    type="time"
+                    className="field"
+                    value={c.time ?? ""}
+                    onChange={(e) => onPatch({ time: e.target.value || null })}
+                    aria-label={c.kind === "VISIT" ? "What time (optional)" : "What time"}
+                  />
+                )}
+              </Row>
             )}
             {reps.length > 0 && c.kind !== "QUOTE" && (
-              <select
-                className="field"
-                style={{ background: "var(--surface-page)" }}
-                value={c.ownerId ?? ""}
-                onChange={(e) => onPatch({ ownerId: e.target.value || null })}
-                aria-label="Whose is it"
-              >
-                <option value="">For me</option>
-                {reps.map((r) => (
-                  <option key={r.membershipId} value={r.membershipId}>
-                    For {r.name}
-                  </option>
-                ))}
-              </select>
+              <Row label="Whose">
+                <ChipSelect
+                  label="Whose is it"
+                  value={c.ownerId ?? ""}
+                  options={reps.map((x) => ({ id: x.membershipId, label: x.name }))}
+                  allLabel="Mine"
+                  onChange={(id) => onPatch({ ownerId: id || null })}
+                />
+              </Row>
             )}
           </div>
           {withButton ? (
