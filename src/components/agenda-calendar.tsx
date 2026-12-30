@@ -38,6 +38,7 @@ import { initialsOf } from "@/lib/format";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckIcon } from "@/components/icons";
+import { CancelEvent } from "@/components/cancel-event";
 import { useOffline } from "@/components/offline-provider";
 import { isAdmin } from "@/lib/domain/roles";
 import { humanize } from "@/lib/domain/enums";
@@ -117,6 +118,7 @@ export function AgendaCalendar({
   owner,
   extra,
   onPick,
+  onCancelled,
 }: {
   /** Increment to force a reload — the parent bumps it when a visit lands. */
   bump: number;
@@ -131,6 +133,8 @@ export function AgendaCalendar({
   extra?: React.ReactNode;
   /** Told which day is open under the grid, or null. */
   onPick?: (day: string | null) => void;
+  /** Told which event was cancelled here. */
+  onCancelled?: (id: string) => void;
 }) {
   const [view, setView] = useState<AgendaView>(defaultView);
   const [anchor, setAnchor] = useState(() => {
@@ -653,14 +657,23 @@ export function AgendaCalendar({
                   {r.completed_at ? (
                     <span className="tag tag-accent shrink-0">done</span>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => void markDone(r)}
-                      className="btn-quiet flex shrink-0 items-center gap-1.5"
-                    >
-                      <CheckIcon size={14} />
-                      Done
-                    </button>
+                    <span className="row-acts">
+                      <button
+                        type="button"
+                        onClick={() => void markDone(r)}
+                        className="btn-quiet flex shrink-0 items-center gap-1.5"
+                      >
+                        <CheckIcon size={14} />
+                        Done
+                      </button>
+                      <CancelEvent
+                        event={r}
+                        onCancelled={() => {
+                          setRows((prev) => prev.filter((x) => x.id !== r.id));
+                          onCancelled?.(r.id);
+                        }}
+                      />
+                    </span>
                   )}
                 </li>
               ))}

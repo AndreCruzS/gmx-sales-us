@@ -91,7 +91,9 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
       done: made !== null || !!coming?.objective,
       fact: [f.visitFact, f.reason].filter(Boolean).join(" · ") || null,
       late: f.visitLate,
-      doing: [{ by: "form", act: { label: "Plan a visit", visit: null } }],
+      doing: coming
+        ? [{ by: "form", act: { label: "Plan another", visit: null } }, { by: "cancel", event: coming }]
+        : [{ by: "form", act: { label: "Plan a visit", visit: null } }],
     }),
     step("visit_sold", "Ask what sold, what didn't and to whom", made ? "It is kept in the dealer's history." : "Ask it at the visit.", {
       done: sold !== null,

@@ -11483,6 +11483,7 @@ export type Database = {
         Returns: undefined
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
+      cancel_event: { Args: { p_id: string }; Returns: undefined }
       dealer_file_coverage: {
         Args: never
         Returns: { distributor_id: string; last_period: string }[]

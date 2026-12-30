@@ -18,7 +18,7 @@ export function developOf(r: ChecklistReads, now: Date): Column[] {
       done: coming !== null || made !== null,
       fact: f.visitFact,
       late: f.visitLate,
-      doing: [plan],
+      doing: coming ? [{ by: "form", act: { label: "Plan another", visit: null } }, { by: "cancel", event: coming }] : [plan],
     }),
     step("visit_reason", "Write the reason for the visit", "It is part of the plan: why you are going, and what you will do there.", {
       done: made !== null || !!coming?.objective,

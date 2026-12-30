@@ -255,7 +255,7 @@ export function DealerView({
     const own = new Set(opening?.items.flatMap((i) => (i.task ? [i.task.id] : [])) ?? []);
     return actions
       .filter((a) => a.created_via !== "opening" && !own.has(a.id))
-      .map((a) => ({ id: a.id, action: a.action, due_date: a.due_date, due_time: a.due_time ?? null, account_id: id, completed_at: null, owner_id: null }))
+      .map((a) => ({ id: a.id, action: a.action, due_date: a.due_date, due_time: a.due_time ?? null, account_id: id, completed_at: null, owner_id: null, kind: a.kind ?? null }))
       .sort((a, b) => `${a.due_date} ${a.due_time ?? "99"}`.localeCompare(`${b.due_date} ${b.due_time ?? "99"}`));
   }, [actions, opening, id]);
 
@@ -412,6 +412,7 @@ export function DealerView({
               booked={booked}
               today={today}
               onAct={act}
+              onCancelled={refresh}
               onChecks={connecting && opening && !checks ? () => setChecks(true) : undefined}
             />
           )}

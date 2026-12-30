@@ -205,6 +205,7 @@ export default function AccountPage() {
             due_time: i.due_time ?? null,
             created_via: i.created_via ?? null,
             objective: i.objective,
+            kind: i.kind,
             opportunity_id: i.opportunity_id,
           })),
       );
@@ -255,7 +256,7 @@ export default function AccountPage() {
           .limit((acc as Account).account_type === "DEALER" ? 200 : 10),
         supabase
           .from("next_actions")
-          .select("id, action, due_date, due_time, objective, opportunity_id, created_via")
+          .select("id, action, due_date, due_time, objective, kind, opportunity_id, created_via")
           .eq("account_id", id)
           .is("completed_at", null)
           .order("due_date"),
@@ -478,7 +479,7 @@ export default function AccountPage() {
         onBooked={(b) =>
           setActions((list) => [
             ...list,
-            { id: b.id, action: b.action, due_date: b.due_date, due_time: b.due_time ?? null, objective: null, opportunity_id: null },
+            { id: b.id, action: b.action, due_date: b.due_date, due_time: b.due_time ?? null, objective: null, kind: b.kind ?? null, opportunity_id: null },
           ])
         }
         mayRemove={mayRemove}

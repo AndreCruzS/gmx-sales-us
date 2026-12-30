@@ -19,6 +19,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useOffline } from "@/components/offline-provider";
 import { AgendaCalendar } from "@/components/agenda-calendar";
 import { AgendaTabs } from "@/components/agenda-tabs";
+import { CancelEvent } from "@/components/cancel-event";
 import { AttentionWidgets } from "@/components/attention-widgets";
 import { PlanVisit } from "@/components/plan-visit";
 import { RepsMenu } from "@/components/reps-menu";
@@ -307,6 +308,11 @@ function VisitsPageInner() {
     }
   }
 
+  function cancelled(id: string) {
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    setCalBump((n) => n + 1);
+  }
+
   /** Whoever was sent here only for the form goes back where they came from:
    *  always from an account's own "Plan a visit"; from the add menu when the
    *  form is closed, while a visit planned stays to be seen on the agenda. */
@@ -458,7 +464,7 @@ function VisitsPageInner() {
         )}
       </section>
 
-      {profile && showCalendar && <AgendaCalendar bump={calBump} onError={setError} onPick={setOpenDay} />}
+      {profile && showCalendar && <AgendaCalendar bump={calBump} onError={setError} onPick={setOpenDay} onCancelled={(id) => setItems((prev) => prev.filter((i) => i.id !== id))} />}
 
       {/* The week nobody planned, beside the month it is about. Moved from
           the sales Overview (Bianca, 2026-09-08). */}
@@ -557,13 +563,16 @@ function VisitsPageInner() {
                       )}
                     </span>
                   )}
-                  <button
-                    onClick={() => markDone(i)}
-                    className="btn-quiet flex shrink-0 items-center gap-1.5"
-                  >
-                    <CheckIcon size={14} />
-                    Done
-                  </button>
+                  <span className="row-acts">
+                    <button
+                      onClick={() => markDone(i)}
+                      className="btn-quiet flex shrink-0 items-center gap-1.5"
+                    >
+                      <CheckIcon size={14} />
+                      Done
+                    </button>
+                    <CancelEvent event={i} onCancelled={() => cancelled(i.id)} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -602,13 +611,16 @@ function VisitsPageInner() {
                     {i.accountName && <span className="t-sub">{i.accountName}</span>}
                   </span>
                 </span>
-                <button
-                  onClick={() => markDone(i)}
-                  className="btn-quiet flex shrink-0 items-center gap-1.5"
-                >
-                  <CheckIcon size={14} />
-                  Done
-                </button>
+                <span className="row-acts">
+                  <button
+                    onClick={() => markDone(i)}
+                    className="btn-quiet flex shrink-0 items-center gap-1.5"
+                  >
+                    <CheckIcon size={14} />
+                    Done
+                  </button>
+                  <CancelEvent event={i} onCancelled={() => cancelled(i.id)} />
+                </span>
               </li>
             ))}
           </ul>
