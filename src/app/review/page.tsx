@@ -42,14 +42,16 @@ import {
 } from "@/lib/offline";
 import { isAdmin } from "@/lib/domain/roles";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { toConfirm } from "@/lib/voice/say";
 import { useAlreadyHere } from "@/lib/ui/use-already-here";
 
 /** "Visit · Buffalo Lumber Co", or "To book · 2" when nothing happened yet. */
 function captureHead(c: CaptureRow, accounts: CachedAccount[]): string {
   const d = c.ai_draft;
   if (d && d.has_visit === false) {
-    const n = d.commands?.length ?? 0;
-    return n > 0 ? `To book · ${n}` : "Note";
+    const n = toConfirm(d);
+    if (n === 0) return "Note";
+    return n === (d.commands?.length ?? 0) ? `To book · ${n}` : `To confirm · ${n}`;
   }
   const id = c.account_id ?? d?.account_id ?? null;
   const name = id ? accounts.find((a) => a.id === id)?.name : undefined;

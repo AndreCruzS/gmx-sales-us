@@ -37,6 +37,19 @@ import {
 import { defaultDeadline, isTask, localIsoDate, storedPriority } from "@/lib/domain/deadline";
 import { givesWorkToOthers } from "@/lib/domain/roles";
 import { ChipSelect } from "@/components/chip-select";
+import {
+  OrderCard,
+  StepsCard,
+  orderPayload,
+  orderProblem,
+  ordersState,
+  saveSteps,
+  stepsProblem,
+  stepsState,
+  type OrderCardState,
+  type StepsCardState,
+} from "@/components/say/dealer-cards";
+import { sameName, stepNames } from "@/lib/voice/dealer-said";
 import { ImportanceDeadline } from "@/components/importance-deadline";
 
 /** The statuses a new item can start in. */
@@ -120,6 +133,16 @@ export function DebriefSheet({
   const [bookings, setBookings] = useState<BookingCardState[]>(() =>
     (draft.commands ?? []).map((cmd, i) => ({ ...cmd, key: `${capture.id}-${i}`, done: false, include: true })),
   );
+  // The Connect steps and the orders said along with it (2026-12-30).
+  const [steps, setSteps] = useState<StepsCardState[]>(() => stepsState(draft.steps ?? [], capture.id));
+  const [orders, setOrders] = useState<OrderCardState[]>(() => ordersState(draft.orders ?? [], capture.id));
+  const named = (type: string) =>
+    accounts
+      .filter((a) => a.account_type === type)
+      .map((a) => ({ id: a.id, name: displayAccountName(a.name) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  const dealers = named("DEALER");
+  const houses = named("DISTRIBUTOR");
   const choices = accounts.map((a) => ({ id: a.id, name: displayAccountName(a.name) }));
   const patchBooking = (key: string, p: Partial<BookingCardState>) =>
     setBookings((list) => list.map((b) => (b.key === key ? { ...b, ...p } : b)));
@@ -237,6 +260,9 @@ export function DebriefSheet({
       stale = true;
     };
   }, [accountId]);
+  // Named by a step that is kept: that step makes the contact.
+  const inSteps = (name: string) =>
+    steps.some((c) => c.include && c.accountId === accountId && c.steps.some((s) => s.on && stepNames(s.step) && sameName(s.name, name)));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -255,8 +281,27 @@ export function DebriefSheet({
         return;
       }
     }
+    const toMark = steps.filter((s) => s.include && !s.done);
+    const toOrder = orders.filter((o) => o.include && !o.done);
+    const wrong = toMark.map(stepsProblem).find(Boolean) ?? toOrder.map((o) => orderProblem(o, today)).find(Boolean);
+    if (wrong) {
+      setError(wrong);
+      return;
+    }
     setBusy(true);
     setError(null);
+    // The steps first: they alone can be refused, and marking them twice is
+    // harmless, so a refusal leaves the rest of the form unsaved and whole.
+    try {
+      for (const s of toMark) {
+        await saveSteps(s, profile.role);
+        setSteps((l) => l.map((x) => (x.key === s.key ? { ...x, done: true } : x)));
+      }
+    } catch (e) {
+      setBusy(false);
+      setError(`${e instanceof Error ? e.message : "The steps were not marked"} Nothing else was saved: untick the steps to save the rest.`);
+      return;
+    }
     // A PK's follow-ups all take the PK path below (priority, status,
     // checklist, note), typed ones included; the routine fan-out skips them.
     const pk = visit && activityType === "PK_TRAINING";
@@ -461,7 +506,7 @@ export function DebriefSheet({
       // a real contact on the chosen account, riding the same fan-out and the
       // same compensation. Idempotent by client-minted id like every create.
       for (const p of visit ? people : []) {
-        if (!p.confirmed || !p.name.trim()) continue;
+        if (!p.confirmed || !p.name.trim() || inSteps(p.name)) continue;
         const contactId = crypto.randomUUID();
         enqueuedSeqs.push(
           await layer.sync.enqueue({
@@ -548,6 +593,20 @@ export function DebriefSheet({
             op: op.op,
             payload: op.payload,
             baseVersion: op.baseVersion,
+            blobRef: null,
+          }),
+        );
+      }
+
+      for (const o of toOrder) {
+        const payload = orderPayload(o, crypto.randomUUID(), profile.orgId);
+        enqueuedSeqs.push(
+          await layer.sync.enqueue({
+            clientId: payload.id,
+            entityType: "dealer_order",
+            op: "create",
+            payload,
+            baseVersion: null,
             blobRef: null,
           }),
         );
@@ -646,7 +705,7 @@ export function DebriefSheet({
         style={{ background: "var(--surface-page)" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="t-title text-base">{visit ? "Check & save" : "Check & book"}</h2>
+        <h2 className="t-title text-base">{visit || steps.length + orders.length > 0 ? "Check & save" : "Check & book"}</h2>
         {visit && <p className="t-sub mt-1">{draft.summary}</p>}
 
         {capture.transcript && (
@@ -772,12 +831,12 @@ export function DebriefSheet({
             </div>
           )}
 
-          {people.length > 0 && (
+          {people.some((p) => !inSteps(p.name)) && (
             <div className="flex flex-col gap-2">
               <span className="t-hint">
                 People in this note — save them as contacts
               </span>
-              {people.map((p, i) => (
+              {people.map((p, i) => inSteps(p.name) ? null : (
                 <label key={`${p.name}-${i}`} className="flex items-start gap-2">
                   <input
                     type="checkbox"
@@ -957,6 +1016,28 @@ export function DebriefSheet({
           </>
           )}
 
+          {steps.map((c) => (
+            <StepsCard
+              key={c.key}
+              card={c}
+              dealers={dealers}
+              mode="include"
+              rep={profile?.role === "rep"}
+              onPatch={(p) => setSteps((l) => l.map((x) => (x.key === c.key ? { ...x, ...p } : x)))}
+            />
+          ))}
+          {orders.map((o) => (
+            <OrderCard
+              key={o.key}
+              card={o}
+              dealers={dealers}
+              houses={houses}
+              today={today}
+              mode="include"
+              onPatch={(p) => setOrders((l) => l.map((x) => (x.key === o.key ? { ...x, ...p } : x)))}
+            />
+          ))}
+
           {bookings.length > 0 && (
             <div className="flex flex-col gap-2">
               {visit && <span className="t-hint">Also to book</span>}
@@ -997,7 +1078,7 @@ export function DebriefSheet({
               className="btn-primary flex-1"
               style={{ maxWidth: "none" }}
             >
-              {visit ? "Save it" : "Book them"}
+              {busy ? "Saving…" : visit || steps.length + orders.length > 0 ? "Save it" : "Book them"}
             </button>
             <button onClick={discard} className="btn-secondary" type="button">
               Throw away

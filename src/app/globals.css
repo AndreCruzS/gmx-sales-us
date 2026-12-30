@@ -8010,11 +8010,63 @@ textarea.pkd-select {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding-block: 4px;
+  padding-block: 6px;
 }
 /* The word starts where the boxes under it do; the chip keeps its target. */
 .say-field-value .chipsel {
   margin-left: -14px;
+}
+/* The steps and the order Say it reads (components/say/dealer-cards.tsx). */
+.say-kind {
+  display: flex;
+  margin-left: -14px;
+}
+.say-marked {
+  display: flex;
+  gap: 8px;
+}
+.say-marked > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.say-steps > li {
+  padding-block: 4px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.say-steps > li > label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 10px;
+  cursor: pointer;
+}
+.say-steps input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--graphite);
+}
+.say-steps label .t-hint {
+  display: block;
+}
+.say-who {
+  display: grid;
+  gap: 8px;
+  padding-left: 32px;
+}
+.say-who .chipsel {
+  margin-left: -14px;
+}
+.say-who-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.say-who-new .field {
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 0;
 }
 .say-field-value .field {
   flex: 1 1 130px;

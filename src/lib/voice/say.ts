@@ -19,6 +19,15 @@ import {
   type CommandTeammate,
 } from "./command";
 import {
+  dealerRules,
+  orderSaidSchema,
+  sanitizeOrders,
+  sanitizeSteps,
+  stepSaidSchema,
+  type OrderSaid,
+  type StepsSaid,
+} from "./dealer-said";
+import {
   debriefDraftSchema,
   extractionPrompt,
   sanitizeDraft,
@@ -40,6 +49,8 @@ export const sayDraftSchema = debriefDraftSchema.extend({
       "things to BOOK: a visit to make, a call or meeting WITH a time of day, a quote to draft; " +
         "and, when has_visit is false, every to-do as well. Empty when none.",
     ),
+  steps: z.array(stepSaidSchema).max(8).default([]).describe("Connect steps the rep says are DONE. Empty when none."),
+  orders: z.array(orderSaidSchema).max(3).default([]).describe("orders a dealer already PLACED. Empty when none."),
 });
 export type SayDraftRaw = z.input<typeof sayDraftSchema>;
 
@@ -53,6 +64,10 @@ export type SayDraftRaw = z.input<typeof sayDraftSchema>;
 export type SayStoredDraft = DebriefDraft & {
   has_visit?: boolean;
   commands?: Command[];
+  /** Connect steps said to be done, one entry per dealer (2026-12-30). */
+  steps?: StepsSaid[];
+  /** Orders a dealer placed. */
+  orders?: OrderSaid[];
   reps?: CommandRep[];
   team?: CommandTeammate[];
 };
@@ -60,6 +75,11 @@ export type SayStoredDraft = DebriefDraft & {
 /** A draft stored before one-mic is a visit. */
 export function hasVisit(d: Pick<SayStoredDraft, "has_visit">): boolean {
   return d.has_visit !== false;
+}
+
+/** How many cards a reading asks to confirm, the visit aside. */
+export function toConfirm(d: Pick<SayStoredDraft, "commands" | "steps" | "orders">): number {
+  return (d.commands?.length ?? 0) + (d.steps?.length ?? 0) + (d.orders?.length ?? 0);
 }
 
 export function sayPrompt(opts: {
@@ -70,6 +90,9 @@ export function sayPrompt(opts: {
   accounts: readonly CommandAccount[];
   reps: readonly CommandRep[];
   team: readonly CommandTeammate[];
+  distributors?: readonly { id: string; name: string }[];
+  /** The account it was said on, when the panel was opened over one. */
+  about?: CommandAccount | null;
 }): string {
   const debrief = extractionPrompt(
     opts.capturedAtIso,
@@ -89,6 +112,12 @@ export function sayPrompt(opts: {
 - bookings are everything to BOOK: a visit to make, a call or a meeting with a time of day, a quote to draft — whether or not it came out of the visit — and, when has_visit is false, every to-do too. Never put the same thing in both lists.
 - bookings use the account ids from the same accounts list.`,
     `BOOKINGS:\n${bookingRules(opts.today, opts.reps, opts.team).join("\n")}`,
+    dealerRules(opts.today, opts.distributors ?? []),
+    ...(opts.about
+      ? [
+          `THE PAGE IT WAS SAID ON: ${opts.about.id} — ${opts.about.name}. "They", "them" or no name at all means this business: use its id. When another business is named, it is about that one.`,
+        ]
+      : []),
   ].join("\n\n");
 }
 
@@ -134,9 +163,14 @@ export function sanitizeSayDraft(
     reps: readonly CommandRep[];
     team: readonly CommandTeammate[];
     speakerId: string;
+    distributors?: readonly { id: string }[];
+    /** The account it was said on. */
+    aboutId?: string | null;
+    /** The day it was said, YYYY-MM-DD. */
+    today?: string;
   },
 ): SayStoredDraft {
-  const { has_visit, bookings, ...debrief } = raw;
+  const { has_visit, bookings, steps, orders, ...debrief } = raw;
   const draft = sanitizeDraft(
     debrief,
     ctx.openItemIds,
@@ -176,12 +210,22 @@ export function sanitizeSayDraft(
       subtasks: [],
       note: null,
     }));
+  const dealerIds = new Set(ctx.accounts.filter((a) => (a.account_type ?? "DEALER") === "DEALER").map((a) => a.id));
+  const about = ctx.aboutId ?? (has_visit ? (draft.account_id ?? null) : null);
+  const shown = {
+    dealerIds,
+    distributorIds: new Set((ctx.distributors ?? []).map((d) => d.id)),
+    about: about && dealerIds.has(about) ? about : null,
+    today: ctx.today ?? new Date().toISOString().slice(0, 10),
+  };
   return {
     ...draft,
     // Nothing happened yet: no follow-ups of a visit that does not exist.
     next_actions: has_visit ? [...visitActions, ...moved] : [],
     has_visit,
     commands: kept,
+    steps: sanitizeSteps(steps ?? [], shown, draft.contacts ?? []),
+    orders: sanitizeOrders(orders ?? [], shown),
     reps: [...ctx.reps],
     team: [...ctx.team],
   };

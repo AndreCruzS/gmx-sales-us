@@ -46,14 +46,20 @@ export async function setItem(supabase: SupabaseClient, itemId: string, done: bo
 
 /** Somebody already at the dealer, or a person to add. */
 export type PersonInput =
-  | { contactId: string }
+  | { contactId: string; jobTitle?: string; email?: string; phone?: string }
   | { contactId?: undefined; name: string; jobTitle?: string; email?: string; phone?: string };
 
 /** Name the person a step asks for: the contact is made or marked and the step is ticked. */
 export async function nameContact(supabase: SupabaseClient, itemId: string, person: PersonInput): Promise<void> {
   const args =
     person.contactId !== undefined
-      ? { p_item_id: itemId, p_contact_id: person.contactId }
+      ? {
+          p_item_id: itemId,
+          p_contact_id: person.contactId,
+          ...(person.jobTitle ? { p_job_title: person.jobTitle } : {}),
+          ...(person.email ? { p_email: person.email } : {}),
+          ...(person.phone ? { p_phone: person.phone } : {}),
+        }
       : {
           p_item_id: itemId,
           p_name: person.name,
