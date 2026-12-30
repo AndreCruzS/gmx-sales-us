@@ -90,6 +90,8 @@ export type Doing =
   /** The product they do not buy yet; it starts the column again. */
   | { by: "product"; label: string }
   | { by: "mark"; label: string; key: MarkKey }
+  /** What is on the agenda is deleted. */
+  | { by: "cancel"; event: DevAction }
   | { by: "photo"; label: string }
   /** `chased`: a follow-up on it is still booked, so putting it on hold needs no day. */
   | { by: "result"; label: string; quote: DevQuote; chased: boolean };
@@ -174,7 +176,7 @@ export function facts(r: ChecklistReads, now: Date) {
   const when = (a: Booked) => whenLabel({ action: a.action, date: a.due_date, time: a.due_time ?? null }, today);
 
   // The visit the column is about: the one to come, or the last one made.
-  const coming = bookedVisit(open, today);
+  const coming = (bookedVisit(open, today) as DevAction | null) ?? null;
   const last = events.find((e) => VISITS.has(e.activity_type)) ?? null;
   const made = !coming && last && daysSince(last.occurred_at, now) <= VISIT_HOLDS ? last : null;
   const visitIds = new Set(events.filter((e) => VISITS.has(e.activity_type)).map((e) => e.id));

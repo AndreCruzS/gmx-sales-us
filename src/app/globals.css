@@ -8086,6 +8086,44 @@ textarea.pkd-select {
   }
 }
 
+/* Asked under what is being cancelled, the whole width of it. */
+.row:has(.cancel-ask) {
+  flex-wrap: wrap;
+}
+.row-acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.row-acts:has(.cancel-ask) {
+  flex: 1 1 100%;
+}
+/* On a phone the name keeps its line, and what can be done goes under it. */
+@media (max-width: 639px) {
+  .row:has(> .row-acts) {
+    flex-wrap: wrap;
+  }
+  .row:has(> .row-acts) > .row-body {
+    flex: 1 1 calc(100% - 72px);
+  }
+  .row-acts {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+}
+.cancel-ask {
+  flex: 1 1 100%;
+  padding-block: 4px 8px;
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+.cancel-ask > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
 /* TIMED COMMITMENTS (2026-11-04): the clock and, for a call or a meeting,
    its kind, at the head of the row's second line; the plan form's day and
    time share a line. */

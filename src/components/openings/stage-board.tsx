@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { CancelEvent, mayCancel } from "@/components/cancel-event";
 import { ChevronDownIcon } from "@/components/icons";
 import { useOffline } from "@/components/offline-provider";
 import { localIsoDate } from "@/lib/domain/deadline";
@@ -31,6 +32,8 @@ export interface Hands {
   mark: (d: Extract<Doing, { by: "mark" }>) => Promise<string | null>;
   unmark: (id: string) => Promise<string | null>;
   photo: (file: File) => Promise<string | null>;
+  /** An event was cancelled: it is read again. */
+  cancelled: () => void;
   note: (d: Extract<Doing, { by: "note" }>, words: string) => Promise<string | null>;
   product: (name: string) => Promise<string | null>;
   extra: (lf: string, what: string, day: string) => Promise<string | null>;
@@ -133,6 +136,7 @@ export function StageBoard({
   const supabase = getSupabaseBrowserClient();
   const hands: Hands = {
     act: onAct,
+    cancelled: changed,
     mark: (d) => attempt(() => addMark(supabase, { orgId: profile!.orgId, accountId: id, key: d.key })),
     unmark: (markId) => attempt(() => removeMark(supabase, markId)),
     photo: (file) =>
@@ -344,7 +348,9 @@ function StepCard({
   s.doing.forEach((d, i) => {
     const look = `${i === 0 ? "btn-primary" : "btn-secondary"} act-btn`;
     if (d.by === "contact") contact = d;
-    else if (d.by === "note") forms.push(<NoteForm key={i} ask={d.ask} busy={busy} onSave={(t) => hands && void run(hands.note(d, t))} />);
+    else if (d.by === "cancel") {
+      if (hands) forms.push(<CancelEvent key={d.event.id} event={d.event} onCancelled={hands.cancelled} />);
+    } else if (d.by === "note") forms.push(<NoteForm key={i} ask={d.ask} busy={busy} onSave={(t) => hands && void run(hands.note(d, t))} />);
     else if (d.by === "product") forms.push(<ProductForm key={i} label={d.label} busy={busy} onSave={(n) => hands && void run(hands.product(n))} />);
     else if (d.by === "extra") forms.push(<ExtraForm key={i} busy={busy} onSave={(...a) => hands && void run(hands.extra(...a))} />);
     else if (d.by === "say") {
@@ -436,6 +442,7 @@ function StepCard({
                         )}
                       </span>
                     </label>
+                    {hands && !disabled && !a.completed_at && a.kind !== null && a.kind !== undefined && mayCancel(a) && <CancelEvent event={a} onCancelled={hands.cancelled} />}
                   </li>
                 );
               })}

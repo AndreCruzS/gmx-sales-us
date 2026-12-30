@@ -215,6 +215,7 @@ export function DealerRow({
                 booked={reading === dealer.stage ? dealer.booked : []}
                 today={today}
                 onAct={onAct}
+                onCancelled={onRecorded}
               />
             )}
             <div className="drow-actions">

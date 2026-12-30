@@ -67,6 +67,7 @@ export interface NextAction {
   due_date: string;
   due_time?: string | null;
   objective: string | null;
+  kind?: string | null;
   // Needed to derive hasOpenAction (Rule 3, Task 6) for the stage sheet —
   // null for actions not tied to a deal.
   opportunity_id: string | null;

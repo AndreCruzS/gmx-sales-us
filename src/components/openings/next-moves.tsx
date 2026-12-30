@@ -6,6 +6,7 @@
 // a carousel: swiped, or moved with the two arrows.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CancelEvent, mayCancel } from "@/components/cancel-event";
 import { CheckIcon, ChevronRightIcon } from "@/components/icons";
 import { inOrder, type Move } from "@/lib/openings/next-moves";
 import { whenLabel, type Booked } from "@/lib/openings/next-up";
@@ -18,6 +19,7 @@ export function NextMoves({
   today,
   onAct,
   onChecks,
+  onCancelled,
 }: {
   /** The stage being read, by its name; null while it is not known. */
   stage: string | null;
@@ -27,6 +29,8 @@ export function NextMoves({
   onAct: (act: PlayAct) => void;
   /** Opens the first 8 checks, where a Connect card is done. Absent when they are in sight. */
   onChecks?: () => void;
+  /** A booked visit, call or meeting was cancelled. Absent, none can be. */
+  onCancelled?: () => void;
 }) {
   const strip = useRef<HTMLUListElement>(null);
   // Which way there is more to see; none when all of it fits.
@@ -89,6 +93,7 @@ export function NextMoves({
               ) : (
                 c.fact && <span className="move-fact">{c.fact}</span>
               )}
+              {c.booked && c.booked.kind && mayCancel(c.booked) && onCancelled && <CancelEvent event={{ id: c.booked.id, kind: c.booked.kind }} onCancelled={onCancelled} />}
               {c.act && (
                 <button type="button" className={`${c.now ? "btn-primary" : "btn-secondary"} act-btn`} onClick={() => onAct(c.act!)}>
                   {c.act.label}
