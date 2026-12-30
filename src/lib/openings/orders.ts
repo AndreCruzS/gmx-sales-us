@@ -56,6 +56,8 @@ export interface OrderBook {
   in6: number;
   in12: number;
   lf6: number;
+  /** Linear feet in those 12 months. */
+  lf12: number;
   /** YYYY-MM-DD of the last order; the month's end when only the month is known. */
   last: string | null;
   lastMonthOnly: boolean;
@@ -70,7 +72,7 @@ export interface OrderBook {
 }
 
 export const NO_ORDERS: OrderBook = {
-  in6: 0, in12: 0, lf6: 0, last: null, lastMonthOnly: false, quiet: null, habit: false, check: null, atRisk: false, alarm: null,
+  in6: 0, in12: 0, lf6: 0, lf12: 0, last: null, lastMonthOnly: false, quiet: null, habit: false, check: null, atRisk: false, alarm: null,
 };
 
 export const HABIT_ORDERS = 3;
@@ -148,9 +150,14 @@ export function readOrders({
     const v = lfOf.get(m) ?? { file: 0, written: 0 };
     lfOf.set(m, { ...v, written: v.written + Number(o.lf ?? 0) });
   }
-  let lf6 = 0;
   // The same order can be in both: the larger of the two is that month's.
-  for (const [m, v] of lfOf) if (monthEnd(`${m}-01`) > since6 && (v.written > 0 || `${m}-01` > since6)) lf6 += Math.max(v.file, v.written);
+  const lfSince = (since: string) =>
+    Math.round(
+      [...lfOf].reduce(
+        (n, [m, v]) => (monthEnd(`${m}-01`) > since && (v.written > 0 || `${m}-01` > since) ? n + Math.max(v.file, v.written) : n),
+        0,
+      ),
+    );
 
   const atRisk = standing?.outcome === "NOT_MOVING";
   // Selling through, with the next order expected: it keeps its place meanwhile.
@@ -168,7 +175,8 @@ export function readOrders({
   return {
     in6: events.filter((e) => e.from > since6).length,
     in12: events.filter((e) => e.from > since12).length,
-    lf6: Math.round(lf6),
+    lf6: lfSince(since6),
+    lf12: lfSince(since12),
     last: last.to,
     lastMonthOnly: last.from !== last.to,
     quiet,

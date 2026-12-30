@@ -20,8 +20,13 @@ function must<T>({ data, error }: Result<T>): T {
 /** One rep's cards (a rep always reads his own), or the openings with no rep yet. */
 export async function fetchBoard(
   supabase: SupabaseClient,
-  { ownerId, unassigned }: { ownerId?: string; unassigned?: boolean } = {},
+  { ownerId, unassigned, accountId }: { ownerId?: string; unassigned?: boolean; accountId?: string } = {},
 ): Promise<BoardDealer[]> {
+  if (accountId) {
+    // One dealer's cards, whoever has them; none when they were never started.
+    const card = must(await supabase.rpc("opening_for_account", { p_account_id: accountId })) as BoardDealer | null;
+    return card ? [card] : [];
+  }
   const args: { p_owner_id?: string; p_unassigned?: boolean } = {};
   if (ownerId) args.p_owner_id = ownerId;
   if (unassigned) args.p_unassigned = true;

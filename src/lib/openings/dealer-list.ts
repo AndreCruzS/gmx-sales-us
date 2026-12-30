@@ -135,6 +135,8 @@ export interface DealerReads {
   checks?: ReadonlyMap<string, readonly StockCheck[]>;
   /** YYYY-MM-01, the last month each house's file named its dealers. */
   coverage?: ReadonlyMap<string, string>;
+  /** Accounts with yards of their own, when `accounts` alone cannot say it (one dealer read). */
+  groups?: ReadonlySet<string>;
   /** YYYY-MM-DD, the reader's day. */
   today?: string;
 }
@@ -143,7 +145,7 @@ export interface DealerReads {
 export async function fetchDealerReads(supabase: SupabaseClient, today: string, accountId?: string): Promise<DealerReads> {
   const [year, month] = today.split("-").map(Number);
   const first = (by: number) => new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 10);
-  const [accounts, sold, seen, kept, orders, looks, cover] = await Promise.all([
+  const [accounts, sold, seen, kept, orders, looks, cover, yards] = await Promise.all([
     fetchAllPages<AccountRow>((from, to) => {
       const q = supabase
         .from("accounts")
@@ -193,6 +195,7 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
       return (accountId ? q.eq("account_id", accountId) : q).order("checked_on").order("id").range(from, to);
     }),
     supabase.rpc("dealer_file_coverage"),
+    accountId ? supabase.from("accounts").select("id").eq("parent_account_id", accountId).limit(1) : null,
   ]);
   if (cover.error) throw new Error(cover.error.message);
   const lastDone = new Map<string, string>();
@@ -207,6 +210,7 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
     recorded: groupBy(orders),
     checks: groupBy(looks),
     coverage: new Map(((cover.data ?? []) as { distributor_id: string; last_period: string }[]).map((c) => [c.distributor_id, c.last_period] as const)),
+    groups: accountId && yards?.data?.length ? new Set([accountId]) : undefined,
     today,
   };
 }
@@ -228,7 +232,7 @@ function newest(...at: (string | null | undefined)[]): string | null {
  * they have. With null, every dealer that was read, whoever has it.
  */
 export function dealerRows(
-  { accounts, purchases, lastSeen, lastDone, recorded, checks, coverage, today }: DealerReads,
+  { accounts, purchases, lastSeen, lastDone, recorded, checks, coverage, groups: known, today }: DealerReads,
   own: { openings: readonly BoardDealer[]; quotes: readonly QuoteRef[]; agenda: readonly Booked[] },
   who: string | null,
   now: Date,
@@ -259,7 +263,7 @@ export function dealerRows(
     }),
   );
   // A banner with yards of its own is a group.
-  const groups = new Set(accounts.flatMap((a) => (a.parent_account_id ? [a.parent_account_id] : [])));
+  const groups = new Set([...(known ?? []), ...accounts.flatMap((a) => (a.parent_account_id ? [a.parent_account_id] : []))]);
   const staged = stageDealers(mine, own.openings, count, purchases, books);
   const booked = bookedByAccount(own.agenda, who ?? "", staged);
   const byId = new Map(accounts.map((a) => [a.id, a] as const));
