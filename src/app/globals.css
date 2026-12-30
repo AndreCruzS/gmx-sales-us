@@ -13520,46 +13520,9 @@ textarea.pkd-select {
 .drow-parts {
   margin-bottom: -4px;
 }
-.plays {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 .plays-goal {
   font-size: var(--text-base);
   color: var(--ink);
-}
-.plays-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
-  gap: 0 24px;
-}
-.play {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-block: 14px 8px;
-  border-top: 2px solid var(--sand);
-}
-.play[data-due] {
-  border-top-color: var(--graphite);
-}
-.play-title {
-  font-size: var(--text-title);
-  font-weight: 700;
-  color: var(--ink);
-}
-.play-fact {
-  font-size: var(--text-base);
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--ink);
-}
-.play-what {
-  flex: 1;
-  font-size: var(--text-md);
-  line-height: 1.45;
-  color: var(--muted);
 }
 /* What can be pressed looks pressed: the app's own graphite pill, kept small so
    five in a row stay quiet (Andre, 2026-12-29). The thumb still gets 44px: the
@@ -13593,6 +13556,129 @@ textarea.pkd-select {
     width: 760px;
   }
 }
+/* ── DEVELOP, as a checklist (2026-12-30) ───────────────────────────────────
+   Five columns, a card for each step; one under the other where five do not
+   fit. What is done steps back: the cards still to do are the white ones. */
+.dev {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dev-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  align-items: start;
+  gap: 24px 14px;
+}
+.dev-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.dev-col > ul {
+  display: grid;
+  gap: 8px;
+}
+.dev-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-top: 10px;
+  border-top: 2px solid var(--graphite);
+}
+.dev-head h3 {
+  font-size: var(--text-title);
+  font-weight: 700;
+}
+.dev-head p {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: var(--text-md);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dev-step {
+  padding-inline: 12px;
+  border: 1px solid var(--sand);
+  border-radius: var(--r-tag);
+  background: var(--paper);
+}
+.dev-step[data-done] {
+  background: var(--wash);
+}
+.dev-step[data-open] {
+  border-color: var(--graphite);
+}
+.dev-step .op-check {
+  gap: 10px;
+  border-top: 0;
+}
+.dev-step .op-check-label {
+  line-height: 1.35;
+}
+.dev-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+.dev-panel > .t-action {
+  align-self: flex-start;
+}
+.dev-what {
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--graphite);
+}
+.dev-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.dev-promised > li {
+  border-top: 1px solid var(--rule);
+}
+.dev-promised label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding-block: 10px;
+  font-size: var(--text-base);
+}
+.dev-promised input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--graphite);
+}
+.dev-promised .drow-when {
+  display: block;
+}
+.dev-photo img {
+  width: 100%;
+  max-height: 220px;
+  border-radius: var(--r-tag);
+  object-fit: cover;
+}
+.dev-form,
+.dev-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dev-form {
+  gap: 12px;
+}
+.dev-form label > span {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
 /* ── PLAN A VISIT, in the side panel (2026-12-29) ─────────────────────────── */
 .visit-form {
   display: flex;

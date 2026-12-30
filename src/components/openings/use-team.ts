@@ -26,7 +26,7 @@ export function useTeam(enabled: boolean): { team: TeamReads | null; failed: boo
       fetchAllPages<Booked>((from, to) =>
         supabase
           .from("next_actions")
-          .select("id, action, due_date, due_time, account_id, completed_at, owner_id, created_via")
+          .select("id, action, due_date, due_time, account_id, completed_at, owner_id, created_via, kind, objective")
           .is("completed_at", null)
           .not("account_id", "is", null)
           .order("id")

@@ -63,6 +63,7 @@ export function useDealerActs({
             account_id: v.account_id,
             completed_at: null,
             owner_id: null,
+            kind: "VISIT",
           });
           close();
         }}

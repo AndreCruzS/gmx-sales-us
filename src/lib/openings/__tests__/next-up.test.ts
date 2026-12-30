@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDealer, BoardItem } from "../types";
-import { bookedByAccount, byUrgency, doNow, nextUp, whenLabel, type Booked } from "../next-up";
+import { bookedVisit, bookedByAccount, byUrgency, doNow, nextUp, whenLabel, type Booked } from "../next-up";
 import type { StagedDealer } from "../stages";
 import { cardsOf } from "../view";
 
@@ -88,5 +88,21 @@ describe("do now", () => {
     const got = doNow(rows, "2026-12-29");
     expect(got.now).toHaveLength(5);
     expect(got.rest.map((r) => r.name)).toEqual(["d5", "d6"]);
+  });
+});
+
+describe("the visit booked with a dealer", () => {
+  const b = (id: string, over = {}) => ({ id, action: id, due_date: "2027-01-05", due_time: null, account_id: "a", completed_at: null, owner_id: null, ...over });
+  const at = (...list: ReturnType<typeof b>[]) => bookedVisit(list, "2026-12-30")?.id;
+  it("is a visit, not a call or a to-do", () => {
+    expect(at(b("call", { kind: "CALL" }), b("v", { kind: "VISIT" }), b("w", { kind: "VISIT" }))).toBe("v");
+    expect(at(b("todo"), b("why", { objective: "COLLECT_QUOTE" }))).toBe("why");
+    expect(at(b("call", { kind: "CALL", objective: "COLLECT_QUOTE" }))).toBeUndefined();
+  });
+  it("is the next one; with none to come, the last that went by", () => {
+    const old = b("old", { kind: "VISIT", due_date: "2026-11-05" });
+    const older = b("older", { kind: "VISIT", due_date: "2026-10-05" });
+    expect(at(older, old, b("next", { kind: "VISIT" }))).toBe("next");
+    expect(at(older, old)).toBe("old");
   });
 });

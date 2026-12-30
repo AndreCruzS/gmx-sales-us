@@ -5,7 +5,7 @@
 // side panel, so nobody is sent away to fill it in. Works with no signal: the
 // visit goes through the outbox.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DateField } from "@/components/date-field";
 import { SearchIcon } from "@/components/icons";
 import { NewCompanyInline } from "@/components/new-company-inline";
@@ -16,17 +16,9 @@ import { timedFields } from "@/lib/domain/commitments";
 import { VISIT_OBJECTIVES, type VisitObjective } from "@/lib/domain/enums";
 import { displayAccountName } from "@/lib/format";
 import { getOfflineLayer } from "@/lib/offline";
+import { WHY } from "@/lib/openings/checklist";
+import { withPeople } from "@/lib/openings/meeting";
 
-const WHY: Record<VisitObjective, string> = {
-  RELATIONSHIP_MAINTENANCE: "Keep in touch",
-  COLLECT_QUOTE: "Get a quote going",
-  FOLLOW_UP_LEAD: "Follow up",
-  PK_DELIVERY: "Give a PK",
-  MERCHANDISING_CHECK: "Check the display",
-  CONVERT_STOCKING_DEALER: "Get them to stock",
-  MEET_CONTRACTOR: "Meet a contractor",
-  OTHER: "Something else",
-};
 const ORDER: readonly VisitObjective[] = [
   "RELATIONSHIP_MAINTENANCE",
   "COLLECT_QUOTE",
@@ -74,10 +66,29 @@ export function PlanVisit({
     (VISIT_OBJECTIVES as readonly string[]).includes(objective ?? "") ? (objective as VisitObjective) : null,
   );
   const [what, setWhat] = useState("");
+  // Who will be there (Bianca, 2026-12-30): people already at the dealer, or a name.
+  const [people, setPeople] = useState<readonly string[]>([]);
+  const [meeting, setMeeting] = useState<readonly string[]>([]);
+  const [other, setOther] = useState("");
   const [date, setDate] = useState<string | null>(() => todayIso(new Date()));
   const [time, setTime] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const doorId = door?.id ?? null;
+  useEffect(() => {
+    let gone = false;
+    void (doorId ? getOfflineLayer().local.getContacts(doorId) : Promise.resolve([]))
+      .then((list) => {
+        if (gone) return;
+        setPeople([...new Set(list.map((c) => c.name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)));
+        setMeeting([]);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [doorId]);
 
   const hits = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -95,7 +106,8 @@ export function PlanVisit({
     setBusy(true);
     setError(null);
     const id = crypto.randomUUID();
-    const action = what.trim();
+    // Said in its own words, so that it shows wherever the visit does.
+    const action = withPeople(what.trim(), [...meeting, other]);
     try {
       const layer = getOfflineLayer();
       await layer.sync.enqueue({
@@ -203,6 +215,32 @@ export function PlanVisit({
               onChange={(e) => setWhat(e.target.value)}
             />
           </label>
+
+          <fieldset className="visit-field">
+            <legend className="visit-label">Who are you meeting? (optional)</legend>
+            {people.length > 0 && (
+              <div className="visit-why">
+                {people.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={meeting.includes(n)}
+                    onClick={() => setMeeting((m) => (m.includes(n) ? m.filter((x) => x !== n) : [...m, n]))}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            )}
+            <input
+              className="field"
+              aria-label="Somebody else you are meeting"
+              placeholder={people.length > 0 ? "Somebody else" : "Their name"}
+              autoComplete="off"
+              value={other}
+              onChange={(e) => setOther(e.target.value)}
+            />
+          </fieldset>
 
           <DateField label="Day" value={date} onChange={setDate} time={time} onTimeChange={setTime} />
 
