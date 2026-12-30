@@ -13522,16 +13522,106 @@ fieldset.visit-field > .visit-label {
   flex: none;
   width: auto;
 }
+/* Somebody is stopped and waits for an answer: a filled block, not a line. Once
+   a colleague took it, it steps back to a line. */
 .help-row {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) auto;
   align-items: center;
   gap: 8px 24px;
-  padding-block: 14px;
-  border-bottom: 1px solid var(--rule);
+  padding: 20px 24px;
+  border: 1px solid var(--terra);
+  border-radius: 12px;
+  background: var(--clay);
+}
+.help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+.help-head[hidden] {
+  display: none;
+}
+.help-head h2 {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--terra-deep);
+}
+.help-at {
+  margin-left: auto;
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+/* One at a time, each the whole width; on a phone the next one shows its edge. */
+.help-list[data-many] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: 12px;
+  align-items: start;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.help-list[data-many]::-webkit-scrollbar {
+  display: none;
+}
+.help-list[data-many] > .help-row {
+  scroll-snap-align: start;
+}
+.help-row[data-taken] {
+  border-color: var(--rule);
+  background: var(--paper);
+}
+.help-row-who {
+  margin-bottom: 2px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--terra-deep);
+}
+.help-row[data-taken] .help-row-who {
+  color: var(--ink);
+}
+/* The strip over every page of the desk (help-banner.tsx). */
+.help-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  min-height: 56px;
+  padding: 10px 20px;
+  background: var(--terra-deep);
+  color: var(--paper);
+}
+.help-strip-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  min-width: 0;
+  font-size: var(--text-base);
+}
+.help-strip strong {
+  font-size: 19px;
+  font-weight: 700;
+}
+.help-strip-go {
+  flex: none;
+  padding: 8px 18px;
+  border-radius: 99px;
+  background: var(--paper);
+  color: var(--terra-deep);
+  font-weight: 700;
+}
+.help-strip:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: -5px;
 }
 .help-row-dealer {
-  font-size: 20px;
+  font-size: var(--text-title);
   font-weight: 700;
   line-height: 1.2;
   color: var(--ink);
@@ -13567,6 +13657,10 @@ fieldset.visit-field > .visit-label {
 @media (max-width: 767px) {
   .help-row {
     grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .help-list[data-many] {
+    grid-auto-columns: calc(100% - 28px);
   }
 }
 

@@ -46,6 +46,7 @@ const plexMono = localFont({
   variable: "--font-plex-mono",
 });
 import { OfflineProvider } from "@/components/offline-provider";
+import { HelpBanner } from "@/components/help-banner";
 import { NavBar } from "@/components/nav-bar";
 import { SetupBanner } from "@/components/setup-banner";
 import { SwRegister } from "@/components/sw-register";
@@ -93,6 +94,7 @@ export default function RootLayout({
         style={{ fontFamily: "var(--font-text)" }}
       >
         <OfflineProvider>
+          <HelpBanner />
           <SetupBanner />
           <NavBar />
           <main

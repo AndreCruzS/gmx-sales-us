@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agoLabel, helpReasons, isWaiting, waitingLabel, type ItemHelp } from "../help";
+import { agoLabel, helpReasons, helpStrip, isWaiting, owedBy, waitingLabel, type ItemHelp, type OpenHelp } from "../help";
 import { helpMail, helpMailActor, helpMailOwed, type HelpMailFacts } from "../help-mail";
 import { nextUp, waitingOn } from "../next-up";
 import type { StagedDealer } from "../stages";
@@ -85,5 +85,28 @@ describe("the e-mails", () => {
     expect(mail.text).toContain("https://x.test/reps");
     expect(mail.html).toContain("He &lt;never&gt; picks up");
     expect(helpMail("answered", answered, "https://x.test").text).toContain("Ask for Jim");
+  });
+});
+
+describe("the strip over every page of the desk", () => {
+  const asked = (over: Partial<OpenHelp> = {}): OpenHelp => ({
+    id: "1", account_id: "a", account_name: "Burton Lumber", city: null, step: "Decision maker identified", reason: "DECIDER_UNKNOWN", note: null,
+    asked_at: "2026-12-29T12:00:00Z", asked_by_name: "Andre Cruz", answer_due: "2026-12-30T22:00:00Z", taken_by: null, taken_by_name: null, ...over,
+  });
+  it("says who, where and why, until somebody else takes it", () => {
+    expect(helpStrip(owedBy([asked()], "bia"), "bia", NOW)).toEqual({
+      who: "Andre needs help",
+      what: "Burton Lumber: I don't know who decides, asked 3 hours ago",
+    });
+    expect(helpStrip(owedBy([asked({ taken_by: "joao" })], "bia"), "bia", NOW)).toBeNull();
+    expect(helpStrip(owedBy([asked({ taken_by: "bia" })], "bia"), "bia", NOW)?.who).toBe("Andre is waiting for you");
+  });
+  it("with several, names the first ones once each", () => {
+    const deon = asked({ id: "2", asked_by_name: "Deonn Deford" });
+    expect(helpStrip([asked(), deon], "bia", NOW)).toEqual({ who: "Andre and Deonn need help", what: "2 steps waiting for an answer" });
+    expect(helpStrip([asked(), asked({ id: "3" })], "bia", NOW)?.who).toBe("Andre needs help");
+    const more = ["TJ Rep", "Jason B"].map((asked_by_name, i) => asked({ id: `x${i}`, asked_by_name }));
+    expect(helpStrip([asked(), deon, ...more], "bia", NOW)?.who).toBe("Andre, Deonn and 2 more need help");
+    expect(helpStrip([], "bia", NOW)).toBeNull();
   });
 });
