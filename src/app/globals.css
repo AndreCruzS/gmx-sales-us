@@ -12412,16 +12412,21 @@ textarea.pkd-select {
 .op-check input:disabled {
   cursor: default;
 }
-.op-check > svg {
-  flex: none;
-  margin-top: 3px;
+.op-check-text > svg {
+  position: absolute;
+  top: 15px;
+  right: 0;
   color: var(--muted);
   transition: transform 160ms ease;
 }
-.op-item[data-open] .op-check > svg {
+.op-item[data-open] .op-check-text > svg {
   transform: rotate(180deg);
 }
 .op-check-text {
+  position: relative;
+  /* The whole of the row beside the box, to its edges. */
+  margin-block: -12px;
+  padding: 12px 28px 12px 0;
   display: flex;
   flex: 1;
   flex-direction: column;
