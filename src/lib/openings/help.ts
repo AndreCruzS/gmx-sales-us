@@ -2,6 +2,7 @@
 // The reasons are the database's own list (opening_help.reason); what a rep
 // picks from depends on which of the three cards the step is on.
 
+import { displayAccountName } from "@/lib/format";
 import type { BoardItem, CardKey } from "./types";
 
 export type HelpReason =
@@ -90,4 +91,30 @@ export function agoLabel(at: string, now: Date): string {
   if (hours < 24) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
   const days = Math.floor(hours / 24);
   return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
+/** What this person still owes: what nobody took, and what they took themselves. */
+export function owedBy(requests: readonly OpenHelp[], me: string): OpenHelp[] {
+  return requests.filter((h) => h.taken_by === null || h.taken_by === me);
+}
+
+/**
+ * The strip over every page of the desk, until somebody answers (Andre,
+ * 2026-12-30: "se é um pedido de ajuda, ele tem que ser mais evidente"). Null
+ * when nothing is owed.
+ */
+export function helpStrip(owed: readonly OpenHelp[], me: string, now: Date): { who: string; what: string } | null {
+  const [first] = owed;
+  if (!first) return null;
+  if (owed.length > 1) {
+    const names = [...new Set(owed.map((h) => firstName(h.asked_by_name) || "A rep"))];
+    const who =
+      names.length === 1 ? names[0] : names.length === 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+    return { who: `${who} ${names.length === 1 ? "needs" : "need"} help`, what: `${owed.length} steps waiting for an answer` };
+  }
+  const rep = firstName(first.asked_by_name) || "A rep";
+  return {
+    who: first.taken_by === me ? `${rep} is waiting for you` : `${rep} needs help`,
+    what: `${displayAccountName(first.account_name)}: ${reasonLabel(first.reason)}, asked ${agoLabel(first.asked_at, now)}`,
+  };
 }

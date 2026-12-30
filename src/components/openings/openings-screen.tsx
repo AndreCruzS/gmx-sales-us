@@ -713,10 +713,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
 
   return (
     <div className="stack pt-2 reps-board">
-      <section data-desk="hero" data-span="full">
-        {head}
-      </section>
-
+      {/* A rep stopped at a step comes before everything else on the page. */}
       {!home && helpNote && (
         <section data-desk="help-note" data-span="full">
           <p className="op-alert" role="alert">
@@ -726,14 +723,12 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
       )}
       {!home && requests !== null && requests.length > 0 && helpAt && (
         <section className="help-area" data-desk="help" data-span="full">
-          <div className="op-head">
-            <h2 className="t-title">
-              Needs help <span className="chip-count">{requests.length}</span>
-            </h2>
-          </div>
           <HelpList requests={requests} now={helpAt} me={me} onTake={onTakeHelp} onAnswer={onAnswerHelp} />
         </section>
       )}
+      <section data-desk="hero" data-span="full">
+        {head}
+      </section>
 
       {desk && (
         <section className="adapt sales-filters" data-desk="filters">
