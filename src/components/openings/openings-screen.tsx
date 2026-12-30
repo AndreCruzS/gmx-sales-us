@@ -31,6 +31,7 @@ import { OpeningBoard } from "@/components/openings/opening-board";
 import { OpeningPhone } from "@/components/openings/opening-phone";
 import { OpeningSummary } from "@/components/openings/opening-summary";
 import { StartCards } from "@/components/openings/start-cards";
+import { useTeam } from "@/components/openings/use-team";
 import { useOpeningBoard, type BoardQuery } from "@/components/openings/use-opening-board";
 import { useOffline } from "@/components/offline-provider";
 import { QuoteBrief, QuoteScoreboard, type WinDetail } from "@/components/quote-scoreboard";
@@ -43,6 +44,7 @@ import {
   type SummaryEvent,
 } from "@/lib/domain/quote-summary";
 import { answerHelp, fetchSummary, sendHelpMail, takeHelp, type PersonInput } from "@/lib/openings/data";
+import { ownersBeside } from "@/lib/openings/team";
 import { refreshHelp, useOpenHelp } from "@/lib/openings/use-help";
 import type { BoardDealer, OpeningSummary as Summary } from "@/lib/openings/types";
 import { NO_REP_PICK, boardScope, canWork, headLinks, totals } from "@/lib/openings/view";
@@ -77,6 +79,7 @@ interface QuoteRow {
 }
 
 const NO_REP = NO_REP_PICK;
+const EVERYONE: BoardQuery = { everyone: true };
 
 /** Whose cards are being read. `undefined` means nobody has chosen yet, so the
  *  default below still applies; `null` is the deliberate choice of everyone,
@@ -106,6 +109,9 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
   const desk = manages(role) || role === "support";
   // A rep's Home reads all their dealers, in three groups (my-dealers.tsx).
   const mine = home && !desk;
+  // Whoever runs the team reads what a rep's Home shows, for one of them or for
+  // everybody (Andre, 2026-12-30); a support member keeps the boards.
+  const runs = manages(role) && !home;
   const me = profile?.membershipId ?? null;
 
   const [reps, setReps] = useState<RepRow[]>([]);
@@ -264,8 +270,8 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
   // "Everyone" (that is the summary).
   const hasProfile = profile !== null;
   const query = useMemo<BoardQuery | null>(
-    () => (hasProfile ? boardScope(role, pick, myDefault).query : null),
-    [hasProfile, role, pick, myDefault],
+    () => (hasProfile ? (boardScope(role, pick, myDefault).query ?? (runs ? EVERYONE : null)) : null),
+    [hasProfile, role, pick, myDefault, runs],
   );
   const board = useOpeningBoard(query);
 
@@ -403,15 +409,45 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
     [deals, me],
   );
 
+  // ── THE TEAM'S DEALERS ────────────────────────────────────────────────────
+  const { team, failed: teamFailed, reload: reloadTeam } = useTeam(runs);
+  const words = useMemo<RepRow[]>(
+    () => [
+      ...reps,
+      ...(team ? ownersBeside(reps.map((r) => r.membership_id), team).map((p) => ({ membership_id: p.id, rep_name: p.name })) : []),
+    ],
+    [reps, team],
+  );
+  const theirQuotes = useMemo(
+    () =>
+      deals
+        .filter((d) => who === null || d.owner_id === who)
+        .map((d) => ({ account_id: d.primary_account_id, created_at: d.created_at, updated_at: d.updated_at })),
+    [deals, who],
+  );
+  const owners = useMemo(() => new Map((team?.reads.accounts ?? []).map((a) => [a.id, a.owner_id] as const)), [team]);
+  // What was just written is still on its way out: sent first, then all read again.
+  const refreshTeam = useCallback(() => {
+    const { sync } = getOfflineLayer();
+    void sync
+      .drain()
+      .catch(() => undefined)
+      .then(() => {
+        reloadTeam();
+        refresh();
+      });
+  }, [reloadTeam, refresh]);
+
   const wide = useWide();
   const unassigned = summary?.unassigned ?? 0;
   const heading = desk ? "Reps" : "My dealers";
   // The title, and the ways out of the screen.
-  const links = headLinks(role, home);
+  // The "?" beside the filters has the help, as on a rep's Home.
+  const links = runs ? [] : headLinks(role, home);
   const head = (
-    <div className={mine ? "op-title" : undefined}>
+    <div className={mine || runs ? "op-title" : undefined}>
       <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">{heading}</h1>
-      {mine && loadedAt !== null && <QuoteBrief summary={scoreboard} before={scoreboardBefore} />}
+      {(mine || runs) && loadedAt !== null && <QuoteBrief summary={scoreboard} before={scoreboardBefore} />}
       {links.length > 0 && (
       <nav className="op-head-links" aria-label="More">
         {links.map((l) => (
@@ -480,6 +516,47 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
 
   /** The cards area under the word pressed (or the rep's own). */
   function cards() {
+    if (runs && !noRep) {
+      if (teamFailed || board.loadError) {
+        return (
+          <p className="op-alert" role="alert">
+            {board.loadError ?? "The dealers could not be read. Try again in a moment."}
+          </p>
+        );
+      }
+      if (!team || dealers === null || board.now === null) {
+        return <span className="skel" style={{ width: "100%", height: 460 }} aria-busy="true" />;
+      }
+      return (
+        <MyDealers
+          key={at ?? "everyone"}
+          dealers={dealers}
+          now={board.now}
+          disabled={disabled}
+          offline={!board.online}
+          error={board.tickError}
+          onToggle={onToggle}
+          onName={onName}
+          me={at}
+          quotes={theirQuotes}
+          syncedAt={status.lastPulledAt}
+          onStarted={refreshTeam}
+          onQuoted={refreshTeam}
+          desk={{
+            reads: team.reads,
+            agenda: team.agenda,
+            reload: refreshTeam,
+            startFor: (d) => {
+              const owner = owners.get(d) ?? "";
+              return repIds.includes(owner) ? owner : undefined;
+            },
+            ownerOf: at === null ? (d) => team.names.get(owners.get(d.id) ?? "") ?? null : undefined,
+            footer: (d) =>
+              d.opening && <GiveTo openingId={d.opening.opening_id} reps={repOptions} ownerId={d.opening.owner_id} onDone={refreshTeam} />,
+          }}
+        />
+      );
+    }
     // Under "Everyone": the summary, one row per rep.
     if (desk && at === null) {
       if (summaryError) {
@@ -669,7 +746,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
             >
               Everyone
             </button>
-            {reps.map((r) => (
+            {words.map((r) => (
               <button
                 key={r.membership_id}
                 type="button"
@@ -707,9 +784,9 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
         <QuoteScoreboard
           summary={scoreboard}
           details={winDetails}
-          who={chosen?.rep_name ?? null}
+          who={chosen?.rep_name ?? words.find((r) => r.membership_id === who)?.rep_name ?? null}
           span="full"
-          briefed={mine}
+          briefed={mine || runs}
         />
       )}
     </div>

@@ -57,13 +57,14 @@ function withItem(
   );
 }
 
-/** One rep's board, the dealers with no rep, or one dealer. */
-export type BoardQuery = { ownerId?: string; unassigned?: boolean; accountId?: string };
+/** One rep's board, the dealers with no rep, everybody's with those too, or one dealer. */
+export type BoardQuery = { ownerId?: string; unassigned?: boolean; everyone?: boolean; accountId?: string };
 
 export function useOpeningBoard(query: BoardQuery | null) {
   const ownerId = query?.ownerId;
   const accountId = query?.accountId;
   const unassigned = query?.unassigned ?? false;
+  const everyone = query?.everyone ?? false;
   const enabled = query !== null;
 
   const [dealers, setDealers] = useState<BoardDealer[] | null>(null);
@@ -73,8 +74,12 @@ export function useOpeningBoard(query: BoardQuery | null) {
   const online = useOnline();
 
   const read = useCallback(
-    () => fetchBoard(getSupabaseBrowserClient(), { ownerId, unassigned, accountId }),
-    [ownerId, unassigned, accountId],
+    async () => {
+      const supabase = getSupabaseBrowserClient();
+      if (!everyone) return fetchBoard(supabase, { ownerId, unassigned, accountId });
+      return (await Promise.all([fetchBoard(supabase), fetchBoard(supabase, { unassigned: true })])).flat();
+    },
+    [ownerId, unassigned, everyone, accountId],
   );
   const apply = useCallback((next: BoardDealer[]) => {
     setDealers(next);
