@@ -23,13 +23,26 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookingCard, bookingPayload, bookingProblem, type BookingCardState } from "@/components/booking-card";
 import { DebriefSheet, type CaptureRow } from "@/components/debrief-sheet";
+import {
+  OrderCard,
+  StepsCard,
+  orderPayload,
+  orderProblem,
+  ordersState,
+  saveSteps,
+  stepsProblem,
+  stepsState,
+  type OrderCardState,
+  type StepsCardState,
+} from "@/components/say/dealer-cards";
 import { useOffline } from "@/components/offline-provider";
 import { CheckIcon, MicrophoneIcon, XIcon } from "@/components/icons";
+import { localIsoDate } from "@/lib/domain/deadline";
 import { displayAccountName } from "@/lib/format";
 import { getOfflineLayer, type CachedAccount, type CachedAgendaItem } from "@/lib/offline";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { CommandRep, CommandTeammate } from "@/lib/voice/command";
-import { hasVisit, type SayStoredDraft } from "@/lib/voice/say";
+import { hasVisit, toConfirm, type SayStoredDraft } from "@/lib/voice/say";
 import { said } from "@/lib/voice/say-open";
 
 type Phase = "idle" | "recording" | "working";
@@ -50,12 +63,12 @@ const WAIT_MS = 30_000;
 const EXAMPLES = [
   "Trained eight at Buffalo, they want the literature tomorrow",
   "Call Truckee Monday at 2",
-  "Quote Boise 2,000 feet of ipe 1x6",
+  "Buffalo ordered 2,000 feet of ipe for stock",
 ];
 const EXAMPLES_HERE = [
   "Talked to the yard manager, he wants samples on Friday",
-  "Call them Monday at 2 about the display",
-  "Quote 2,000 feet of ipe 1x6",
+  "The decision maker is John Smith, the GM",
+  "They ordered 2,000 feet of ipe for stock",
 ];
 
 export function SayBox({
@@ -74,6 +87,11 @@ export function SayBox({
   const [typed, setTyped] = useState("");
   const [transcript, setTranscript] = useState<string | null>(null);
   const [cards, setCards] = useState<BookingCardState[]>([]);
+  const [steps, setSteps] = useState<StepsCardState[]>([]);
+  const [orders, setOrders] = useState<OrderCardState[]>([]);
+  /** The card being saved. */
+  const [saving, setSaving] = useState<string | null>(null);
+  const [today] = useState(() => localIsoDate());
   const [reps, setReps] = useState<CommandRep[]>([]);
   const [team, setTeam] = useState<CommandTeammate[]>([]);
   const [cached, setCached] = useState<CachedAccount[]>([]);
@@ -107,14 +125,23 @@ export function SayBox({
     () => cached.map((a) => ({ id: a.id, name: displayAccountName(a.name) })),
     [cached],
   );
+  const [dealers, houses] = useMemo(
+    () =>
+      ["DEALER", "DISTRIBUTOR"].map((type) =>
+        cached
+          .filter((a) => a.account_type === type)
+          .map((a) => ({ id: a.id, name: displayAccountName(a.name) }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      ),
+    [cached],
+  );
 
   // ── CAPTURE: the outbox first, then the write-up ─────────────────────────
   async function capture(input: { blob: Blob; mime: string; seconds: number } | { text: string }) {
     if (!profile) return;
     setError(null);
     setNotice(null);
-    setCards([]);
-    setTranscript(null);
+    clear();
     setPhase("working");
     const layer = getOfflineLayer();
     const id = crypto.randomUUID();
@@ -214,7 +241,9 @@ export function SayBox({
       setReps(draft.reps ?? []);
       setTeam(draft.team ?? []);
       setCards(list);
-      if (list.length === 0) setError("Nothing to log or book in that — try again.");
+      setSteps(stepsState(draft.steps ?? [], id));
+      setOrders(ordersState(draft.orders ?? [], id));
+      if (toConfirm(draft) === 0) setError("Nothing to log or book in that — try again.");
       // Bookings live on this screen now; the capture is done with, so it never
       // waits in Review as well.
       await layer.sync.enqueue({
@@ -256,7 +285,9 @@ export function SayBox({
         void capture({ blob, mime: type, seconds });
       };
       recorder.current = rec;
-      startedAt.current = Date.now();
+      rec.onstart = () => {
+        startedAt.current = Date.now();
+      };
       rec.start();
       setPhase("recording");
     } catch {
@@ -308,6 +339,47 @@ export function SayBox({
     }
   }
 
+  async function confirmSteps(card: StepsCardState) {
+    setError(null);
+    const problem = stepsProblem(card);
+    if (problem) return setError(problem);
+    setSaving(card.key);
+    try {
+      const marked = await saveSteps(card, profile?.role);
+      setSteps((l) => l.map((c) => (c.key === card.key ? { ...c, done: true, steps: c.steps.filter((s) => marked.includes(s.step)) } : c)));
+      sent();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The steps were not marked");
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function confirmOrder(card: OrderCardState) {
+    if (!profile) return;
+    setError(null);
+    const problem = orderProblem(card, today);
+    if (problem) return setError(problem);
+    setSaving(card.key);
+    try {
+      const payload = orderPayload(card, crypto.randomUUID(), profile.orgId);
+      await getOfflineLayer().sync.enqueue({
+        clientId: payload.id,
+        entityType: "dealer_order",
+        op: "create",
+        payload,
+        baseVersion: null,
+        blobRef: null,
+      });
+      setOrders((l) => l.map((c) => (c.key === card.key ? { ...c, done: true } : c)));
+      sent();
+    } catch {
+      setError("It could not be saved on this device. Try again.");
+    } finally {
+      setSaving(null);
+    }
+  }
+
   // ── Business cards: snapped now, read later, confirmed in Review (D41–D43),
   // moved here from Log a visit so retiring it loses nothing.
   async function snapCards(e: React.ChangeEvent<HTMLInputElement>) {
@@ -355,9 +427,15 @@ export function SayBox({
       .then(said);
   }
 
-  function again() {
+  function clear() {
     setCards([]);
+    setSteps([]);
+    setOrders([]);
     setTranscript(null);
+  }
+
+  function again() {
+    clear();
     setNotice(null);
     setError(null);
     requestAnimationFrame(() => box.current?.focus());
@@ -385,7 +463,7 @@ export function SayBox({
     );
   }
 
-  const answered = cards.length > 0;
+  const answered = cards.length + steps.length + orders.length > 0;
   return (
     <div className="saybox">
       {(about || planned) && !dropped && (
@@ -474,6 +552,31 @@ export function SayBox({
       {answered && (
         <>
           <div className="say-cards">
+            {steps.map((c) => (
+              <StepsCard
+                key={c.key}
+                card={c}
+                dealers={dealers}
+                mode="confirm"
+                rep={profile?.role === "rep"}
+                busy={saving === c.key}
+                onPatch={(p) => setSteps((l) => l.map((x) => (x.key === c.key ? { ...x, ...p } : x)))}
+                onConfirm={() => void confirmSteps(c)}
+              />
+            ))}
+            {orders.map((o) => (
+              <OrderCard
+                key={o.key}
+                card={o}
+                dealers={dealers}
+                houses={houses}
+                today={today}
+                mode="confirm"
+                busy={saving === o.key}
+                onPatch={(p) => setOrders((l) => l.map((x) => (x.key === o.key ? { ...x, ...p } : x)))}
+                onConfirm={() => void confirmOrder(o)}
+              />
+            ))}
             {cards.map((c) => (
               <BookingCard
                 key={c.key}

@@ -78,6 +78,8 @@ export interface CommandAccount {
   id: string;
   name: string;
   city: string | null;
+  /** DEALER, DISTRIBUTOR…; left out, it is taken for a dealer. */
+  account_type?: string;
 }
 
 export interface CommandRep {

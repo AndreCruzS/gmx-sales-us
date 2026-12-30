@@ -30,6 +30,7 @@ import { humanize } from "@/lib/domain/enums";
 import { isAdmin } from "@/lib/domain/roles";
 import { displayAccountName } from "@/lib/format";
 import { startCards } from "@/lib/openings/data";
+import { onSaid } from "@/lib/voice/say-open";
 import { dealerRows, fetchDealerReads, type DealerReads } from "@/lib/openings/dealer-list";
 import { movesOf } from "@/lib/openings/next-moves";
 import type { Booked } from "@/lib/openings/next-up";
@@ -243,6 +244,9 @@ export function DealerView({
     void reload();
     void board.reload();
   }, [reload, board]);
+
+  // Something said over this page was written: it is read again.
+  useEffect(() => onSaid(refresh), [refresh]);
 
   const { act, panels } = useDealerActs({ dealer: account, onBooked, onQuoted: refresh, onRecorded: refresh });
 

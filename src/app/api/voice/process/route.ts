@@ -176,10 +176,19 @@ export async function POST(request: Request) {
   // (bookings can be about any of them, as on Say it).
   const { data: visible } = await supabase
     .from("accounts")
-    .select("id, name, city")
+    .select("id, name, city, account_type")
     .eq("org_id", orgId)
     .order("name")
     .limit(1000);
+  // Who a dealer may have bought through, for an order that was said.
+  const { data: houses } = await supabase
+    .from("accounts")
+    .select("id, name")
+    .eq("org_id", orgId)
+    .eq("account_type", "DISTRIBUTOR")
+    .order("name")
+    .limit(80);
+  const distributors = (houses ?? []) as { id: string; name: string }[];
 
   // Only the caller's own captures, only ones ready to process.
   let query = service
@@ -265,7 +274,7 @@ export async function POST(request: Request) {
       if (!capture.account_id) {
         const { data: accountRows, error: accountError } = await service
           .from("accounts")
-          .select("id, name, city")
+          .select("id, name, city, account_type")
           .eq("org_id", orgId)
           .eq("owner_id", membership.id)
           .order("updated_at", { ascending: false })
@@ -284,9 +293,22 @@ export async function POST(request: Request) {
       }
       // The doors the sentence names, from everything the caller can see, then
       // the rep's own recent ones: one list for the visit and the bookings.
+      // The one it was said on comes first, whatever the sentence names.
+      let about: CommandAccount | null = null;
+      if (capture.account_id) {
+        about = ((visible ?? []) as CommandAccount[]).find((a) => a.id === capture.account_id) ?? null;
+        if (!about) {
+          const { data: door } = await supabase
+            .from("accounts")
+            .select("id, name, city, account_type")
+            .eq("id", capture.account_id)
+            .maybeSingle();
+          about = door as CommandAccount | null;
+        }
+      }
       const shown: CommandAccount[] = [];
       const seen = new Set<string>();
-      for (const a of [...candidateAccounts(transcript, (visible ?? []) as CommandAccount[]), ...own]) {
+      for (const a of [...(about ? [about] : []), ...candidateAccounts(transcript, (visible ?? []) as CommandAccount[]), ...own]) {
         if (seen.has(a.id)) continue;
         seen.add(a.id);
         shown.push(a);
@@ -303,6 +325,8 @@ export async function POST(request: Request) {
           accounts: shown,
           reps,
           team,
+          distributors,
+          about,
         }),
         prompt: transcript,
         providerOptions: {
@@ -320,6 +344,9 @@ export async function POST(request: Request) {
         reps,
         team,
         speakerId: membership.id,
+        distributors,
+        aboutId: capture.account_id,
+        today: dayOf(capture.created_at),
       });
 
       await service

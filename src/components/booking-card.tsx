@@ -92,7 +92,7 @@ export function bookingPayload(
 }
 
 /** One thing about it, by its name: a box with no name says nothing. */
-function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="say-field">
       <span className="say-field-name">{label}</span>

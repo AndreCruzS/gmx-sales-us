@@ -120,7 +120,16 @@ export function MyDealers({
 
   // Something said over this page was written: the dealers are read again.
   const again = desk?.reload;
-  useEffect(() => onSaid(() => (again ? again() : setStamp((n) => n + 1))), [again]);
+  useEffect(
+    () =>
+      onSaid(() => {
+        if (again) return again();
+        setStamp((n) => n + 1);
+        // The steps are read by the page.
+        onStarted();
+      }),
+    [again, onStarted],
+  );
 
   useEffect(() => {
     if (byDesk) return;
