@@ -13,12 +13,12 @@ import { rowLine, rowNext, type DealerRowData } from "@/lib/openings/dealer-list
 import { whenLabel, type Booked } from "@/lib/openings/next-up";
 import { STAGES, openingAge, type Stage } from "@/lib/openings/stages";
 import { movesOf } from "@/lib/openings/next-moves";
-import { ordersToGo, playsOf, talliesOf } from "@/lib/openings/plays";
+import { talliesOf } from "@/lib/openings/plays";
 import { cardsOf, dealerProgress } from "@/lib/openings/view";
 import { useDealerActs } from "./dealer-acts";
 import { OpeningCard } from "./opening-card";
 import { NextMoves } from "./next-moves";
-import { StagePlays } from "./stage-plays";
+import { StageBoard } from "./stage-board";
 import type { HelpActions } from "./help-ask";
 import type { SaveName } from "./opening-item";
 
@@ -166,10 +166,18 @@ export function DealerRow({
             ))}
           </div>
           {reading !== "OPENING" && (
-            <StagePlays
-              plays={playsOf({ ...dealer, stage: reading }, dealer.facts, booked, now)}
-              goal={reading === "DEVELOPMENT" ? ordersToGo(dealer.facts) : null}
+            <StageBoard
+              key={reading}
+              stage={reading}
+              facts={dealer.facts}
+              dealer={dealer}
+              now={now}
+              disabled={disabled}
+              mine={footer === undefined}
+              stamp={`${dealer.booked.map((b) => b.id).join()} ${dealer.quotes} ${dealer.facts.lastContact} ${dealer.facts.orders.last}`}
+              unread={dealer.booked.length > 0 && <NextMoves stage={null} moves={[]} booked={dealer.booked} today={today} onAct={onAct} />}
               onAct={onAct}
+              onChanged={onRecorded}
             />
           )}
           {reading === "OPENING" && fresh && (
@@ -195,17 +203,20 @@ export function DealerRow({
             </div>
           )}
           <section className="drow-booked">
-            <NextMoves
-              stage={STAGES.find((x) => x.key === reading)!.label}
-              // "Do this next" belongs to the stage the dealer is in; another one,
-              // pressed, is only read.
-              moves={movesOf({ ...dealer, stage: reading }, dealer.facts, booked, now).map((m) =>
-                reading === dealer.stage ? m : { ...m, now: false },
-              )}
-              booked={reading === dealer.stage ? dealer.booked : []}
-              today={today}
-              onAct={onAct}
-            />
+            {/* Develop and Retain say it all in their columns (Andre, 2026-12-30). */}
+            {reading === "OPENING" && (
+              <NextMoves
+                stage={STAGES[0].label}
+                // "Do this next" belongs to the stage the dealer is in; another one,
+                // pressed, is only read.
+                moves={movesOf({ ...dealer, stage: reading }, dealer.facts, booked, now).map((m) =>
+                  reading === dealer.stage ? m : { ...m, now: false },
+                )}
+                booked={reading === dealer.stage ? dealer.booked : []}
+                today={today}
+                onAct={onAct}
+              />
+            )}
             <div className="drow-actions">
               {/* Past Connect the Follow-up card above has it. */}
               {reading === "OPENING" && (

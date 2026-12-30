@@ -20,6 +20,7 @@ import { DealStageSheet } from "@/components/deal-stage-sheet";
 import { useOffline } from "@/components/offline-provider";
 import { useDealerActs } from "@/components/openings/dealer-acts";
 import { NextMoves } from "@/components/openings/next-moves";
+import { StageBoard } from "@/components/openings/stage-board";
 import { OpeningCard } from "@/components/openings/opening-card";
 import { useOpeningBoard } from "@/components/openings/use-opening-board";
 import { SidePanel } from "@/components/side-panel";
@@ -403,14 +404,17 @@ export function DealerView({
 
       {(row || booked.length > 0) && (
         <section className="acct-next">
-          <NextMoves
-            stage={row ? STAGES.find((s) => s.key === row.stage)!.label : null}
-            moves={moves}
-            booked={booked}
-            today={today}
-            onAct={act}
-            onChecks={connecting && opening && !checks ? () => setChecks(true) : undefined}
-          />
+          {/* Develop and Retain say it all in their columns (Andre, 2026-12-30). */}
+          {(!row || connecting) && (
+            <NextMoves
+              stage={row ? STAGES.find((s) => s.key === row.stage)!.label : null}
+              moves={moves}
+              booked={booked}
+              today={today}
+              onAct={act}
+              onChecks={connecting && opening && !checks ? () => setChecks(true) : undefined}
+            />
+          )}
           <div className="drow-actions">
             <button type="button" className="btn-secondary act-btn" onClick={() => act({ label: "Add a next step", nextStep: "" })}>
               Add a next step
@@ -426,6 +430,19 @@ export function DealerView({
               </button>
             )}
           </div>
+          {row && row.stage !== "OPENING" && now && (
+            <StageBoard
+              dealer={account}
+              now={now}
+              disabled={offline}
+              mine={!admin}
+              stage={row.stage}
+              facts={row.facts}
+              stamp={`${stamp} ${booked.map((b) => b.id).join()} ${opportunities.map((o) => `${o.id}${o.stage}`).join()}`}
+              onAct={act}
+              onChanged={refresh}
+            />
+          )}
           {checks && opening && now && (
             <div className="drow-cards" id={checksId}>
               {cardsOf(opening, now, !connecting).map((card) => (

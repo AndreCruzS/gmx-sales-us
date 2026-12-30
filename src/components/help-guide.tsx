@@ -15,12 +15,15 @@ import { DealerRow } from "@/components/openings/dealer-row";
 import { DealerStages } from "@/components/openings/dealer-stages";
 import { NextMoves } from "@/components/openings/next-moves";
 import { OpeningCard } from "@/components/openings/opening-card";
-import { StagePlays } from "@/components/openings/stage-plays";
+import { StageColumns, HabitGoal } from "@/components/openings/stage-board";
 import type { DealerRowData } from "@/lib/openings/dealer-list";
+import type { ChecklistReads } from "@/lib/openings/checklist";
+import { developOf } from "@/lib/openings/develop";
 import type { ItemHelp } from "@/lib/openings/help";
 import { movesOf } from "@/lib/openings/next-moves";
 import { NO_ORDERS } from "@/lib/openings/orders";
-import { ordersToGo, playsOf, type PlayFacts } from "@/lib/openings/plays";
+import { ordersToGo, type PlayFacts } from "@/lib/openings/plays";
+import { retainOf } from "@/lib/openings/retain";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 import { cardsOf } from "@/lib/openings/view";
 
@@ -150,6 +153,21 @@ const RECURRING = sampleRow({
     orders: { ...NO_ORDERS, in6: 3, in12: 3, lf6: 3200, last: "2026-12-10", quiet: 34, habit: true },
   },
 });
+const CHECKLIST: ChecklistReads = {
+  events: [{ id: "e", activity_type: "DEALER_VISIT", occurred_at: "2027-01-04T18:00:00Z", by_name: "You" }],
+  actions: [
+    {
+      id: "v", action: "Walk the yard, with Ana Reyes", due_date: "2027-01-19", due_time: "10:00", account_id: "a", completed_at: null, owner_id: null,
+      kind: "VISIT", objective: "RELATIONSHIP_MAINTENANCE", created_at: "2027-01-08T18:00:00Z", updated_at: "2027-01-08T18:00:00Z",
+      activity_id: null, opportunity_id: null, priority: null,
+    },
+  ],
+  quotes: [
+    { id: "q", name: "Decking for the marina", stage: "QUOTE", current_blocker: null, created_at: "2027-01-08T18:00:00Z", updated_at: "2027-01-08T18:00:00Z" },
+  ],
+  marks: [],
+  wall: { up: false, checked: null },
+};
 const WAITING = sampleOpening("Canyon Lumber", ["Ana Reyes, General Manager", "Joe Park, Yard Lead"], { due: LATE, help: ASKED });
 
 const nothing = () => undefined;
@@ -359,20 +377,35 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
 
       <section className="help-part" id={id("growing")}>
         <h2>Develop and Retain</h2>
-        <p>Here there is no checklist. These things repeat, in any order, for as long as you work the dealer.</p>
-        <Shot caption="A yellow line means it is time for it again.">
-          <StagePlays plays={playsOf(DEVELOPMENT, DEVELOPMENT.facts, { all: 1, late: 0 }, NOW)} goal={ordersToGo(DEVELOPMENT.facts)} onAct={nothing} />
+        <p>
+          <strong>In Develop</strong> the goal is the habit: 3 orders in 6 months. There are five columns, and each step is a card you check off, in any order.
+        </p>
+        <Shot caption="A visit is on the agenda, so its first two steps are checked.">
+          <HabitGoal goal={ordersToGo(DEVELOPMENT.facts)} />
+          <StageColumns columns={developOf(CHECKLIST, NOW)} dealerId="" disabled mine now={NOW} hands={null} />
+        </Shot>
+        <ul>
+          <li>What you record checks itself: a visit on the agenda, its report, a quote and its result, a call.</li>
+          <li>The rest you check yourself. Press the words to see what a step asks for.</li>
+          <li>A new visit or a new quote starts its column again. Two weeks without a contact, and the last step asks again.</li>
+        </ul>
+        <p>
+          <strong>In Retain</strong> it works the same way, and how often they order comes first.
+        </p>
+        <Shot caption="They order every month, so nothing about the orders is due.">
+          <StageColumns columns={retainOf({ ...CHECKLIST, quotes: [], wall: { up: true, checked: RECURRING.facts.displayChecked } }, RECURRING.facts.orders, RECURRING.facts.orderMonths, NOW)} dealerId="" disabled mine now={NOW} hands={null} />
         </Shot>
         <ul>
           <li>
-            <strong>In Develop</strong> the goal is the habit: 3 orders in 6 months. Follow up at least every 2 weeks, always with a reason.
-          </li>
-          <li>
-            <strong>In Retain</strong> you follow up at least once a month. After 45 days without an order the app asks you to check in, and after 60 to confirm how much stock is left.
+            Follow up at least once a month. After 45 days without an order the app asks you to check in, and after 60 to confirm how much stock is left.
           </li>
         </ul>
         <h3>Orders and stock</h3>
         <dl className="help-terms">
+          <div>
+            <dt>Extra LF</dt>
+            <dd>The client says they will need more. While it is only a promise, log it with the day to confirm it. Once they place it, record an order with only the new LF.</dd>
+          </div>
           <div>
             <dt>Record an order</dt>
             <dd>Every order the dealer places, even through a distributor. Say if it was for stock or for a project.</dd>
@@ -392,10 +425,10 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         </dl>
         <h3>What to do next</h3>
         <p>
-          Under every dealer are the things its stage asks for, side by side. The first one is marked <strong>Do this next</strong>. It goes by what was recorded there, by you or by the office. When something is booked ahead, that comes first and nothing is marked. Swipe, or press the arrows, to see the rest.
+          Under a dealer in Connect are the things to do, side by side. The first one is marked <strong>Do this next</strong>. When something is booked ahead, that comes first and nothing is marked. Swipe, or press the arrows, to see the rest. In Develop and Retain the columns say it.
         </p>
-        <Shot caption="In Develop, never more than two weeks without a contact.">
-          <NextMoves stage="Develop" moves={movesOf(DEVELOPMENT, { ...DEVELOPMENT.facts, lastContact: DEVELOPMENT.facts.lastVisit }, { all: 0, late: 0 }, NOW)} booked={[]} today={TODAY} onAct={nothing} />
+        <Shot caption="Both people are known, so the e-mails to them come next.">
+          <NextMoves stage="Connect" moves={movesOf(OPENING, OPENING.facts, { all: 0, late: 0 }, NOW)} booked={[]} today={TODAY} onAct={nothing} />
         </Shot>
         <p className="help-note">What you record is what counts. A visit nobody wrote down does not show here.</p>
       </section>

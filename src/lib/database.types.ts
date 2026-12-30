@@ -2444,6 +2444,67 @@ export type Database = {
           },
         ]
       }
+      dealer_step_marks: {
+        Row: {
+          account_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          org_id: string
+          photo_path: string | null
+          put_up: boolean
+          step_key: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          org_id: string
+          photo_path?: string | null
+          put_up?: boolean
+          step_key: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          org_id?: string
+          photo_path?: string | null
+          put_up?: boolean
+          step_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dealer_step_marks_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dealer_step_marks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dealer_step_marks_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dealer_stock_checks: {
         Row: {
           account_id: string

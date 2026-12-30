@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastOf, orderRhythm, ordersToGo, playsOf, talliesOf, type PlayFacts } from "../plays";
+import { lastOf, orderRhythm, ordersToGo, talliesOf, type PlayFacts } from "../plays";
 import { NO_ORDERS } from "../orders";
 import type { StagedDealer } from "../stages";
 
@@ -22,30 +22,7 @@ describe("the order rhythm", () => {
   });
 });
 
-describe("the moves", () => {
-  it("development: five moves; one never made is not a debt", () => {
-    const plays = playsOf(dealer(), facts(), { all: 0, late: 0 }, NOW);
-    expect(plays.map((p) => p.key)).toEqual(["visit", "quote", "sample", "display", "next"]);
-    expect(plays.every((p) => !p.done)).toBe(true);
-    expect(plays.filter((p) => p.due).map((p) => p.key)).toEqual(["visit", "next"]);
-  });
-  it("reads what was done, and asks for a visit again after a month", () => {
-    const f = facts({ lastVisit: "2026-12-20T18:00:00Z", displayWall: true, displayChecked: "2026-12-01T18:00:00Z" });
-    const by = (key: string, g = f) => playsOf(dealer({ quotes: 2 }), g, { all: 1, late: 0 }, NOW).find((p) => p.key === key)!;
-    expect(by("visit")).toMatchObject({ done: true, due: false, fact: "Last visit Dec 20" });
-    expect(by("visit", facts({ lastVisit: "2026-11-01T18:00:00Z" }))).toMatchObject({ done: true, due: true });
-    expect(by("quote").fact).toBe("2 quotes");
-    expect(by("display").due).toBe(false);
-    expect(by("next").fact).toBe("1 next step booked");
-    expect(playsOf(dealer(), f, { all: 2, late: 1 }, NOW).at(-1)).toMatchObject({ fact: "2 next steps booked, 1 late", due: true });
-  });
-  it("recurring opens with the orders, and asks for the stock when they stop", () => {
-    const orders = { ...NO_ORDERS, in6: 3, in12: 4, last: "2026-09-30", lastMonthOnly: true, habit: true };
-    const first = (over = {}) => playsOf(dealer({ stage: "RECURRING" }), facts({ orderMonths: ["2026-08-01", "2026-09-01"], orders: { ...orders, ...over } }), { all: 0, late: 0 }, NOW)[0];
-    expect(first()).toMatchObject({ key: "order", due: false, what: "Orders every month.", fact: "3 orders in 6 months, last Sep 2026", act: { order: true } });
-    expect(first({ alarm: "CHECK_IN" })).toMatchObject({ due: true, act: { stock: true } });
-    expect(first({ atRisk: true }).due).toBe(true);
-  });
+describe("the habit", () => {
   it("counts towards the habit", () => {
     expect(ordersToGo(facts({ orders: { ...NO_ORDERS, in6: 1 } }))).toEqual({ done: 1, goal: 3 });
     expect(ordersToGo(facts({ orders: { ...NO_ORDERS, in6: 5 } }))).toEqual({ done: 3, goal: 3 });

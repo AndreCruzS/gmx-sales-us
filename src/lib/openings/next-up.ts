@@ -22,7 +22,22 @@ export interface NextUp {
 export type Booked = Pick<
   CachedAgendaItem,
   "id" | "action" | "due_date" | "due_time" | "account_id" | "completed_at" | "owner_id"
-> & { created_via?: string | null };
+> & {
+  created_via?: string | null;
+  /** VISIT, CALL…; a visit booked a moment ago may still carry only why. */
+  kind?: string | null;
+  objective?: string | null;
+};
+
+/**
+ * The visit booked with a dealer, out of what is booked with it (already in
+ * order): the next one, or, with none to come, the last whose day went by. An
+ * old one left open does not hide the one just planned.
+ */
+export function bookedVisit(booked: readonly Booked[], today: string): Booked | null {
+  const visits = booked.filter((b) => b.kind === "VISIT" || (!b.kind && !!b.objective));
+  return visits.find((b) => b.due_date >= today) ?? visits.at(-1) ?? null;
+}
 
 /** A check is worded as done ("Decision maker identified"); here it is asked for. */
 const ASKED: Record<string, string> = {
