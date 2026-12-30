@@ -36,6 +36,7 @@ import {
 } from "@/lib/domain/pk-follow-up";
 import { defaultDeadline, isTask, localIsoDate, storedPriority } from "@/lib/domain/deadline";
 import { givesWorkToOthers } from "@/lib/domain/roles";
+import { ChipSelect } from "@/components/chip-select";
 import { ImportanceDeadline } from "@/components/importance-deadline";
 
 /** The statuses a new item can start in. */
@@ -101,12 +102,15 @@ export function DebriefSheet({
   agenda,
   onClose,
   onDone,
+  inline = false,
 }: {
   capture: CaptureRow;
   accounts: CachedAccount[];
   agenda: CachedAgendaItem[];
   onClose: () => void;
   onDone: () => void;
+  /** Drawn where it stands, inside Say it's panel, instead of over the page. */
+  inline?: boolean;
 }) {
   const { profile } = useOffline();
   const draft = capture.ai_draft as SayStoredDraft;
@@ -634,11 +638,11 @@ export function DebriefSheet({
 
   return (
     <div
-      className="sheet-overlay flex items-end bg-black/40"
-      onClick={onClose}
+      className={inline ? undefined : "sheet-overlay flex items-end bg-black/40"}
+      onClick={inline ? undefined : onClose}
     >
       <div
-        className="sheet-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl p-5"
+        className={inline ? undefined : "sheet-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl p-5"}
         style={{ background: "var(--surface-page)" }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -658,18 +662,18 @@ export function DebriefSheet({
           {visit && (
           <>
           <div>
-            <select
-              value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
-              className="field"
-            >
-              <option value="">Which account is this?</option>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <div className="say-field">
+              <span className="say-field-name">Dealer</span>
+              <div className="say-field-value">
+                <ChipSelect
+                  label="Which account is this"
+                  value={accountId}
+                  options={choices.map((a) => ({ id: a.id, label: a.name }))}
+                  allLabel="Pick it"
+                  onChange={setAccountId}
+                />
+              </div>
+            </div>
             {/* Say so when the account is the system's guess rather than the
                 rep's answer. A silently pre-filled dropdown reads as something
                 they already confirmed, and this is the one field where being
@@ -682,17 +686,18 @@ export function DebriefSheet({
             )}
           </div>
 
-          <select
-            value={activityType}
-            onChange={(e) => setActivityType(e.target.value as ActivityType)}
-            className="field"
-          >
-            {ACTIVITY_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {humanize(t)}
-              </option>
-            ))}
-          </select>
+          <div className="say-field">
+            <span className="say-field-name">What</span>
+            <div className="say-field-value">
+              <ChipSelect
+                label="What it was"
+                value={activityType === ACTIVITY_TYPES[0] ? "" : activityType}
+                options={ACTIVITY_TYPES.slice(1).map((t) => ({ id: t, label: humanize(t) }))}
+                allLabel={humanize(ACTIVITY_TYPES[0])}
+                onChange={(t) => setActivityType((t || ACTIVITY_TYPES[0]) as ActivityType)}
+              />
+            </div>
+          </div>
 
           <textarea
             value={whatHappened}
@@ -806,8 +811,9 @@ export function DebriefSheet({
             <span className="t-hint">What happens next</span>
             {actions.map((na, i) => (
               <div key={i} className="flex flex-col gap-2">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <input
+                  aria-label="What to do"
                   value={na.action}
                   onChange={(e) =>
                     setActions((prev) =>
@@ -816,7 +822,9 @@ export function DebriefSheet({
                       ),
                     )
                   }
-                  className="field min-w-0 flex-1"
+                  className="field min-w-0"
+                  // On a phone the words take the whole line and the day goes under them.
+                  style={{ width: "auto", flex: "1 1 240px" }}
                 />
                 <input
                   type="date"
@@ -859,7 +867,7 @@ export function DebriefSheet({
                 </label>
               )}
               {activityType !== "PK_TRAINING" && na.keep && isTask(na.kind) && (
-                <div className="pk-row-fields">{importanceField(na, i)}</div>
+                importanceField(na, i)
               )}
               {activityType === "PK_TRAINING" && na.keep && (
                 <details className="pk-row-details" open={Boolean(na.priority || na.subtasks.length || na.note || na.progress !== "NOT_STARTED")}>
@@ -875,18 +883,13 @@ export function DebriefSheet({
                   </summary>
                   {importanceField(na, i)}
                   <div className="pk-row-fields">
-                    <select
-                      className="field"
-                      aria-label="Status"
-                      value={na.progress}
-                      onChange={(e) => patchAction(i, { progress: e.target.value as Start })}
-                    >
-                      {STARTS.map((p) => (
-                        <option key={p} value={p}>
-                          {PROGRESS_LABEL[p]}
-                        </option>
-                      ))}
-                    </select>
+                    <ChipSelect
+                      label="Status"
+                      value={na.progress === STARTS[0] ? "" : na.progress}
+                      options={STARTS.slice(1).map((p) => ({ id: p, label: PROGRESS_LABEL[p] }))}
+                      allLabel={PROGRESS_LABEL[STARTS[0]]}
+                      onChange={(p) => patchAction(i, { progress: (p || STARTS[0]) as Start })}
+                    />
                   </div>
                   {na.subtasks.map((t, k) => (
                     <div key={k} className="flex gap-2">

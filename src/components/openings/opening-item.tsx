@@ -118,8 +118,9 @@ export function OpeningItem({
               {note}
             </span>
           )}
+          {/* Inside the button: the arrow opens the step too (Andre, 2026-12-30). */}
+          <ChevronDownIcon size={16} />
         </button>
-        <ChevronDownIcon size={16} />
       </div>
 
       {open && (
