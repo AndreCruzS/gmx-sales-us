@@ -13943,6 +13943,15 @@ textarea.pkd-select {
   }
 }
 
+/* With whom a promise is, when it is not the reader's. */
+.held-by {
+  font-size: var(--text-md);
+  color: var(--graphite);
+}
+.dev-promised .held-by {
+  display: block;
+}
+
 /* ── COMMENTS on a dealer, at the foot of its open line (dealer-comments.tsx) ── */
 .cmt {
   display: flex;

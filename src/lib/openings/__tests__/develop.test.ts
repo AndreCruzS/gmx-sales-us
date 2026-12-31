@@ -124,3 +124,28 @@ describe("who is met there", () => {
     expect(withPeople("Walk the yard with Pedro", ["Pedro"])).toBe("Walk the yard with Pedro");
   });
 });
+
+describe("what somebody else has at the dealer (Andre, 2026-12-31: Burton Lumber)", () => {
+  const visit = ev("pk", "PK_TRAINING", "2026-12-20");
+  const theirs = (id: string, o: Partial<DevAction> = {}) => act(id, { activity_id: "pk", due_date: "2026-12-22", owner_name: "Bianca Watanabe", mine: false, may_write: false, ...o });
+  it("is owed too, late, and says with whom", () => {
+    const s = one(read({ events: [visit], actions: [theirs("a"), theirs("b")] }), "visit_promised");
+    expect(s).toMatchObject({ done: false, late: true, fact: "2 still to deliver, with Bianca" });
+    expect(s.what).toContain("Whoever has it checks it off");
+  });
+  it("counts how many when it is not all of them, and keeps the reader's to check off", () => {
+    const s = one(read({ events: [visit], actions: [theirs("a"), act("mine", { activity_id: "pk", mine: true, may_write: true })] }), "visit_promised");
+    expect(s.fact).toBe("2 still to deliver, 1 with Bianca");
+    expect(s.what).toContain("as you deliver it");
+  });
+  it("a visit of theirs is on the calendar, and is not the reader's to cancel or report", () => {
+    const cols = read({ actions: [theirs("v", { activity_id: null, kind: "VISIT", due_date: "2027-01-05" })] });
+    expect(one(cols, "visit_planned")).toMatchObject({ done: true, fact: "Jan 5, 2027, by Bianca" });
+    expect(one(cols, "visit_planned").doing.some((d) => d.by === "cancel")).toBe(false);
+    expect(one(cols, "visit_report").doing).toMatchObject([{ by: "say", visitId: null }]);
+  });
+  it("an admin may check off what is with the rep", () => {
+    const s = one(read({ events: [visit], actions: [theirs("a", { may_write: true })] }), "visit_promised");
+    expect(s).toMatchObject({ fact: "1 still to deliver, with Bianca", what: "Check each one off as you deliver it." });
+  });
+});

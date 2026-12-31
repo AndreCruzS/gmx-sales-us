@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { todayIn } from "@/lib/domain/deadline";
 import { displayAccountName } from "@/lib/format";
-import type { ChecklistReads, Column, Doing, MarkKey, Step } from "@/lib/openings/checklist";
+import { heldBy, locked, type ChecklistReads, type Column, type DevAction, type Doing, type MarkKey, type Step } from "@/lib/openings/checklist";
 import { addMark, fetchChecklist, removeMark } from "@/lib/openings/checklist-data";
 import type { DealerRowData } from "@/lib/openings/dealer-list";
 import { developOf } from "@/lib/openings/develop";
@@ -38,6 +38,10 @@ export function columnsOf(d: DealerRowData, reads: ChecklistReads, now: Date): C
 
 /** The mark one of a step's ways leaves, when it leaves one. */
 const markOf = (d: Doing): MarkKey | null => (d.by === "mark" || d.by === "note" ? d.key : d.by === "product" ? "new_product" : d.by === "contact" ? (d.key ?? null) : null);
+
+/** One thing owed, with whom, and how it is closed when the person may. */
+export const itemLine = (a: DevAction) =>
+  `${a.due_date}: ${a.action}.${heldBy(a) ? ` With ${a.owner_name ?? "somebody else"}` : ""}${locked(a) ? ", theirs to complete" : `${heldBy(a) ? "." : ""} Done with update_follow_up, id ${a.id}`}`;
 
 /** Which tool does it, for each way the page has. */
 function howOf(d: Doing): string | null {
@@ -77,7 +81,7 @@ export function checklistLines(columns: readonly Column[]): string[] {
       `- ${s.done ? "done" : "open"}: ${s.label}${s.fact ? ` (${s.fact})` : ""}${s.late ? ", LATE" : ""}`,
       ...(!s.done && how.length > 0 ? [`  How: ${how.join("; or ")}`] : []),
       ...(s.done && s.markId && !s.photo ? ["  Checked by hand: check_step with done: false takes it back"] : []),
-      ...(s.promised ?? []).filter((p) => !p.completed_at).map((p) => `  · ${p.due_date}: ${p.action}. Done with update_follow_up, id ${p.id}`),
+      ...(s.promised ?? []).filter((p) => !p.completed_at).map((p) => `  · ${itemLine(p)}`),
     ];
   };
   return columns.flatMap((c) => [

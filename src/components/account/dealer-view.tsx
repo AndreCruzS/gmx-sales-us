@@ -20,6 +20,7 @@ import { DealStageSheet } from "@/components/deal-stage-sheet";
 import { useOffline } from "@/components/offline-provider";
 import { useDealerActs } from "@/components/openings/dealer-acts";
 import { BookedList } from "@/components/openings/booked-list";
+import { HeldByOthers } from "@/components/openings/held-by-others";
 import { NextMoves } from "@/components/openings/next-moves";
 import { StageBoard } from "@/components/openings/stage-board";
 import { OpeningCard } from "@/components/openings/opening-card";
@@ -432,6 +433,7 @@ export function DealerView({
             <>
               {row && now && (opening || mayStart) && <NextMoves stage={STAGES[0].label} moves={movesOf(row, row.facts, { all: 0, late: 0 }, now)} />}
               <BookedList booked={booked} today={today} disabled={offline} mine={!admin} onChanged={refresh} />
+              {connecting && !offline && <HeldByOthers dealerId={id} today={today} />}
             </>
           )}
           <div className="drow-actions">

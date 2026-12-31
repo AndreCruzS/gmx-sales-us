@@ -385,6 +385,9 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         <ul>
           <li>What you record checks itself: a visit on the agenda, its report, a quote and its result, a call.</li>
           <li>The rest you check yourself. Press the words to see what a step asks for.</li>
+          <li>
+            What was promised to your dealer shows here even when it is with somebody else, for example <strong>With Bianca</strong>. They check it off; ask them if the dealer is waiting.
+          </li>
           <li>A new visit or a new quote starts its column again. Three weeks without a contact, and the last step asks you to check in.</li>
         </ul>
         <p>

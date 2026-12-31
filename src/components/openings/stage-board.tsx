@@ -13,7 +13,7 @@ import { useOffline } from "@/components/offline-provider";
 import { localIsoDate } from "@/lib/domain/deadline";
 import { getOfflineLayer } from "@/lib/offline";
 import { writeNow } from "@/lib/offline/write-now";
-import type { ChecklistReads, Column, DevAction, DevQuote, Doing, Step } from "@/lib/openings/checklist";
+import { heldBy, locked, type ChecklistReads, type Column, type DevAction, type DevQuote, type Doing, type Step } from "@/lib/openings/checklist";
 import { addMark, fetchChecklist, photoUrl, removeMark, storePhoto } from "@/lib/openings/checklist-data";
 import { developOf } from "@/lib/openings/develop";
 import { whenLabel } from "@/lib/openings/next-up";
@@ -442,7 +442,7 @@ function StepCard({
                       <input
                         type="checkbox"
                         checked={a.completed_at !== null}
-                        disabled={off || a.completed_at !== null}
+                        disabled={off || a.completed_at !== null || locked(a)}
                         onChange={() => hands && void run(hands.deliver(a))}
                       />
                       <span>
@@ -452,9 +452,10 @@ function StepCard({
                             {when.text}
                           </span>
                         )}
+                        {heldBy(a) && <span className="held-by">{`With ${heldBy(a)}`}</span>}
                       </span>
                     </label>
-                    {hands && !disabled && !a.completed_at && a.kind !== null && a.kind !== undefined && mayCancel(a) && <CancelEvent event={a} onCancelled={hands.cancelled} />}
+                    {hands && !disabled && !a.completed_at && !locked(a) && a.kind !== null && a.kind !== undefined && mayCancel(a) && <CancelEvent event={a} onCancelled={hands.cancelled} />}
                   </li>
                 );
               })}

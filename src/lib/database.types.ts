@@ -11539,6 +11539,29 @@ export type Database = {
         }[]
       }
       dealer_comments_seen: { Args: { p_note_id: string }; Returns: undefined }
+      dealer_next_actions: {
+        Args: { p_account_id: string; p_since?: string }
+        Returns: {
+          account_id: string
+          action: string
+          activity_id: string | null
+          completed_at: string | null
+          created_at: string
+          created_via: string | null
+          due_date: string
+          due_time: string | null
+          id: string
+          kind: string | null
+          may_write: boolean
+          mine: boolean
+          objective: string | null
+          opportunity_id: string | null
+          owner_id: string | null
+          owner_name: string | null
+          priority: string | null
+          updated_at: string
+        }[]
+      }
       dealer_file_coverage: {
         Args: never
         Returns: { distributor_id: string; last_period: string }[]
