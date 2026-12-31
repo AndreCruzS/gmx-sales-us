@@ -2,15 +2,15 @@
 // same day: "quantos estão na fase de opening, quantos no development e
 // quantos no recurring"). Every dealer of a rep is in exactly one stage:
 //
-//   RECURRING    it keeps ordering: 3 or more orders in 6 months, one of them for
-//                stock, no gap over 60 days (Bianca, same day; lib/openings/orders);
-//   DEVELOPMENT  it bought once, or its opening is done, or it has a quote;
+//   RECURRING    it bought 2,500 LF in the last 6 months, keeps ordering, or has
+//                stock on its yard (Andre, 2026-12-31; lib/openings/orders);
+//   DEVELOPMENT  it bought less, or its opening is done, or it has a quote;
 //   OPENING      everything else: its eight checks are running or not started.
 //
 // On the page they are Connect, Develop and Retain (Bianca, 2026-12-29); the
 // keys keep the names they were born with.
 //
-// Buying outranks the checks: a dealer that keeps ordering is not "opening"
+// Buying outranks the checks: a dealer that orders is not "opening"
 // because nobody ticked a box. Pure: facts in, stage out.
 
 import { displayAccountName } from "@/lib/format";
@@ -23,8 +23,8 @@ export type Stage = "OPENING" | "DEVELOPMENT" | "RECURRING";
 
 export const STAGES: readonly { key: Stage; label: string; meaning: string }[] = [
   { key: "OPENING", label: "Connect", meaning: "The first 8 checks" },
-  { key: "DEVELOPMENT", label: "Develop", meaning: "Working towards repeat orders" },
-  { key: "RECURRING", label: "Retain", meaning: "Ordering again and again" },
+  { key: "DEVELOPMENT", label: "Develop", meaning: "Working towards 2,500 LF in 6 months" },
+  { key: "RECURRING", label: "Retain", meaning: "Ordering, or with stock" },
 ];
 
 export interface DealerRef {
@@ -109,7 +109,7 @@ export function stageOf(d: {
   purchases: Purchases | null;
   orders?: OrderBook;
 }): Stage {
-  if (d.orders?.habit) return "RECURRING";
+  if (d.orders?.active) return "RECURRING";
   if ((d.purchases?.months ?? 0) > 0 || d.orders?.last || d.quotes > 0 || d.opening?.opened_at) return "DEVELOPMENT";
   return "OPENING";
 }

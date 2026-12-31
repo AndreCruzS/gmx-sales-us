@@ -301,45 +301,14 @@ export default function AccountPage() {
       setThreads((th.data as EmailThread[]) ?? []);
 
       const nt = await supabase
-        .from("account_notes")
-        .select("id, body, created_at, author_id, created_via")
-        .eq("account_id", id)
+        .rpc("account_comments", { p_account_id: id })
+        .select("id, body, created_at, created_via, by_name, mine")
         .order("created_at", { ascending: false })
         .limit(30);
-      const noteRows =
-        (nt.data as
-          | { id: string; body: string; created_at: string; author_id: string | null; created_via: Via | null }[]
-          | null) ?? [];
-      // Who wrote each — best effort: a rep may not be able to read every
-      // colleague's membership, and a note without a name still reads.
-      const authorIds = [
-        ...new Set(noteRows.map((r) => r.author_id).filter((x): x is string => !!x)),
-      ];
-      const names = new Map<string, string>();
-      if (authorIds.length > 0) {
-        const who = await supabase
-          .from("memberships")
-          .select("id, users(full_name)")
-          .in("id", authorIds);
-        for (const m of (who.data as unknown as
-          | { id: string; users: { full_name: string | null } | null }[]
-          | null) ?? []) {
-          if (m.users?.full_name) names.set(m.id, m.users.full_name);
-        }
-      }
       setNotes(
-        noteRows.map((r) => ({
-          id: r.id,
-          body: r.body,
-          created_at: r.created_at,
-          created_via: r.created_via,
-          author:
-            r.author_id === profile?.membershipId
-              ? "You"
-              : r.author_id
-                ? (names.get(r.author_id) ?? null)
-                : null,
-        })),
+        (
+          (nt.data as unknown as { id: string; body: string; created_at: string; created_via: Via | null; by_name: string | null; mine: boolean }[] | null) ?? []
+        ).map(({ by_name, mine, ...n }) => ({ ...n, author: mine ? "You" : by_name })),
       );
     } catch {
       await loadFromCache();
@@ -347,7 +316,7 @@ export default function AccountPage() {
       // always resolve the loading state, or the screen stays blank forever
       setLoaded(true);
     }
-  }, [id, loadFromCache, profile?.membershipId]);
+  }, [id, loadFromCache]);
 
   useEffect(() => {
     if (!profile) return;

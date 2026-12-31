@@ -270,7 +270,7 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
   ];
   const buys = d.facts.orders;
   lines.push(
-    `Buying: ${orderFact(buys, now)}, ${buys.lf6.toLocaleString("en-US")} LF in 6 months${d.high ? " (high priority)" : ""}.${buys.quiet !== null && buys.habit ? ` ${buys.quiet} days known without an order.` : ""}${d.atRisk ? ` AT RISK, the plan: ${buys.check?.note ?? ""}` : ""}`,
+    `Buying: ${orderFact(buys, now)}, ${buys.lf6.toLocaleString("en-US")} LF in 6 months${d.high ? " (high priority)" : ""}.${buys.quiet !== null && buys.active ? ` ${buys.quiet} days known without an order.` : ""}${d.atRisk ? ` AT RISK, the plan: ${buys.check?.note ?? ""}` : ""}`,
   );
   if (!opening) {
     if (d.stage === "OPENING") lines.push("The 8 Connect steps were not started. In the app the first thing done starts them; here call start_cards first, when there is a step to mark.");
@@ -652,7 +652,7 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Record an order a dealer placed",
       description:
-        "Write down an order of a DEALER, even one bought through a distributor. Orders are what puts a dealer in Retain (3 in 6 months, one of them for stock, no more than 60 days apart) and what gives it priority. Ask for the day, whether it was for stock or for a project, and how many LF; leave LF out if the person does not know. Never record the same order twice. Not for GMX's own sales to a distributor, and not for a quote." +
+        "Write down an order of a DEALER, even one bought through a distributor. 2,500 LF in 6 months, or stock, puts a dealer in Retain, so the LF matter. Ask for the day, whether it was for stock or for a project, and how many LF; leave LF out if the person does not know. Never record the same order twice. Not for GMX's own sales to a distributor, and not for a quote." +
         writeNote,
       inputSchema: z.object({
         account_id: dbId().describe("The dealer, from find"),

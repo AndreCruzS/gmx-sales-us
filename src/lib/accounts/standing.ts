@@ -6,7 +6,7 @@
 // click opens agrees with the line that was clicked. Pure.
 
 import type { DealerRowData } from "@/lib/openings/dealer-list";
-import { orderDay, ordersToGo } from "@/lib/openings/plays";
+import { orderDay } from "@/lib/openings/plays";
 import { STAGES } from "@/lib/openings/stages";
 import { moveDay, type BookRow } from "./book";
 
@@ -105,9 +105,7 @@ export function standingOf(row: BookRow, d: DealerRowData, now: Date, wall?: Wal
         ? row.checks
           ? `${row.checks.done} of ${row.checks.total} checks done`
           : "The first 8 checks not started"
-        : d.stage === "DEVELOPMENT"
-          ? `${ordersToGo(d.facts).done} of ${ordersToGo(d.facts).goal} orders in 6 months`
-          : orders6,
+        : orders6,
   };
   const last: StandingFigure = row.last
     ? {

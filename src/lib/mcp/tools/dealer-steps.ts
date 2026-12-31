@@ -157,21 +157,20 @@ interface NoteRow {
   id: string;
   body: string;
   created_at: string;
-  memberships: { users: { full_name: string | null } | null } | null;
+  by_name: string | null;
 }
 
 export async function commentsOf(ctx: AgentContext, accountId: string, limit: number, offset = 0): Promise<{ lines: string[]; total: number; shown: number }> {
   const { data, error, count } = await ctx.db
-    .from("account_notes")
-    .select("id, body, created_at, memberships(users(full_name))", { count: "exact" })
-    .eq("account_id", accountId)
+    .rpc("account_comments", { p_account_id: accountId }, { count: "exact" })
+    .select("id, body, created_at, by_name")
     .order("created_at", { ascending: false })
     .order("id")
     .range(offset, offset + limit - 1);
   if (error) throw error;
   const rows = data as unknown as NoteRow[];
   return {
-    lines: rows.map((n) => `- ${todayIn(undefined, new Date(n.created_at))}${n.memberships?.users?.full_name ? `, ${n.memberships.users.full_name}` : ""}: ${n.body}`),
+    lines: rows.map((n) => `- ${todayIn(undefined, new Date(n.created_at))}${n.by_name ? `, ${n.by_name}` : ""}: ${n.body}`),
     total: count ?? rows.length,
     shown: rows.length,
   };

@@ -1,8 +1,12 @@
 // HOW OFTEN A DEALER ORDERS, AND HOW MUCH (Bianca's rules, 2026-12-29).
-// Frequency says where the account is, volume says its priority:
 //
-//   RETAIN    3 or more orders in 6 months, at least one of them for stock, and
-//             no more than 60 days between them.
+//   RETAIN    2,500 LF ordered in the last 6 months, or stock on their yard
+//             (Andre, 2026-12-31: with either, a dealer is not in Develop any
+//             more, but the purchase has to be "expressiva": some buy 6 LF).
+//             Keeping the habit below is enough too, whatever the LF.
+//   THE HABIT 3 or more orders in 6 months, at least one of them for stock, and
+//             no more than 60 days between them: what Retain works towards. Until
+//             2026-12-31 it was the way into Retain.
 //   45 days without an order: check in. 60 days: confirm how much stock is left.
 //   Selling: note the day the next order is expected, and it stays in Retain.
 //   Not moving: AT RISK, until it orders again or a later check says otherwise.
@@ -63,7 +67,9 @@ export interface OrderBook {
   lastMonthOnly: boolean;
   /** Days without an order that are known to be so. */
   quiet: number | null;
-  /** It keeps ordering: this is what Retain means. */
+  /** Enough LF in the last 6 months, the habit, or stock seen on the yard since: this is what Retain means. */
+  active: boolean;
+  /** It keeps ordering. */
   habit: boolean;
   /** The last look at the stock, when no order came after it. */
   check: StockCheck | null;
@@ -72,7 +78,7 @@ export interface OrderBook {
 }
 
 export const NO_ORDERS: OrderBook = {
-  in6: 0, in12: 0, lf6: 0, lf12: 0, last: null, lastMonthOnly: false, quiet: null, habit: false, check: null, atRisk: false, alarm: null,
+  in6: 0, in12: 0, lf6: 0, lf12: 0, last: null, lastMonthOnly: false, quiet: null, active: false, habit: false, check: null, atRisk: false, alarm: null,
 };
 
 export const HABIT_ORDERS = 3;
@@ -81,6 +87,8 @@ export const CHECK_IN_DAYS = 45;
 /** A look at the stock with no reorder day is good for a month. */
 const CHECK_HOLDS = 30;
 export const HIGH_LF = { YARD: 2500, GROUP: 5000 } as const;
+/** What a purchase has to come to, in 6 months, to be one that counts: Bianca's figure for a yard. */
+export const RETAIN_LF = HIGH_LF.YARD;
 
 const DAY = 86_400_000;
 const at = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
@@ -134,7 +142,9 @@ export function readOrders({
     [...checks].sort((a, b) => a.checked_on.localeCompare(b.checked_on) || (a.created_at ?? "").localeCompare(b.created_at ?? "")).at(-1) ?? null;
   // An order after the look answers it.
   const standing = check && !(last && last.from > check.checked_on) ? check : null;
-  if (!last) return { ...NO_ORDERS, check: standing, atRisk: standing?.outcome === "NOT_MOVING" };
+  // Selling or not, a look that nothing came after says there is stock.
+  const stocked = standing !== null && standing.checked_on > monthsBefore(today, 6);
+  if (!last) return { ...NO_ORDERS, active: stocked, check: standing, atRisk: standing?.outcome === "NOT_MOVING" };
 
   // Until when silence means something.
   const filesTo = coveredTo ? monthEnd(coveredTo) : last.to;
@@ -143,30 +153,29 @@ export function readOrders({
   const since12 = monthsBefore(known, 12);
   const quiet = Math.max(0, days(last.to, known));
 
-  const lfOf = new Map<string, { file: number; written: number }>();
-  for (const f of files) lfOf.set(f.period.slice(0, 7), { file: f.lf, written: 0 });
-  for (const o of recorded) {
-    const m = o.ordered_on.slice(0, 7);
-    const v = lfOf.get(m) ?? { file: 0, written: 0 };
-    lfOf.set(m, { ...v, written: v.written + Number(o.lf ?? 0) });
-  }
-  // The same order can be in both: the larger of the two is that month's.
-  const lfSince = (since: string) =>
-    Math.round(
-      [...lfOf].reduce(
-        (n, [m, v]) => (monthEnd(`${m}-01`) > since && (v.written > 0 || `${m}-01` > since) ? n + Math.max(v.file, v.written) : n),
-        0,
-      ),
-    );
+  // A month of a file that began after `since`, and the orders written down after
+  // it. The same order can be in both: the larger of the two is that month's.
+  const lfSince = (since: string) => {
+    const months = new Map<string, { file: number; written: number }>();
+    const add = (month: string, part: "file" | "written", lf: number) => {
+      const m = months.get(month) ?? { file: 0, written: 0 };
+      months.set(month, { ...m, [part]: m[part] + lf });
+    };
+    for (const f of files) if (f.period > since) add(f.period.slice(0, 7), "file", f.lf);
+    for (const o of recorded) if (o.ordered_on > since) add(o.ordered_on.slice(0, 7), "written", Number(o.lf ?? 0));
+    return Math.round([...months.values()].reduce((n, m) => n + Math.max(m.file, m.written), 0));
+  };
 
   const atRisk = standing?.outcome === "NOT_MOVING";
   // Selling through, with the next order expected: it keeps its place meanwhile.
   const held =
     standing?.outcome === "SELLING" && standing.reorder_on !== null && standing.reorder_on >= today && hadHabit(events, standing.checked_on);
   const habit = hadHabit(events, known) || held;
+  const lf6 = lfSince(since6);
+  const active = lf6 >= RETAIN_LF || habit || stocked;
 
   let alarm: OrderAlarm | null = null;
-  if (habit && !atRisk) {
+  if (active && !atRisk) {
     if (standing?.outcome === "SELLING" && (standing.reorder_on ?? iso(at(standing.checked_on) + CHECK_HOLDS * DAY)) >= today) alarm = null;
     else if (standing?.reorder_on) alarm = "REORDER_DUE";
     else if (quiet >= MAX_GAP) alarm = "CONFIRM_STOCK";
@@ -175,11 +184,12 @@ export function readOrders({
   return {
     in6: events.filter((e) => e.from > since6).length,
     in12: events.filter((e) => e.from > since12).length,
-    lf6: lfSince(since6),
+    lf6,
     lf12: lfSince(since12),
     last: last.to,
     lastMonthOnly: last.from !== last.to,
     quiet,
+    active,
     habit,
     check: standing,
     atRisk,

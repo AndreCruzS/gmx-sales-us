@@ -133,7 +133,7 @@ describe.skipIf(!process.env.MCP_IT)("the dealers and their cards (local stack)"
     expect((await getAccount(anthony, { id: account })).isError).toBe(true);
   });
 
-  it("orders: three in six months, one for stock, make it Retain; the stock check marks it At risk and undo takes it back", async () => {
+  it("orders: 2,500 LF in six months make it Retain; the stock check marks it At risk and undo takes it back", async () => {
     const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
     const order = (n: number, kind: "STOCK" | "PROJECT", lf?: number, c = deon) => t.recordOrder(c, { account_id: account, ordered_on: day(n), kind, lf });
     expect(text(await order(100, "PROJECT", 900))).toContain("is in Develop: 1 order in 6 months");
