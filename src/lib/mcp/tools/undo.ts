@@ -168,7 +168,7 @@ export function registerUndoTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "Undo what the agent just did",
       description:
-        "Reverses the newest thing this agent changed in this conversation's sign-in session (within 24 hours), or a specific action_id from the list this tool returns. It only does what the person could do in the app: created follow-ups are deleted (or closed when the person cannot delete), changes are put back as they were, subtasks, account notes, orders and stock checks are deleted; other creations cannot be undone, and you are told so. The cards of a dealer (tick_card_steps, name_card_person, start_cards, help, give_account) are not covered: to take back one of those, never call this, do what its receipt says. Always tell the person exactly what was reversed.",
+        "Reverses the newest thing this agent changed in this conversation's sign-in session (within 24 hours), or a specific action_id from the list this tool returns. It only does what the person could do in the app: created follow-ups are deleted (or closed when the person cannot delete), changes are put back as they were, subtasks, account notes, orders and stock checks are deleted; other creations cannot be undone, and you are told so. The cards of a dealer (tick_card_steps, check_step, name_card_person, start_cards, help, give_account) and a cancelled event are not covered: to take back one of those, never call this, do what its receipt says. Always tell the person exactly what was reversed.",
       inputSchema: z.object({
         action_id: dbId().optional().describe("One of the ids listed by an earlier undo_last; default the newest"),
       }),

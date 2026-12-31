@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canDate,
+  canStart,
   canWork,
   cardsOf,
   dateAction,
@@ -417,6 +418,20 @@ describe("dueDraft", () => {
       date: "2026-12-09",
       time: null,
     });
+  });
+});
+
+describe("canStart (who is shown the cards of a dealer that has none)", () => {
+  it("its rep, or a rep when nobody has it yet; never a colleague's", () => {
+    expect(canStart("deon", "rep", "deon")).toBe(true);
+    expect(canStart(null, "rep", "deon")).toBe(true);
+    expect(canStart("deon", "rep", "tj")).toBe(false);
+    expect(canStart(null, "rep", null)).toBe(false);
+  });
+  it("an admin or a manager on anybody's, support on none", () => {
+    expect(canStart("deon", "admin", "bianca")).toBe(true);
+    expect(canStart("deon", "manager", "joao")).toBe(true);
+    expect(canStart("deon", "support", "ana")).toBe(false);
   });
 });
 

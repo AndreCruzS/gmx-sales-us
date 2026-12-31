@@ -358,9 +358,6 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
             <strong>Auto</strong> means the app ticked it for you, because that person is already in your contacts. If it is wrong, untick it.
           </li>
           <li>The app sets the deadlines. Only the office moves one. They count from the PK, or from the first step you do.</li>
-          <li>
-            <strong>Add a comment</strong> at the foot of a card for what a check cannot say. The office reads it too, and it stays in the dealer&rsquo;s history.
-          </li>
         </ul>
         <p className="help-rule">Never leave a PK without a next step.</p>
       </section>
@@ -388,7 +385,7 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         <ul>
           <li>What you record checks itself: a visit on the agenda, its report, a quote and its result, a call.</li>
           <li>The rest you check yourself. Press the words to see what a step asks for.</li>
-          <li>A new visit or a new quote starts its column again. Two weeks without a contact, and the last step asks again.</li>
+          <li>A new visit or a new quote starts its column again. Three weeks without a contact, and the last step asks you to check in.</li>
         </ul>
         <p>
           <strong>In Retain</strong> it works the same way, and how often they order comes first.
@@ -398,7 +395,7 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         </Shot>
         <ul>
           <li>
-            Follow up at least once a month. After 45 days without an order the app asks you to check in, and after 60 to confirm how much stock is left.
+            Check in at least every 3 weeks. After 45 days without an order the app asks you to look at the stock, and after 60 to confirm how much is left.
           </li>
         </ul>
         <h3>Orders and stock</h3>
@@ -431,6 +428,8 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         <Shot caption="Both people are known, so the e-mails to them come next.">
           <NextMoves stage="Connect" moves={movesOf(OPENING, OPENING.facts, { all: 0, late: 0 }, NOW)} />
         </Shot>
+        <h3>Comments</h3>
+        <p>At the foot of every open dealer. For what no step asks: how they pace their orders, who to be careful with. The last one shows on the dealer&rsquo;s closed line, marked <strong>New comment</strong> until you open the dealer. Everybody has their own mark. They are the same notes the account has in its history.</p>
         <p className="help-note">What you record is what counts. A visit nobody wrote down does not show here.</p>
       </section>
 

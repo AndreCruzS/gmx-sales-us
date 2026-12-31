@@ -51,18 +51,18 @@ describe("Develop: one thing at a time, and no order", () => {
     expect(now(dealer(), facts(), { all: 2, late: 1 })).toEqual(["promised"]);
     expect(now(dealer(), facts(), { all: 1, late: 0 })).toEqual([]);
   });
-  it("a contact every 2 weeks, then the display, a builder and a quote", () => {
-    expect(now(dealer(), facts({ lastContact: "2026-12-14T00:00:00Z" }))).toEqual(["follow"]);
+  it("a contact every 3 weeks, then the display, a builder and a quote", () => {
+    expect(now(dealer(), facts({ lastContact: "2026-12-07T00:00:00Z" }))).toEqual(["follow"]);
     expect(now(dealer(), facts(seen))).toEqual(["display"]);
     expect(now(dealer(), facts({ ...seen, displayWall: true }))).toEqual(["builder"]);
     expect(now(dealer(), facts({ ...seen, displayWall: true, lastBuilder: seen.lastContact }))).toEqual(["request"]);
   });
   it("suggests the same thing on the row, and a quote nobody spoke about is the reason", () => {
-    expect(suggestionOf(dealer(), facts(), NOW)).toBe("Follow up, with a reason");
+    expect(suggestionOf(dealer(), facts(), NOW)).toBe("Check in, with a reason");
     expect(suggestionOf(dealer(), facts(seen), NOW)).toBe("Get the display wall up");
     expect(suggestionOf(dealer({ quotes: 1 }), facts({ lastQuote: "2026-12-21T00:00:00Z", ...seen }), NOW)).toBe("Follow up on the quote");
     const all = facts({ ...seen, displayWall: true, lastBuilder: seen.lastContact, lastQuote: "2026-12-01T00:00:00Z" });
-    expect(suggestionOf(dealer({ quotes: 1 }), all, NOW)).toBe("Follow up, with a reason");
+    expect(suggestionOf(dealer({ quotes: 1 }), all, NOW)).toBe("Check in, with a reason");
   });
 });
 

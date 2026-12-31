@@ -10,7 +10,7 @@
 // each line says what is known, and at most ONE is the thing to do now.
 
 import { waitingLabel, isWaiting } from "./help";
-import { orderDay, orderFact, type PlayAct, type PlayFacts } from "./plays";
+import { CHECK_IN_DAYS, orderDay, orderFact, type PlayAct, type PlayFacts } from "./plays";
 import type { StagedDealer } from "./stages";
 
 export interface Move {
@@ -28,10 +28,6 @@ export interface Move {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY = 86_400_000;
-/** "Follow up at least every 2 weeks". */
-const CONTACT_DAYS = 14;
-/** In Retain, "at least once a month". */
-const MONTH_DAYS = 30;
 
 const daysAgo = (iso: string, now: Date) => Math.floor((now.getTime() - Date.parse(iso)) / DAY);
 const older = (iso: string | null, days: number, now: Date) => !iso || daysAgo(iso, now) > days;
@@ -51,7 +47,7 @@ const CONNECT: readonly { key: string; text: string; steps: readonly string[] }[
 type Draft = Omit<Move, "done" | "now"> & { due: boolean };
 
 function develop(f: PlayFacts, booked: { all: number; late: number }, now: Date): Draft[] {
-  const quiet = older(f.lastContact, CONTACT_DAYS, now);
+  const quiet = older(f.lastContact, CHECK_IN_DAYS, now);
   // A price nobody spoke about since is a reason by itself.
   const quoted = f.lastQuote !== null && (!f.lastContact || f.lastContact < f.lastQuote) && older(f.lastQuote, 7, now);
   return [
@@ -64,10 +60,10 @@ function develop(f: PlayFacts, booked: { all: number; late: number }, now: Date)
     },
     {
       key: "follow",
-      text: "Follow up at least every 2 weeks, with a reason",
+      text: "Check in at least every 3 weeks, with a reason",
       fact: f.lastContact ? `Last contact ${day(f.lastContact, now)}` : "No contact recorded yet",
       due: quiet || quoted,
-      act: { label: "Plan a follow-up", nextStep: quoted ? "Follow up on the quote" : "Follow up: " },
+      act: { label: "Plan a check-in", nextStep: quoted ? "Follow up on the quote" : "Check in: " },
     },
     {
       key: "display",
@@ -125,10 +121,10 @@ function retain(f: PlayFacts, now: Date): Draft[] {
     },
     {
       key: "follow",
-      text: "Follow up at least once a month, with a reason",
+      text: "Check in at least every 3 weeks, with a reason",
       fact: f.lastContact ? `Last contact ${day(f.lastContact, now)}` : "No contact recorded yet",
-      due: older(f.lastContact, MONTH_DAYS, now),
-      act: { label: "Plan a follow-up", nextStep: "Follow up: " },
+      due: older(f.lastContact, CHECK_IN_DAYS, now),
+      act: { label: "Plan a check-in", nextStep: "Check in: " },
     },
     {
       key: "train",
@@ -198,5 +194,5 @@ export function suggestionOf(d: StagedDealer, f: PlayFacts, now: Date): string {
   const moves = movesOf(d, f, { all: 0, late: 0 }, now);
   const pick = moves.find((m) => m.now) ?? moves.find((m) => m.key === "follow");
   if (pick?.key === "follow" && pick.act && "nextStep" in pick.act && !pick.act.nextStep.endsWith(": ")) return pick.act.nextStep;
-  return pick?.key === "follow" ? "Follow up, with a reason" : (pick?.text ?? "Set the next step");
+  return pick?.key === "follow" ? "Check in, with a reason" : (pick?.text ?? "Set the next step");
 }

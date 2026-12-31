@@ -1,7 +1,7 @@
 // DEVELOP, step by step (checklist.ts). The goal is the habit of ordering.
 
 import {
-  BUILDERS, after, answered, column, day, dayStart, facts, keepInTouch, newestFirst, resultFact, signed, step,
+  BUILDERS, after, answered, checkIn, column, day, dayStart, facts, newestFirst, resultFact, signed, step,
   type ChecklistReads, type Column, type Doing, type Step,
 } from "./checklist";
 
@@ -147,7 +147,7 @@ export function developOf(r: ChecklistReads, now: Date): Column[] {
     }),
   ];
 
-  // ── Follow-up: never without a next step, never two weeks without a word ──
+  // ── Check-in: never without a next step, never three weeks without a word ──
   const others = open.filter((a) => a !== coming);
   const behind = others.filter((a) => a.due_date < today).length;
   // Out with a builder: on his site, or meeting him. Once is enough to check it.
@@ -173,14 +173,7 @@ export function developOf(r: ChecklistReads, now: Date): Column[] {
       promised: others,
       doing: [{ by: "form", act: { label: "Add an item", nextStep: "" } }],
     }),
-    keepInTouch(
-      "follow_two_weeks",
-      "Follow up at least every 2 weeks, always with a reason",
-      "It checks itself for two weeks after every contact you record, and then asks again.",
-      14,
-      events[0] ?? null,
-      now,
-    ),
+    checkIn(events[0] ?? null, now),
   ];
 
   return [
@@ -188,6 +181,6 @@ export function developOf(r: ChecklistReads, now: Date): Column[] {
     column("quote", "Quote", quote, q ? (out > 1 ? `${q.name}, the newest of ${out} out` : q.name) : null, { by: "form", act: { label: "Create another quote", quote: true } }),
     column("samples", "Samples", samples, null, { by: "mark", label: "Send samples again", key: "sample_again" }),
     column("display", "Display", display),
-    column("follow", "Follow-up", follow),
+    column("follow", "Check-in", follow),
   ];
 }

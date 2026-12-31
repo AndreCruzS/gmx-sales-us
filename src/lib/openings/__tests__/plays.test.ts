@@ -33,7 +33,7 @@ describe("all there is to do, side by side", () => {
   it("is always five, in the same places, with how many times", () => {
     const f = facts({ visits: 3, followUps: 1, displayWall: true });
     const say = (d: StagedDealer) => talliesOf(d, f).map((t) => `${t.count ?? t.there} ${t.label}`);
-    expect(say(dealer({ quotes: 2 }))).toEqual(["0 Samples", "3 Visits", "2 Quotes", "1 Follow-ups", "true Display"]);
+    expect(say(dealer({ quotes: 2 }))).toEqual(["0 Samples", "3 Visits", "2 Quotes", "1 Check-ins", "true Display"]);
     const g = facts({ orders: { ...NO_ORDERS, in12: 4 } });
     expect(talliesOf(dealer({ stage: "RECURRING" }), g)[0]).toMatchObject({ label: "Orders", count: 4 });
   });

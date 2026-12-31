@@ -67,7 +67,7 @@ describe("the agent's server", () => {
 
   it("still lists its tools", async () => {
     const body = await finished(await call("tools/list"));
-    expect(body).toContain('"record_order"');
+    for (const t of ["record_order", "check_step", "read_comments", "cancel_event"]) expect(body).toContain(`"${t}"`);
     expect(body).toContain('"find"');
   });
 });

@@ -7,7 +7,7 @@
 // an order with only the new LF. "Something new" is for products they do not buy.
 
 import {
-  after, answered, column, day, dayStart, daysSince, facts, keepInTouch, newestFirst, resultFact, signed, step,
+  after, answered, checkIn, column, day, dayStart, daysSince, facts, newestFirst, resultFact, signed, step,
   type ChecklistReads, type Column, type Doing, type Step,
 } from "./checklist";
 import type { OrderBook } from "./orders";
@@ -187,7 +187,7 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
     }),
   ];
 
-  // ── Follow-up ──
+  // ── Check-in ──
   const debts = open.filter((a) => a.activity_id !== null);
   const next = open[0] ?? null;
   // A visit is not checked off: it is reported, in its own column.
@@ -199,7 +199,7 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
       late: debts.some((a) => a.due_date < today),
       promised: debts,
     }),
-    keepInTouch("follow_month", "Follow up at least once a month, with a reason", "It checks itself for a month after every contact you record, and then asks again.", 30, events[0] ?? null, now),
+    checkIn(events[0] ?? null, now),
     step("follow_next", "Always leave with a next step booked", todo.length > 0 ? "Check each one off when it is done." : "A visit, a call, something to send: with a day.", {
       done: next !== null,
       fact: next ? `${next.action}: ${when(next).text}` : "Nothing booked",
@@ -215,6 +215,6 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
     column("visit", "Visit", visit, null, { by: "form", act: { label: "Plan the next visit", visit: null } }),
     column("new", "Something new", fresh, product?.note ?? null, { by: "product", label: "Choose another product" }),
     column("display", "Display", display),
-    column("follow", "Follow-up", follow),
+    column("follow", "Check-in", follow),
   ];
 }

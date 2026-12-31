@@ -2,18 +2,14 @@
 
 // One of a dealer's three cards: which step it is, its title (with the stroke
 // while it is the card in force), the count, a dot a check, the status word,
-// its checks (opening-item.tsx) and what was said about it (card-comments.tsx). Every word and number comes from the view model.
+// then its checks (opening-item.tsx). Every word and number comes from the view model.
 
 import type { CardView } from "@/lib/openings/view";
-import type { NoteCard } from "@/lib/domain/schemas";
-import type { BoardDealer, CardKey } from "@/lib/openings/types";
+import type { BoardDealer } from "@/lib/openings/types";
 import type { SaveDate } from "./item-date";
 import type { HelpActions } from "./help-ask";
-import { CardComments } from "./card-comments";
 import { OpeningItem, type SaveName } from "./opening-item";
 import { StepDots } from "./stage-track";
-
-const NOTE_CARD: Record<CardKey, NoteCard> = { DEALER: "dealer", DISTRIBUTOR: "distributor", MARKETING: "marketing" };
 
 export function OpeningCard({
   card,
@@ -75,7 +71,6 @@ export function OpeningCard({
           />
         ))}
       </ul>
-      <CardComments card={NOTE_CARD[card.key]} title={card.title} />
     </section>
   );
 }

@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SellThroughRow } from "@/lib/domain/sell-through";
 import { fetchAllPages } from "@/lib/supabase/page";
 import { bookedByAccount, byUrgency, nextUp, waitingOn, whenLabel, type Booked, type NextUp } from "./next-up";
+import { fetchLastComments, type LastComment } from "./comments";
 import { suggestionOf } from "./next-moves";
 import { NO_ORDERS, coveredFor, isHighPriority, readOrders, type RecordedOrder, type StockCheck } from "./orders";
 import { lastOf, type PlayFacts } from "./plays";
@@ -52,6 +53,8 @@ export type DealerRowData = StagedDealer & {
   high: boolean;
   /** Days since anything happened there. */
   idle: number;
+  /** The last thing anybody wrote about it. */
+  comment?: LastComment | null;
 };
 
 type Seen = { account_id: string; occurred_at: string; activity_type: string };
@@ -139,13 +142,15 @@ export interface DealerReads {
   groups?: ReadonlySet<string>;
   /** YYYY-MM-DD, the reader's day. */
   today?: string;
+  /** The last comment on each; not read for one dealer. */
+  comments?: ReadonlyMap<string, LastComment>;
 }
 
 /** The dealers the caller may see (or one of them) and a year of what happened there. */
 export async function fetchDealerReads(supabase: SupabaseClient, today: string, accountId?: string): Promise<DealerReads> {
   const [year, month] = today.split("-").map(Number);
   const first = (by: number) => new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 10);
-  const [accounts, sold, seen, kept, orders, looks, cover, yards] = await Promise.all([
+  const [accounts, sold, seen, kept, orders, looks, cover, yards, comments] = await Promise.all([
     fetchAllPages<AccountRow>((from, to) => {
       const q = supabase
         .from("accounts")
@@ -196,6 +201,8 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
     }),
     supabase.rpc("dealer_file_coverage"),
     accountId ? supabase.from("accounts").select("id").eq("parent_account_id", accountId).limit(1) : null,
+    // The list stands without them.
+    accountId ? undefined : fetchLastComments(supabase).catch(() => undefined),
   ]);
   if (cover.error) throw new Error(cover.error.message);
   const lastDone = new Map<string, string>();
@@ -212,6 +219,7 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
     coverage: new Map(((cover.data ?? []) as { distributor_id: string; last_period: string }[]).map((c) => [c.distributor_id, c.last_period] as const)),
     groups: accountId && yards?.data?.length ? new Set([accountId]) : undefined,
     today,
+    comments,
   };
 }
 
@@ -232,7 +240,7 @@ function newest(...at: (string | null | undefined)[]): string | null {
  * they have. With null, every dealer that was read, whoever has it.
  */
 export function dealerRows(
-  { accounts, purchases, lastSeen, lastDone, recorded, checks, coverage, groups: known, today }: DealerReads,
+  { accounts, purchases, lastSeen, lastDone, recorded, checks, coverage, groups: known, today, comments }: DealerReads,
   own: { openings: readonly BoardDealer[]; quotes: readonly QuoteRef[]; agenda: readonly Booked[] },
   who: string | null,
   now: Date,
@@ -295,6 +303,7 @@ export function dealerRows(
         booked: steps,
         next: nextUp(d, steps, now),
         waiting: waitingOn(d),
+        comment: comments?.get(d.id) ?? null,
         ...pulseOf(
           d,
           {
@@ -313,10 +322,11 @@ export function dealerRows(
 }
 
 /** What the row of words over the list keeps: the late ones, or one of the buckets. */
-export type Only = "LATE" | "HELP" | Pulse;
+export type Only = "LATE" | "HELP" | "COMMENT" | Pulse;
 
 export function keepsRow(d: DealerRowData, only: Only, today: string): boolean {
   if (only === "LATE") return whenLabel(d.next, today).tone === "late";
+  if (only === "COMMENT") return (d.comment?.unread ?? 0) > 0;
   return only === "HELP" ? d.waiting !== null : d.pulse === only;
 }
 
