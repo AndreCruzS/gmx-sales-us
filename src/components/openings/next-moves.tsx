@@ -1,37 +1,16 @@
 "use client";
 
-// WHAT TO DO NEXT, under the cards of an open dealer: one card each, side by
-// side, the thing to do now first (Andre, 2026-12-29). What is booked, then the
-// list of the stage (lib/openings/next-moves.ts). When they do not fit they are
-// a carousel: swiped, or moved with the two arrows.
+// WHAT TO DO NEXT, under the cards of a dealer in Connect: the stage's own list
+// (lib/openings/next-moves.ts), one card each, side by side, the thing to do now
+// first (Andre, 2026-12-29). Only what the stage asks for: what the rep books is
+// a list of its own (booked-list.tsx, meeting of 2026-12-30). When they do not
+// fit they are a carousel: swiped, or moved with the two arrows.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CancelEvent, mayCancel } from "@/components/cancel-event";
 import { CheckIcon, ChevronRightIcon } from "@/components/icons";
 import { inOrder, type Move } from "@/lib/openings/next-moves";
-import { whenLabel, type Booked } from "@/lib/openings/next-up";
-import type { PlayAct } from "@/lib/openings/plays";
 
-export function NextMoves({
-  stage,
-  moves,
-  booked,
-  today,
-  onAct,
-  onChecks,
-  onCancelled,
-}: {
-  /** The stage being read, by its name; null while it is not known. */
-  stage: string | null;
-  moves: readonly Move[];
-  booked: readonly Booked[];
-  today: string;
-  onAct: (act: PlayAct) => void;
-  /** Opens the first 8 checks, where a Connect card is done. Absent when they are in sight. */
-  onChecks?: () => void;
-  /** A booked visit, call or meeting was cancelled. Absent, none can be. */
-  onCancelled?: () => void;
-}) {
+export function NextMoves({ stage, moves }: { /** The stage being read, by its name. */ stage: string; moves: readonly Move[] }) {
   const strip = useRef<HTMLUListElement>(null);
   // Which way there is more to see; none when all of it fits.
   const [more, setMore] = useState({ back: false, on: false });
@@ -53,8 +32,7 @@ export function NextMoves({
     const el = strip.current;
     el?.scrollBy({ left: by * el.clientWidth * 0.8, behavior: "smooth" });
   };
-  const cards = inOrder(moves, booked, today);
-  const title = stage ? `What to do next in ${stage}` : "What to do next";
+  const title = `What to do next in ${stage}`;
 
   return (
     <div className="next-moves">
@@ -72,41 +50,19 @@ export function NextMoves({
         )}
       </div>
       <ul className="moves" ref={strip} onScroll={measure} aria-label={title}>
-        {cards.map((c) => {
-          const when = c.booked
-            ? whenLabel({ action: c.booked.action, date: c.booked.due_date, time: c.booked.due_time ?? null }, today)
-            : null;
-          return (
-            <li key={c.key} className="move" data-now={c.now || undefined} data-done={c.done || undefined}>
-              <span className="move-tag">
-                {c.now ? "Do this next" : c.booked ? "Booked" : c.done ? (
-                  <>
-                    <CheckIcon size={14} /> Done
-                  </>
-                ) : null}
-              </span>
-              <span className="move-text">{c.text}</span>
-              {when ? (
-                <span className="drow-when" data-tone={when.tone}>
-                  {when.text}
-                </span>
-              ) : (
-                c.fact && <span className="move-fact">{c.fact}</span>
-              )}
-              {c.booked && c.booked.kind && mayCancel(c.booked) && onCancelled && <CancelEvent event={{ id: c.booked.id, kind: c.booked.kind }} onCancelled={onCancelled} />}
-              {c.act && (
-                <button type="button" className={`${c.now ? "btn-primary" : "btn-secondary"} act-btn`} onClick={() => onAct(c.act!)}>
-                  {c.act.label}
-                </button>
-              )}
-              {!c.act && !c.booked && !c.done && onChecks && (
-                <button type="button" className={`${c.now ? "btn-primary" : "btn-secondary"} act-btn`} onClick={onChecks}>
-                  Open the checks
-                </button>
-              )}
-            </li>
-          );
-        })}
+        {inOrder(moves).map((c) => (
+          <li key={c.key} className="move" data-now={c.now || undefined} data-done={c.done || undefined}>
+            <span className="move-tag">
+              {c.now ? "Do this next" : c.done ? (
+                <>
+                  <CheckIcon size={14} /> Done
+                </>
+              ) : null}
+            </span>
+            <span className="move-text">{c.text}</span>
+            {c.fact && <span className="move-fact">{c.fact}</span>}
+          </li>
+        ))}
       </ul>
     </div>
   );

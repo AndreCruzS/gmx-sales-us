@@ -39,6 +39,7 @@ export type Database = {
           account_id: string
           author_id: string | null
           body: string
+          card: string | null
           created_at: string
           created_via: string | null
           id: string
@@ -49,6 +50,7 @@ export type Database = {
           account_id: string
           author_id?: string | null
           body: string
+          card?: string | null
           created_at?: string
           created_via?: string | null
           id?: string
@@ -59,6 +61,7 @@ export type Database = {
           account_id?: string
           author_id?: string | null
           body?: string
+          card?: string | null
           created_at?: string
           created_via?: string | null
           id?: string

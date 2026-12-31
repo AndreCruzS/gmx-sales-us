@@ -10,7 +10,6 @@
 // each line says what is known, and at most ONE is the thing to do now.
 
 import { waitingLabel, isWaiting } from "./help";
-import { whenLabel, type Booked } from "./next-up";
 import { orderDay, orderFact, type PlayAct, type PlayFacts } from "./plays";
 import type { StagedDealer } from "./stages";
 
@@ -169,7 +168,8 @@ export function movesOf(d: StagedDealer, f: PlayFacts, booked: { all: number; la
         fact: asked ? waitingLabel(asked.help!) : own.length > 1 && left.length > 0 && left.length < own.length ? `${left.length} left` : "",
         done: own.length > 0 && left.length === 0,
         // A step somebody owes an answer on is not the rep's to do now.
-        free: left.some((i) => !isWaiting(i)),
+        // With no cards yet, all of it is still to do.
+        free: own.length === 0 || left.some((i) => !isWaiting(i)),
         act: null,
       };
     });
@@ -184,25 +184,13 @@ export function movesOf(d: StagedDealer, f: PlayFacts, booked: { all: number; la
   return drafts.map(({ key, text, fact, act }) => ({ key, text, fact, act, done: false, now: key === first?.key }));
 }
 
-/** One card of the strip: a line of the stage's list, or something booked. */
-export type MoveCard = Move & { booked?: Booked };
-
 /**
- * The cards in the order they are read: what to do now first, then what is
- * booked, then the rest, and what is done at the end. Something booked that is
- * late or for today is itself the thing to do now, ahead of the line that only
- * says promises are late; a Connect step keeps its place when it is due first.
+ * The cards in the order they are read: what to do now first, what is done at
+ * the end. What the rep booked is a list of its own (booked-list.tsx).
  */
-export function inOrder(moves: readonly Move[], booked: readonly Booked[], today: string): MoveCard[] {
-  const own = moves.find((m) => m.now);
-  const tone = booked[0] ? whenLabel({ action: "", date: booked[0].due_date, time: null }, today).tone : "none";
-  const pressing = (tone === "late" || tone === "today") && (!own || own.key === "promised");
-  const agenda: MoveCard[] = booked.map((b, i) => ({
-    key: b.id, text: b.action, fact: "", done: false, now: pressing && i === 0, act: null, booked: b,
-  }));
-  const rest: MoveCard[] = moves.map((m) => (pressing ? { ...m, now: false } : m));
-  const rank = (c: MoveCard) => (c.now ? 0 : c.booked ? 1 : c.done ? 3 : 2);
-  return [...agenda, ...rest].sort((a, b) => rank(a) - rank(b));
+export function inOrder(moves: readonly Move[]): Move[] {
+  const rank = (m: Move) => (m.now ? 0 : m.done ? 2 : 1);
+  return [...moves].sort((a, b) => rank(a) - rank(b));
 }
 
 /** What the stage suggests when nothing is booked with a dealer: the one thing of its list. */

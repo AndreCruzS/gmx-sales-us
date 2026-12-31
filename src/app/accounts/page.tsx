@@ -42,6 +42,7 @@ import type { SellThroughRow } from "@/lib/domain/sell-through";
 import { displayAccountName } from "@/lib/format";
 import { getOfflineLayer, type CachedAccount } from "@/lib/offline";
 import { fetchDealerReads } from "@/lib/openings/dealer-list";
+import { StageTrack } from "@/components/openings/stage-track";
 import { STAGES } from "@/lib/openings/stages";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/page";
@@ -340,12 +341,7 @@ function Book({ role, me, startOwner }: { role: string | null; me: string; start
                     {STAGES.find((s) => s.key === r.stage)!.label}
                     {r.checks && <span className="book-checks">{`${r.checks.done} of ${r.checks.total}`}</span>}
                   </span>
-                  <span className="book-stage" aria-hidden="true">
-                    {STAGES.map((s, i) => {
-                      const at = STAGES.findIndex((x) => x.key === r.stage);
-                      return <span key={s.key} data-at={i < at ? "past" : i === at ? "here" : undefined} />;
-                    })}
-                  </span>
+                  <StageTrack stage={r.stage} />
                 </span>
                 {desk && (
                   <span role="cell" className="dw-row-with">

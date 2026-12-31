@@ -19,9 +19,12 @@ import { AccountOwner } from "@/components/account-owner";
 import { DealStageSheet } from "@/components/deal-stage-sheet";
 import { useOffline } from "@/components/offline-provider";
 import { useDealerActs } from "@/components/openings/dealer-acts";
+import { BookedList } from "@/components/openings/booked-list";
+import { DealerComments } from "@/components/openings/card-comments";
 import { NextMoves } from "@/components/openings/next-moves";
 import { StageBoard } from "@/components/openings/stage-board";
 import { OpeningCard } from "@/components/openings/opening-card";
+import { UnstartedCards } from "@/components/openings/unstarted-cards";
 import { useOpeningBoard } from "@/components/openings/use-opening-board";
 import { SidePanel } from "@/components/side-panel";
 import { bookRows } from "@/lib/accounts/book";
@@ -30,7 +33,6 @@ import { timelineOf } from "@/lib/accounts/timeline";
 import { humanize } from "@/lib/domain/enums";
 import { isAdmin } from "@/lib/domain/roles";
 import { displayAccountName } from "@/lib/format";
-import { startCards } from "@/lib/openings/data";
 import { onSaid } from "@/lib/voice/say-open";
 import { dealerRows, fetchDealerReads, type DealerReads } from "@/lib/openings/dealer-list";
 import { movesOf } from "@/lib/openings/next-moves";
@@ -194,8 +196,6 @@ export function DealerView({
   const [editing, setEditing] = useState(false);
   const [noting, setNoting] = useState(false);
   const [checks, setChecks] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
   const [staging, setStaging] = useState<Opportunity | null>(null);
   const checksId = useId();
 
@@ -292,31 +292,32 @@ export function DealerView({
   const now = extra?.now ?? board.now ?? null;
   const row = dealer?.row ?? null;
   const today = isoDay(now ?? new Date());
-  const late = booked.filter((b) => b.due_date < today).length;
-  const moves = (row && now ? movesOf(row, row.facts, { all: booked.length, late }, now) : []).map((m) =>
-    // Its wall is already being made: there is nothing to talk them into.
-    m.key === "display" && wall?.step ? { ...m, fact: `${wall.code}, step ${wall.step.no} of ${wall.total}`, act: null, now: false } : m,
-  );
   const connecting = row?.stage === "OPENING";
   const mayWork = opening !== null && canWork(opening, role, me || null);
   const progress = opening ? dealerProgress(opening) : null;
 
-  async function start() {
-    setStarting(true);
-    setStartError(null);
-    try {
-      // A rep starts them for himself; an admin for the rep who has the dealer,
-      // or with no rep yet when whoever has it is not one.
-      const forRep = admin && account.owner_id && extra?.reps.has(account.owner_id) ? account.owner_id : undefined;
-      await startCards(getSupabaseBrowserClient(), id, forRep);
-      setChecks(true);
-      refresh();
-    } catch (e) {
-      setStartError(e instanceof Error ? e.message : "The checks could not be started");
-    } finally {
-      setStarting(false);
-    }
-  }
+  const firstChecks = opening && now && (
+    <div className="drow-cards" id={checksId}>
+      {cardsOf(opening, now, !connecting).map((card) => (
+        <OpeningCard
+          key={card.key}
+          card={card}
+          dealer={opening}
+          now={now}
+          disabled={!mayWork || !board.online}
+          pending={!connecting}
+          onToggle={(itemId, done) => void board.toggle(itemId, done)}
+          onSetDate={board.setDate}
+          onName={async (itemId, person) => {
+            const refused = await board.name(itemId, person);
+            if (refused === null) void reload();
+            return refused;
+          }}
+          help={opening.owner_id === me ? board.help : undefined}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <div className="acct pt-1">
@@ -390,9 +391,9 @@ export function DealerView({
           Where this dealer stands could not be read. Try again in a moment.
         </p>
       )}
-      {(board.tickError ?? startError ?? removeError) && (
+      {(board.tickError ?? removeError) && (
         <p className="op-alert" role="alert">
-          {board.tickError ?? startError ?? removeError}
+          {board.tickError ?? removeError}
         </p>
       )}
 
@@ -404,68 +405,53 @@ export function DealerView({
 
       {(row || booked.length > 0) && (
         <section className="acct-next">
-          {/* Develop and Retain say it all in their columns (Andre, 2026-12-30). */}
-          {(!row || connecting) && (
-            <NextMoves
-              stage={row ? STAGES.find((s) => s.key === row.stage)!.label : null}
-              moves={moves}
-              booked={booked}
-              today={today}
-              onAct={act}
-              onCancelled={refresh}
-              onChecks={connecting && opening && !checks ? () => setChecks(true) : undefined}
-            />
-          )}
-          <div className="drow-actions">
-            <button type="button" className="btn-secondary act-btn" onClick={() => act({ label: "Add a next step", nextStep: "" })}>
-              Add a next step
-            </button>
-            {connecting && !opening && openingReady && !board.loadError && (
-              <button type="button" className="btn-primary act-btn" disabled={starting} onClick={() => void start()}>
-                {starting ? "Starting…" : "Start the first 8 checks"}
-              </button>
+          <DealerComments dealerId={id} onSaved={refresh}>
+            {connecting && !opening && openingReady && !board.loadError && now && (
+              // A rep's own; an admin's are for the rep who has the dealer, or for
+              // nobody yet when whoever has it is not one.
+              <UnstartedCards
+                dealer={account}
+                now={now}
+                disabled={!board.online}
+                startFor={admin && account.owner_id && extra?.reps.has(account.owner_id) ? account.owner_id : undefined}
+                help={admin ? undefined : board.help}
+                onStarted={refresh}
+              />
             )}
-            {progress && (
-              <button type="button" className="btn-secondary act-btn" aria-expanded={checks} aria-controls={checksId} onClick={() => setChecks((c) => !c)}>
-                {checks ? "Hide the first 8 checks" : `The first ${progress.total} checks, ${progress.done} done`}
-              </button>
+            {/* The cards are what there is to work: first in Connect, as on Home. */}
+            {connecting && firstChecks}
+            {/* Develop and Retain say it all in their columns (Andre, 2026-12-30). */}
+            {(!row || connecting) && (
+              <>
+                {row && now && <NextMoves stage={STAGES[0].label} moves={movesOf(row, row.facts, { all: 0, late: 0 }, now)} />}
+                <BookedList booked={booked} today={today} disabled={offline} mine={!admin} onChanged={refresh} />
+              </>
             )}
-          </div>
-          {row && row.stage !== "OPENING" && now && (
-            <StageBoard
-              dealer={account}
-              now={now}
-              disabled={offline}
-              mine={!admin}
-              stage={row.stage}
-              facts={row.facts}
-              stamp={`${stamp} ${booked.map((b) => b.id).join()} ${opportunities.map((o) => `${o.id}${o.stage}`).join()}`}
-              onAct={act}
-              onChanged={refresh}
-            />
-          )}
-          {checks && opening && now && (
-            <div className="drow-cards" id={checksId}>
-              {cardsOf(opening, now, !connecting).map((card) => (
-                <OpeningCard
-                  key={card.key}
-                  card={card}
-                  dealer={opening}
-                  now={now}
-                  disabled={!mayWork || !board.online}
-                  pending={!connecting}
-                  onToggle={(itemId, done) => void board.toggle(itemId, done)}
-                  onSetDate={board.setDate}
-                  onName={async (itemId, person) => {
-                    const refused = await board.name(itemId, person);
-                    if (refused === null) void reload();
-                    return refused;
-                  }}
-                  help={opening.owner_id === me ? board.help : undefined}
-                />
-              ))}
+            <div className="drow-actions">
+              <button type="button" className="btn-secondary act-btn" onClick={() => act({ label: "Add a next step", nextStep: "" })}>
+                Add a next step
+              </button>
+              {progress && !connecting && (
+                <button type="button" className="btn-secondary act-btn" aria-expanded={checks} aria-controls={checksId} onClick={() => setChecks((c) => !c)}>
+                  {checks ? "Hide the first 8 checks" : `The first ${progress.total} checks, ${progress.done} done`}
+                </button>
+              )}
             </div>
-          )}
+            {row && row.stage !== "OPENING" && now && (
+              <StageBoard
+                dealer={account}
+                now={now}
+                disabled={offline}
+                mine={!admin}
+                stage={row.stage}
+                facts={row.facts}
+                stamp={`${stamp} ${booked.map((b) => b.id).join()} ${opportunities.map((o) => `${o.id}${o.stage}`).join()}`}
+                onAct={act}
+                onChanged={refresh}
+              />
+            )}
+            {!connecting && checks && firstChecks}
+          </DealerComments>
         </section>
       )}
 

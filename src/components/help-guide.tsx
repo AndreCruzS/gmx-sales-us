@@ -195,10 +195,8 @@ function SampleRows({ rows }: { rows: DealerRowData[] }) {
           dealer={d}
           now={NOW}
           today={TODAY}
-          tagged
           open={false}
           disabled
-          starting={false}
           onOpen={nothing}
           onToggle={nothing}
           onBooked={nothing}
@@ -277,7 +275,7 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         </Shot>
         <ul>
           <li>
-            <strong>On the left,</strong> the dealer, its stage and the last thing that happened.
+            <strong>On the left,</strong> the dealer, the last thing that happened, and three dots: Connect, Develop, Retain. The yellow one is where the dealer stands.
           </li>
           <li>
             <strong>In the middle,</strong> what has been done. In Connect, how many of the 8 steps. After that, everything there is to do with a dealer, and how many times you did it in the last 12 months.
@@ -359,7 +357,10 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
           <li>
             <strong>Auto</strong> means the app ticked it for you, because that person is already in your contacts. If it is wrong, untick it.
           </li>
-          <li>The app sets the deadlines. Only the office moves one.</li>
+          <li>The app sets the deadlines. Only the office moves one. They count from the PK, or from the first step you do.</li>
+          <li>
+            <strong>Add a comment</strong> at the foot of a card for what a check cannot say. The office reads it too, and it stays in the dealer&rsquo;s history.
+          </li>
         </ul>
         <p className="help-rule">Never leave a PK without a next step.</p>
       </section>
@@ -425,10 +426,10 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         </dl>
         <h3>What to do next</h3>
         <p>
-          Under a dealer in Connect are the things to do, side by side. The first one is marked <strong>Do this next</strong>. When something is booked ahead, that comes first and nothing is marked. Swipe, or press the arrows, to see the rest. In Develop and Retain the columns say it.
+          Under a dealer in Connect are the things to do, side by side. The first one is marked <strong>Do this next</strong>. Swipe, or press the arrows, to see the rest. What you book yourself is under it, in <strong>Next steps</strong>: check it off when it is done. In Develop and Retain the columns say it.
         </p>
         <Shot caption="Both people are known, so the e-mails to them come next.">
-          <NextMoves stage="Connect" moves={movesOf(OPENING, OPENING.facts, { all: 0, late: 0 }, NOW)} booked={[]} today={TODAY} onAct={nothing} />
+          <NextMoves stage="Connect" moves={movesOf(OPENING, OPENING.facts, { all: 0, late: 0 }, NOW)} />
         </Shot>
         <p className="help-note">What you record is what counts. A visit nobody wrote down does not show here.</p>
       </section>

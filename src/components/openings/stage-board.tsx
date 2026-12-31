@@ -22,6 +22,8 @@ import { EXTRA_WORDS, retainOf } from "@/lib/openings/retain";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { onSaid } from "@/lib/voice/say-open";
 import { makeCopies } from "@/lib/walls/image";
+import { CardComments } from "./card-comments";
+import { StepDots } from "./stage-track";
 
 type Contact = Extract<Doing, { by: "contact" }>;
 type Result = Extract<Doing, { by: "result" }>;
@@ -271,6 +273,7 @@ export function StageColumns({
             <span className="op-fig">
               {c.done}/{c.steps.length}
             </span>
+            <StepDots done={c.steps.map((s) => s.done)} />
             {c.about && <p>{c.about}</p>}
           </header>
           <ul>
@@ -279,6 +282,7 @@ export function StageColumns({
             ))}
           </ul>
           {c.again && hands && !disabled && <Again doing={c.again} hands={hands} />}
+          <CardComments card={c.key} title={c.title} />
         </section>
       ))}
     </div>

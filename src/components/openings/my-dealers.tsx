@@ -14,7 +14,6 @@ import { DealerStages } from "@/components/openings/dealer-stages";
 import { BoardNotices, type BoardProps } from "@/components/openings/opening-board";
 import type { HelpActions } from "@/components/openings/help-ask";
 import { getOfflineLayer } from "@/lib/offline";
-import { startCards } from "@/lib/openings/data";
 import { dealerRows, fetchDealerReads, keepsRow, type DealerReads, type DealerRowData, type Only, type QuoteRef } from "@/lib/openings/dealer-list";
 import { doNow, whenLabel, type Booked } from "@/lib/openings/next-up";
 import { PULSES, type Stage } from "@/lib/openings/stages";
@@ -98,7 +97,6 @@ export function MyDealers({
     setOpenId(id);
     window.history.replaceState(null, "", id ? `${window.location.pathname}?dealer=${id}` : window.location.pathname);
   }, []);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     if (held || byDesk) return;
@@ -155,23 +153,6 @@ export function MyDealers({
     document.getElementById(`dealer-row-${cameBackTo.current}`)?.scrollIntoView({ block: "start" });
     cameBackTo.current = null;
   }, [rows]);
-
-  const startFor = desk?.startFor;
-  const start = useCallback(
-    async (accountId: string) => {
-      setBusyId(accountId);
-      setError(null);
-      try {
-        await startCards(getSupabaseBrowserClient(), accountId, startFor?.(accountId));
-        onStarted();
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "The cards could not be started");
-      } finally {
-        setBusyId(null);
-      }
-    },
-    [onStarted, startFor],
-  );
 
   if (!rows) {
     return error ? (
@@ -276,15 +257,14 @@ export function MyDealers({
               dealer={d}
               now={now}
               today={today}
-              tagged={stage === null}
               open={openId === d.id}
               disabled={disabled || offline}
-              starting={busyId === d.id}
               onOpen={() => openDealer(openId === d.id ? null : d.id)}
               onToggle={onToggle}
               onName={onName}
               help={help}
-              onStart={offline || busyId !== null ? undefined : () => void start(d.id)}
+              startFor={desk?.startFor(d.id)}
+              onStarted={offline ? undefined : onStarted}
               onQuoted={onQuoted}
               onRecorded={() => (!navigator.onLine ? setHeldAt(syncedAt ?? null) : desk ? desk.reload() : setStamp((n) => n + 1))}
               onBooked={(item) => (desk ? desk.reload() : setAgenda((list) => [...list, item]))}

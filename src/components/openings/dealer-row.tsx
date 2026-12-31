@@ -15,12 +15,19 @@ import { STAGES, openingAge, type Stage } from "@/lib/openings/stages";
 import { movesOf } from "@/lib/openings/next-moves";
 import { talliesOf } from "@/lib/openings/plays";
 import { cardsOf, dealerProgress } from "@/lib/openings/view";
+import { BookedList } from "./booked-list";
+import { DealerComments } from "./card-comments";
 import { useDealerActs } from "./dealer-acts";
 import { OpeningCard } from "./opening-card";
 import { NextMoves } from "./next-moves";
 import { StageBoard } from "./stage-board";
+import { StageSteps, StageTrack } from "./stage-track";
+import { UnstartedCards } from "./unstarted-cards";
 import type { HelpActions } from "./help-ask";
 import type { SaveName } from "./opening-item";
+
+/** Connect reads its steps, not the agenda. */
+const NONE_BOOKED = { all: 0, late: 0 };
 
 function startedLabel(days: number): string {
   if (days === 0) return "Started today";
@@ -31,15 +38,14 @@ export function DealerRow({
   dealer,
   now,
   today,
-  tagged,
   open,
   disabled,
-  starting,
   onOpen,
   onToggle,
   onName,
   help,
-  onStart,
+  startFor,
+  onStarted,
   onBooked,
   onQuoted,
   onRecorded,
@@ -50,18 +56,16 @@ export function DealerRow({
   now: Date;
   /** YYYY-MM-DD, the rep's own day. */
   today: string;
-  /** Say the stage beside the name: the list holds more than one. */
-  tagged: boolean;
   open: boolean;
   disabled: boolean;
-  /** The cards of this dealer are being started. */
-  starting: boolean;
   onOpen: () => void;
   onToggle: (itemId: string, done: boolean) => void;
   onName?: SaveName;
   help?: HelpActions;
-  /** Start the eight checks; absent when it cannot be done now. */
-  onStart?: () => void;
+  /** Whose name the first 8 checks start in, when it is not the reader's. */
+  startFor?: string;
+  /** The first thing done on them started them: they are read. */
+  onStarted?: () => void;
   onBooked: (item: Booked) => void;
   /** A quote was saved here: the figures are read again. */
   onQuoted: () => void;
@@ -81,7 +85,6 @@ export function DealerRow({
   const fresh = dealer.stage === "OPENING" && !opening;
   const when = whenLabel(dealer.next, today);
   const age = openingAge(dealer, now);
-  const booked = { all: dealer.booked.length, late: dealer.booked.filter((b) => b.due_date < today).length };
   const next = rowNext(dealer, now);
   const line = rowLine(dealer, now);
   const panel = `dealer-${dealer.id}`;
@@ -93,15 +96,12 @@ export function DealerRow({
         <span className="drow-who">
           <span className="drow-title">
             <span className="drow-name">{name}</span>
-            {tagged && (
-              <span className="stage-tag" data-stage={dealer.stage}>
-                {STAGES.find((s) => s.key === dealer.stage)!.label}
-              </span>
-            )}
             {dealer.atRisk && <span className="stage-tag" data-mark="risk">At risk</span>}
             {dealer.high && <span className="stage-tag" data-mark="high">High priority</span>}
           </span>
           <span className="drow-line">{owner ? [owner, line].filter(Boolean).join(" · ") : line}</span>
+          {/* Open, the large one under it says the same. */}
+          {!open && <StageTrack stage={dealer.stage} named />}
         </span>
         {dealer.stage === "OPENING" ? (
           // The opening is a checklist: how far along the eight.
@@ -149,91 +149,82 @@ export function DealerRow({
 
       {open && (
         <div className="drow-panel" id={panel}>
-          <div className="chip-row drow-parts" role="group" aria-label={`Stages of ${name}`}>
-            {STAGES.filter((s) => s.key !== "OPENING" || opening !== null || dealer.stage === "OPENING").map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                className="chip"
-                aria-pressed={reading === s.key}
-                onClick={() => setPart(s.key)}
-              >
-                {s.label}
-                {s.key === "OPENING" && progress && (
-                  <span className="chip-count">{` ${progress.done}/${progress.total}`}</span>
-                )}
-              </button>
-            ))}
-          </div>
-          {reading !== "OPENING" && (
-            <StageBoard
-              key={reading}
-              stage={reading}
-              facts={dealer.facts}
-              dealer={dealer}
-              now={now}
-              disabled={disabled}
-              mine={footer === undefined}
-              stamp={`${dealer.booked.map((b) => b.id).join()} ${dealer.quotes} ${dealer.facts.lastContact} ${dealer.facts.orders.last}`}
-              unread={dealer.booked.length > 0 && <NextMoves stage={null} moves={[]} booked={dealer.booked} today={today} onAct={onAct} />}
-              onAct={onAct}
-              onChanged={onRecorded}
+          <DealerComments dealerId={dealer.id}>
+            <StageSteps
+              stage={dealer.stage}
+              reading={reading}
+              has={(s) => s !== "OPENING" || opening !== null || dealer.stage === "OPENING"}
+              note={(s) => (s === "OPENING" && progress ? `${progress.done} of ${progress.total}` : null)}
+              name={name}
+              onRead={setPart}
             />
-          )}
-          {reading === "OPENING" && fresh && (
-            <button type="button" className="btn-primary drow-start" disabled={!onStart || starting} onClick={onStart}>
-              {starting ? "Starting…" : "Start the first 8 checks"}
-            </button>
-          )}
-          {reading === "OPENING" && opening && (
-            <div className="drow-cards">
-              {cardsOf(opening, now, dealer.stage === "RECURRING").map((card) => (
-                <OpeningCard
-                  key={card.key}
-                  card={card}
-                  dealer={opening}
-                  now={now}
-                  disabled={disabled}
-                  pending={dealer.stage === "RECURRING"}
-                  onToggle={onToggle}
-                  onName={onName}
-                  help={help}
-                />
-              ))}
-            </div>
-          )}
-          <section className="drow-booked">
-            {/* Develop and Retain say it all in their columns (Andre, 2026-12-30). */}
-            {reading === "OPENING" && (
-              <NextMoves
-                stage={STAGES[0].label}
-                // "Do this next" belongs to the stage the dealer is in; another one,
-                // pressed, is only read.
-                moves={movesOf({ ...dealer, stage: reading }, dealer.facts, booked, now).map((m) =>
-                  reading === dealer.stage ? m : { ...m, now: false },
-                )}
-                booked={reading === dealer.stage ? dealer.booked : []}
-                today={today}
+            {reading !== "OPENING" && (
+              <StageBoard
+                key={reading}
+                stage={reading}
+                facts={dealer.facts}
+                dealer={dealer}
+                now={now}
+                disabled={disabled}
+                mine={footer === undefined}
+                stamp={`${dealer.booked.map((b) => b.id).join()} ${dealer.quotes} ${dealer.facts.lastContact} ${dealer.facts.orders.last}`}
+                unread={<BookedList booked={dealer.booked} today={today} mine={footer === undefined} />}
                 onAct={onAct}
-                onCancelled={onRecorded}
+                onChanged={onRecorded}
               />
             )}
-            <div className="drow-actions">
-              {/* Past Connect the Follow-up card above has it. */}
+            {reading === "OPENING" && fresh && (
+              <UnstartedCards dealer={dealer} now={now} disabled={disabled || !onStarted} startFor={startFor} help={help} onStarted={() => onStarted?.()} />
+            )}
+            {reading === "OPENING" && opening && (
+              <div className="drow-cards">
+                {cardsOf(opening, now, dealer.stage === "RECURRING").map((card) => (
+                  <OpeningCard
+                    key={card.key}
+                    card={card}
+                    dealer={opening}
+                    now={now}
+                    disabled={disabled}
+                    pending={dealer.stage === "RECURRING"}
+                    onToggle={onToggle}
+                    onName={onName}
+                    help={help}
+                  />
+                ))}
+              </div>
+            )}
+            <section className="drow-booked">
+              {/* Develop and Retain say it all in their columns (Andre, 2026-12-30). */}
               {reading === "OPENING" && (
-                <button type="button" className="btn-primary act-btn" onClick={() => onAct({ label: "Add a next step", nextStep: "" })}>
-                  Add a next step
-                </button>
+                <>
+                  <NextMoves
+                    stage={STAGES[0].label}
+                    // "Do this next" belongs to the stage the dealer is in; another one,
+                    // pressed, is only read.
+                    moves={movesOf({ ...dealer, stage: reading }, dealer.facts, NONE_BOOKED, now).map((m) =>
+                      reading === dealer.stage ? m : { ...m, now: false },
+                    )}
+                  />
+                  {reading === dealer.stage && <BookedList booked={dealer.booked} today={today} disabled={disabled} mine={footer === undefined} onChanged={onRecorded} />}
+                </>
               )}
-              <button type="button" className="btn-primary act-btn" onClick={() => onAct({ label: "Record an order", order: true })}>
-                Record an order
-              </button>
-              <Link href={`/accounts/${dealer.id}`} className="btn-primary act-btn">
-                Open the account
-              </Link>
-              {footer}
-            </div>
-          </section>
+              <div className="drow-actions">
+                {/* Past Connect the Follow-up card above has it. */}
+                {reading === "OPENING" && (
+                  <button type="button" className="btn-primary act-btn" onClick={() => onAct({ label: "Add a next step", nextStep: "" })}>
+                    Add a next step
+                  </button>
+                )}
+                <button type="button" className="btn-primary act-btn" onClick={() => onAct({ label: "Record an order", order: true })}>
+                  Record an order
+                </button>
+                <Link href={`/accounts/${dealer.id}`} className="btn-primary act-btn">
+                  Open the account
+                </Link>
+                {footer}
+              </div>
+            </section>
+          </DealerComments>
         </div>
       )}
       {panels}
