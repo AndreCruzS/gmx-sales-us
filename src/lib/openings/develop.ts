@@ -1,13 +1,13 @@
 // DEVELOP, step by step (checklist.ts). The goal is 2,500 LF in 6 months.
 
 import {
-  BUILDERS, after, answered, checkIn, column, day, dayStart, facts, newestFirst, resultFact, signed, step,
+  BUILDERS, after, answered, checkIn, column, countOf, day, dayStart, facts, howToCheck, locked, newestFirst, resultFact, signed, step,
   type ChecklistReads, type Column, type Doing, type Step,
 } from "./checklist";
 
 export function developOf(r: ChecklistReads, now: Date): Column[] {
   const f = facts(r, now);
-  const { today, events, marks, mark, live, open, when, coming, made, owed, ofLast, promised } = f;
+  const { today, events, marks, mark, live, open, when, coming, made, owed, ofLast, promised, own } = f;
 
   // ── Visit: the one to come, or the last one made ──
   const plan: Doing = { by: "form", act: { label: "Plan a visit", visit: null } };
@@ -18,7 +18,7 @@ export function developOf(r: ChecklistReads, now: Date): Column[] {
       done: coming !== null || made !== null,
       fact: f.visitFact,
       late: f.visitLate,
-      doing: coming ? [{ by: "form", act: { label: "Plan another", visit: null } }, { by: "cancel", event: coming }] : [plan],
+      doing: coming ? [{ by: "form", act: { label: "Plan another", visit: null } }, ...(own ? [{ by: "cancel", event: own } as const] : [])] : [plan],
     }),
     step("visit_reason", "Write the reason for the visit", "It is part of the plan: why you are going, and what you will do there.", {
       done: made !== null || !!coming?.objective,
@@ -29,16 +29,16 @@ export function developOf(r: ChecklistReads, now: Date): Column[] {
       done: made !== null,
       fact: made ? signed(made, now) : null,
       late: f.visitLate,
-      doing: [{ by: "say", label: "Say how it went", visitId: coming?.id ?? null }],
+      doing: [{ by: "say", label: "Say how it went", visitId: own?.id ?? null }],
     }),
     step("visit_follow", "Follow up with the dealer", "A call or an e-mail after the visit, with a reason.", {
       done: followed !== null,
       fact: followed ? signed(followed, now) : null,
       doing: [{ by: "contact", label: "Record a follow-up", kind: "FOLLOW_UP", ask: "What was it about, and what did they say?" }],
     }),
-    step("visit_promised", "Complete every promised item", promised.length > 0 ? "Check each one off as you deliver it." : "What the report says you promised shows here.", {
+    step("visit_promised", "Complete every promised item", promised.length > 0 ? howToCheck(owed, "Check each one off as you deliver it.") : "What the report says you promised shows here.", {
       done: made !== null && owed.length === 0 && (ofLast.length > 0 || nothingOwed !== null),
-      fact: owed.length > 0 ? `${owed.length} still to deliver` : ofLast.length > 0 ? `${ofLast.length} delivered` : nothingOwed ? "Nothing was promised" : null,
+      fact: owed.length > 0 ? countOf(owed, "still to deliver") : ofLast.length > 0 ? `${ofLast.length} delivered` : nothingOwed ? "Nothing was promised" : null,
       late: owed.some((a) => a.due_date < today),
       markId: owed.length === 0 && ofLast.length === 0 ? (nothingOwed?.id ?? null) : null,
       promised,
@@ -160,15 +160,15 @@ export function developOf(r: ChecklistReads, now: Date): Column[] {
       late: builder === null && going !== null && when(going).tone === "late",
       doing: [
         { by: "form", act: { label: "Plan it", visit: "MEET_CONTRACTOR" } },
-        { by: "say", label: "Say how it went", visitId: going?.id ?? null },
+        { by: "say", label: "Say how it went", visitId: going && !locked(going) ? going.id : null },
       ],
     }),
-    step("follow_item", "Add any other item needed to develop the dealer, with a due date", others.length > 0 ? "Check each one off when it is done." : "A price list to send, somebody to train.", {
+    step("follow_item", "Add any other item needed to develop the dealer, with a due date", others.length > 0 ? howToCheck(others, "Check each one off when it is done.") : "A price list to send, somebody to train.", {
       done: others.length > 0,
       fact:
         others.length === 0
           ? null
-          : `${others.length} booked, ${behind > 0 ? `${behind} late` : `next: ${when(others[0]).tone === "later" ? when(others[0]).text : "today"}`}`,
+          : `${countOf(others, "booked")}, ${behind > 0 ? `${behind} late` : `next: ${when(others[0]).tone === "later" ? when(others[0]).text : "today"}`}`,
       late: behind > 0,
       promised: others,
       doing: [{ by: "form", act: { label: "Add an item", nextStep: "" } }],

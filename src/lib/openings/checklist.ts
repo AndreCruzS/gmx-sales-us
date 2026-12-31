@@ -55,6 +55,11 @@ export interface DevAction extends Booked {
   activity_id: string | null;
   opportunity_id: string | null;
   priority: string | null;
+  /** Whose it is. A dealer's rep reads what the others have there too. */
+  owner_name?: string | null;
+  mine?: boolean;
+  /** False: only read, it is somebody else's to check off. */
+  may_write?: boolean;
 }
 export interface DevQuote {
   id: string;
@@ -150,6 +155,20 @@ export const after = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 export const newestFirst = <T extends { created_at: string }>(rows: readonly T[]) => [...rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 export const signed = (e: Event, now: Date) => [day(e.occurred_at, now), e.by_name?.trim().split(/\s+/)[0]].filter(Boolean).join(", by ");
 
+/** The first name of whoever else has it; null when it is the reader's own. */
+export const heldBy = (a: DevAction) => (a.mine === false ? a.owner_name?.trim().split(/\s+/)[0] || "somebody else" : null);
+export const locked = (a: DevAction) => a.may_write === false;
+
+/** "7 still to deliver, with Bianca", or how many of them are when it is not all. */
+export function countOf(items: readonly DevAction[], what: string): string {
+  const theirs = items.filter((a) => heldBy(a) !== null);
+  const names = [...new Set(theirs.map(heldBy))].join(" and ");
+  return `${items.length} ${what}${theirs.length === 0 ? "" : `, ${theirs.length < items.length ? `${theirs.length} ` : ""}with ${names}`}`;
+}
+/** How a list is checked off: by the reader, or by whoever has it. */
+export const howToCheck = (items: readonly DevAction[], what: string) =>
+  items.length > 0 && items.every(locked) ? "Whoever has it checks it off. Ask them if the dealer is waiting." : what;
+
 type Draft = Partial<Omit<Step, "key" | "label" | "what">>;
 export const step = (key: string, label: string, what: string, d: Draft): Step => ({
   key, label, what, done: false, fact: null, late: false, markId: null, doing: [], ...d,
@@ -189,7 +208,9 @@ export function facts(r: ChecklistReads, now: Date) {
     promised: [...owed, ...ofLast.filter((a) => a.completed_at)],
     reason: coming ? [why, coming.action].filter(Boolean).join(": ") : null,
     visitLate: coming !== null && when(coming).tone === "late",
-    visitFact: coming ? when(coming).text : made ? `Visited ${day(made.occurred_at, now)}` : last ? `Last visit ${day(last.occurred_at, now)}` : null,
+    /** The visit to come, when the reader may cancel or report it. */
+    own: coming && !locked(coming) ? coming : null,
+    visitFact: coming ? [when(coming).text, heldBy(coming)].filter(Boolean).join(", by ") : made ? `Visited ${day(made.occurred_at, now)}` : last ? `Last visit ${day(last.occurred_at, now)}` : null,
   };
 }
 

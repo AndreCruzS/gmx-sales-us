@@ -18,6 +18,7 @@ import { cardsOf, dealerProgress } from "@/lib/openings/view";
 import { BookedList } from "./booked-list";
 import { DealerComments, commentDay } from "./dealer-comments";
 import { useDealerActs } from "./dealer-acts";
+import { HeldByOthers } from "./held-by-others";
 import { OpeningCard } from "./opening-card";
 import { NextMoves } from "./next-moves";
 import { StageBoard } from "./stage-board";
@@ -226,6 +227,7 @@ export function DealerRow({
                   )}
                 />
                 {reading === dealer.stage && <BookedList booked={dealer.booked} today={today} disabled={disabled} mine={footer === undefined} onChanged={onRecorded} />}
+                {reading === dealer.stage && <HeldByOthers dealerId={dealer.id} today={today} />}
               </>
             )}
             <div className="drow-actions">

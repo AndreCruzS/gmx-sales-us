@@ -20,13 +20,12 @@ export async function fetchChecklist(supabase: SupabaseClient, accountId: string
         .range(from, to) as unknown as PromiseLike<{ data: Event[] | null; error: null }>,
     ),
     fetchAllPages<DevAction>((from, to) =>
+      // Whoever has it: a promise in the office's name is owed to the dealer too.
       supabase
-        .from("next_actions")
-        .select("id, action, due_date, due_time, account_id, completed_at, owner_id, created_via, kind, objective, created_at, updated_at, activity_id, opportunity_id, priority")
-        .eq("account_id", accountId)
-        .or(`completed_at.is.null,completed_at.gte.${since}`)
+        .rpc("dealer_next_actions", { p_account_id: accountId, p_since: since })
+        .select("id, action, due_date, due_time, account_id, completed_at, owner_id, created_via, kind, objective, created_at, updated_at, activity_id, opportunity_id, priority, owner_name, mine, may_write")
         .order("id")
-        .range(from, to),
+        .range(from, to) as unknown as PromiseLike<{ data: DevAction[] | null; error: null }>,
     ),
     fetchAllPages<DevQuote>((from, to) =>
       supabase
@@ -79,4 +78,11 @@ export async function storePhoto(supabase: SupabaseClient, orgId: string, accoun
 export async function photoUrl(supabase: SupabaseClient, path: string): Promise<string | null> {
   const { data } = await supabase.storage.from(PHOTOS).createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
+}
+
+/** What others have open at a dealer, for its rep: nothing of it is theirs to check off. */
+export async function fetchHeldByOthers(supabase: SupabaseClient, accountId: string): Promise<DevAction[]> {
+  const { data, error } = await supabase.rpc("dealer_next_actions", { p_account_id: accountId }).is("completed_at", null).order("due_date").order("id");
+  if (error) throw new Error(error.message);
+  return (data as unknown as DevAction[]).filter((a) => a.may_write === false && a.created_via !== "opening" && a.priority !== "ELIMINATE");
 }

@@ -23,7 +23,7 @@ import { talliesOf } from "@/lib/openings/plays";
 import { STAGES, type Stage } from "@/lib/openings/stages";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 import { orderFact } from "@/lib/openings/plays";
-import { fetchChecklist } from "@/lib/openings/checklist-data";
+import { fetchChecklist, fetchHeldByOthers } from "@/lib/openings/checklist-data";
 import { canStart, cardsOf, dealerProgress } from "@/lib/openings/view";
 import { fetchAllPages } from "@/lib/supabase/page";
 import { AgentAuthError } from "../auth";
@@ -32,7 +32,7 @@ import { linkTo, receipt } from "../receipt";
 import { fail, ok, type CallToolResult } from "../result";
 import { tool, type GetCtx } from "../server";
 import { logActionQuiet } from "../actions-log";
-import { checklistLines, columnsOf, commentsOf, registerDealerStepTools } from "./dealer-steps";
+import { checklistLines, columnsOf, commentsOf, itemLine, registerDealerStepTools } from "./dealer-steps";
 import { dbId, dbRow, gate } from "./shared";
 
 // THE DEALERS AND THEIR CARDS, through the agent (Andre, 2026-12-29: "eles
@@ -289,6 +289,10 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
     ...movesOf(d, d.facts, { all: 0, late: 0 }, now).map((m) => `- ${m.done ? "done: " : ""}${m.text}${m.fact ? `. ${m.fact}` : ""}${m.now ? " (DO THIS NEXT)" : ""}`),
   );
   lines.push(`NEXT STEPS BOOKED (${d.booked.length})`, ...d.booked.map((b) => `- ${b.due_date}${b.due_time ? ` ${b.due_time.slice(0, 5)}` : ""}: ${b.action} — id ${b.id}`));
+  if (d.stage === "OPENING") {
+    const others = await fetchHeldByOthers(ctx.db, acc.id);
+    if (others.length) lines.push(`WITH OTHERS (${others.length})`, ...others.map((a) => `- ${itemLine(a)}`));
+  }
   lines.push(`COMMENTS (${comments.total})`, ...(comments.total ? comments.lines : ["None yet."]), ...(comments.total > comments.shown ? ["Older ones: read_comments."] : []));
   const contacts = people.data ?? [];
   lines.push(

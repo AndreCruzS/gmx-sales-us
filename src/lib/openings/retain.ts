@@ -7,7 +7,7 @@
 // an order with only the new LF. "Something new" is for products they do not buy.
 
 import {
-  after, answered, checkIn, column, day, dayStart, daysSince, facts, newestFirst, resultFact, signed, step,
+  after, answered, checkIn, column, countOf, day, dayStart, daysSince, facts, heldBy, howToCheck, newestFirst, resultFact, signed, step,
   type ChecklistReads, type Column, type Doing, type Step,
 } from "./checklist";
 import type { OrderBook } from "./orders";
@@ -24,7 +24,7 @@ const SAMPLES = /\bsamples?\b/i;
 
 export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readonly string[], now: Date): Column[] {
   const f = facts(r, now);
-  const { today, events, mark, live, open, when, coming, made, owed, promised } = f;
+  const { today, events, mark, live, open, when, coming, made, owed, promised, own } = f;
   const agoIso = (days: number) => dayStart(new Date(now.getTime() - days * 86_400_000).toISOString());
 
   // ── Order rhythm ──
@@ -92,7 +92,7 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
       fact: [f.visitFact, f.reason].filter(Boolean).join(" · ") || null,
       late: f.visitLate,
       doing: coming
-        ? [{ by: "form", act: { label: "Plan another", visit: null } }, { by: "cancel", event: coming }]
+        ? [{ by: "form", act: { label: "Plan another", visit: null } }, ...(own ? [{ by: "cancel", event: own } as const] : [])]
         : [{ by: "form", act: { label: "Plan a visit", visit: null } }],
     }),
     step("visit_sold", "Ask what sold, what didn't and to whom", made ? "It is kept in the dealer's history." : "Ask it at the visit.", {
@@ -110,12 +110,12 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
         ...(made && !noStaff ? [{ by: "mark", label: "Nobody new", key: "visit_no_new_staff" } as const] : []),
       ],
     }),
-    step("visit_report", "Log a short report and complete promised items", promised.length > 0 ? "Check each one off as you deliver it." : "Who you met, what happened, what was promised.", {
+    step("visit_report", "Log a short report and complete promised items", promised.length > 0 ? howToCheck(owed, "Check each one off as you deliver it.") : "Who you met, what happened, what was promised.", {
       done: made !== null && owed.length === 0,
-      fact: [made ? signed(made, now) : null, owed.length > 0 ? `${owed.length} still to deliver` : null].filter(Boolean).join(" · ") || null,
+      fact: [made ? signed(made, now) : null, owed.length > 0 ? countOf(owed, "still to deliver") : null].filter(Boolean).join(" · ") || null,
       late: f.visitLate || owed.some((a) => a.due_date < today),
       promised,
-      doing: [{ by: "say", label: made ? "Add another report" : "Say how it went", visitId: coming?.id ?? null }],
+      doing: [{ by: "say", label: made ? "Add another report" : "Say how it went", visitId: own?.id ?? null }],
     }),
   ];
 
@@ -193,16 +193,16 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
   // A visit is not checked off: it is reported, in its own column.
   const todo = open.filter((a) => a !== coming && a.kind !== "VISIT" && a.activity_id === null);
   const follow: Step[] = [
-    step("follow_promised", "Deliver what was promised", debts.length > 0 ? "Check each one off as you deliver it." : "Nothing is owed right now.", {
+    step("follow_promised", "Deliver what was promised", debts.length > 0 ? howToCheck(debts, "Check each one off as you deliver it.") : "Nothing is owed right now.", {
       done: debts.length === 0,
-      fact: debts.length > 0 ? `${debts.length} still to deliver` : "Nothing owed",
+      fact: debts.length > 0 ? countOf(debts, "still to deliver") : "Nothing owed",
       late: debts.some((a) => a.due_date < today),
       promised: debts,
     }),
     checkIn(events[0] ?? null, now),
-    step("follow_next", "Always leave with a next step booked", todo.length > 0 ? "Check each one off when it is done." : "A visit, a call, something to send: with a day.", {
+    step("follow_next", "Always leave with a next step booked", todo.length > 0 ? howToCheck(todo, "Check each one off when it is done.") : "A visit, a call, something to send: with a day.", {
       done: next !== null,
-      fact: next ? `${next.action}: ${when(next).text}` : "Nothing booked",
+      fact: next ? `${next.action}: ${when(next).text}${heldBy(next) ? `, with ${heldBy(next)}` : ""}` : "Nothing booked",
       late: next !== null && next.due_date < today,
       promised: todo,
       doing: [{ by: "form", act: { label: "Add a next step", nextStep: "" } }],

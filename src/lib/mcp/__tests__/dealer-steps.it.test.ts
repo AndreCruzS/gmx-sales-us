@@ -69,6 +69,15 @@ describe.skipIf(!process.env.MCP_IT)("a dealer past Connect (local stack)", () =
     expect((await check(anthony, { step: "quote_requested" })).isError).toBe(true);
   });
 
+  it("what the office owes the dealer is read by its rep, with whom, and is not theirs to complete", async () => {
+    sql(`insert into next_actions (org_id, action, owner_id, due_date, account_id) values ('${deon.me.orgId}', 'Office ${run}', '${admin.me.membershipId}', current_date - 3, '${account}')`);
+    expect(await card()).toMatch(new RegExp(`Office ${run}\\. With Bianca[^,]*, theirs to complete`));
+    expect(await card(admin)).toMatch(new RegExp(`Office ${run}\\. Done with update_follow_up`));
+    sql(`update account_openings set opened_at = null where account_id = '${account}'`);
+    expect(await card()).toContain("WITH OTHERS (1)");
+    sql(`update account_openings set opened_at = now() where account_id = '${account}'`);
+  });
+
   it("a real order moves it to Retain, with that checklist", async () => {
     expect(text(await cards.recordOrder(deon, { account_id: account, ordered_on: day(-3), kind: "STOCK", lf: 3000 }))).toContain("is in Retain");
     expect(await card()).toContain("THE RETAIN CHECKLIST");
