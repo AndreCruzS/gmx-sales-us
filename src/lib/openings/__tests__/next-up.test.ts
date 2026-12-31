@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDealer, BoardItem } from "../types";
-import { bookedVisit, bookedByAccount, byUrgency, doNow, nextUp, whenLabel, type Booked } from "../next-up";
+import { bookedVisit, bookedByAccount, byUrgency, nextUp, whenLabel, type Booked } from "../next-up";
 import type { StagedDealer } from "../stages";
 import { cardsOf } from "../view";
 
@@ -68,26 +68,6 @@ describe("when", () => {
       { name: "late", next: { action: "", date: "2026-12-01", time: null } },
     ];
     expect(byUrgency(rows).map((r) => r.name)).toEqual(["late", "later", "undated", "idle"]);
-  });
-});
-
-describe("do now", () => {
-  const row = (name: string, date: string | null, orderMissed = false) => ({
-    name,
-    orderMissed,
-    next: date ? { action: "", date, time: null } : null,
-  });
-  it("takes what is late, for today, or an order missed, and repeats nobody", () => {
-    const rows = [row("late", "2026-12-01"), row("today", "2026-12-29"), row("later", "2027-01-04"), row("missed", null, true), row("idle", null)];
-    const got = doNow(rows, "2026-12-29");
-    expect(got.now.map((r) => r.name)).toEqual(["late", "today", "missed"]);
-    expect(got.rest.map((r) => r.name)).toEqual(["later", "idle"]);
-  });
-  it("stops at five; the others are first in line below", () => {
-    const rows = Array.from({ length: 7 }, (_, i) => row(`d${i}`, "2026-12-01"));
-    const got = doNow(rows, "2026-12-29");
-    expect(got.now).toHaveLength(5);
-    expect(got.rest.map((r) => r.name)).toEqual(["d5", "d6"]);
   });
 });
 

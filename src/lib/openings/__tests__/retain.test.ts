@@ -20,16 +20,19 @@ const col = (cols: ReturnType<typeof read>, key: string) => cols.find((c) => c.k
 
 describe("the Retain checklist", () => {
   it("is five columns, with how often the dealer orders over the first", () => {
-    expect(read().map((c) => [c.title, c.steps.length])).toEqual([["Order rhythm", 4], ["Visit", 4], ["Something new", 3], ["Display", 2], ["Check-in", 3]]);
+    expect(read().map((c) => [c.title, c.steps.length])).toEqual([["Order rhythm", 3], ["Visit", 4], ["Something new", 3], ["Display", 2], ["Check-in", 3]]);
     expect(col(read(), "order").about).toBe("Orders every month");
+    // Recording an order has no end, so it is no step.
+    expect(col(read(), "order").tool).toMatchObject({ fact: "3 orders in 6 months, last Dec 10", doing: { act: { order: true } } });
   });
 });
 
 describe("Order rhythm", () => {
   it("asks for the stock and the order when they go quiet", () => {
-    expect([one(read(), "order_recorded").done, one(read(), "order_stock").done]).toEqual([true, true]);
+    // The last order was on Dec 10: nobody has to look before the 45 days.
+    expect(one(read(), "order_stock")).toMatchObject({ state: "NONE", fact: "Not due before Jan 24, 2027" });
     const quiet = read({}, { alarm: "CHECK_IN", quiet: 47 });
-    expect([one(quiet, "order_recorded").done, one(quiet, "order_stock")]).toMatchObject([false, { done: false, late: true, fact: "47 days without an order" }]);
+    expect(one(quiet, "order_stock")).toMatchObject({ state: "TODO", late: true, fact: "47 days without an order" });
     expect(one(read({}, { atRisk: true }), "order_stock").fact).toBe("At risk: not moving");
   });
   it("extra LF is a promise with a day, and an order once it is placed", () => {
@@ -76,7 +79,8 @@ describe("Display and Check-in", () => {
   it("the display is looked at again after six months", () => {
     expect(one(read({ wall: { up: true, checked: at("2026-08-01") } }), "display_checked").done).toBe(true);
     expect(one(read({ wall: { up: true, checked: at("2026-06-01") } }), "display_checked")).toMatchObject({ done: false, late: true });
-    expect(one(read(), "display_checked")).toMatchObject({ done: false, late: false, fact: "No display wall yet" });
+    // Optional in Retain: with none on the floor there is nothing to look at.
+    expect(one(read(), "display_checked")).toMatchObject({ state: "NONE", fact: "No display wall yet" });
   });
   it("a month without a word asks again, and so does nothing booked", () => {
     expect(one(read({ events: [ev("c", "EMAIL", "2026-12-09")] }), "check_in").done).toBe(true);
@@ -84,6 +88,9 @@ describe("Display and Check-in", () => {
     expect(one(read(), "follow_next")).toMatchObject({ done: false, fact: "Nothing booked" });
     const owed = read({ actions: [act("Send the list", { activity_id: "c", due_date: "2026-12-20" })] });
     expect(one(owed, "follow_promised")).toMatchObject({ done: false, late: true });
-    expect(one(owed, "follow_next").done).toBe(true);
+    // One that went by is not a next step.
+    expect(one(owed, "follow_next")).toMatchObject({ state: "TODO", late: true });
+    expect(one(read({ actions: [act("Call them")] }), "follow_next")).toMatchObject({ state: "CURRENT", again: "2027-01-05" });
+    expect(one(read(), "follow_promised")).toMatchObject({ state: "NONE", fact: "Nothing owed" });
   });
 });

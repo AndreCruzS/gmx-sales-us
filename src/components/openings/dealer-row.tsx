@@ -9,8 +9,9 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 import { displayAccountName } from "@/lib/format";
-import { rowLine, rowNext, type DealerRowData } from "@/lib/openings/dealer-list";
-import { whenLabel, type Booked } from "@/lib/openings/next-up";
+import { rowLine, rowNext, rowWhen, type DealerRowData } from "@/lib/openings/dealer-list";
+import type { Booked } from "@/lib/openings/next-up";
+import { RANK_LABEL } from "@/lib/openings/priority";
 import { STAGES, openingAge, type Stage } from "@/lib/openings/stages";
 import { movesOf } from "@/lib/openings/next-moves";
 import { talliesOf } from "@/lib/openings/plays";
@@ -53,6 +54,7 @@ export function DealerRow({
   footer,
   owner = null,
   unread = false,
+  lead = false,
   onSeen,
 }: {
   dealer: DealerRowData;
@@ -80,6 +82,8 @@ export function DealerRow({
   owner?: string | null;
   /** Somebody wrote about it, and the reader has not opened it since. */
   unread?: boolean;
+  /** In "Do now": it says why it is there. */
+  lead?: boolean;
   /** Its comments are on the screen. */
   onSeen?: () => void;
 }) {
@@ -92,7 +96,7 @@ export function DealerRow({
   const { opening } = dealer;
   const progress = opening ? dealerProgress(opening) : null;
   const fresh = dealer.stage === "OPENING" && !opening;
-  const when = whenLabel(dealer.next, today);
+  const when = rowWhen(dealer, today);
   const age = openingAge(dealer, now);
   const next = rowNext(dealer, now);
   const line = rowLine(dealer, now);
@@ -142,6 +146,7 @@ export function DealerRow({
           </span>
         )}
         <span className="drow-next">
+          {lead && dealer.priority.rank && <span className="drow-why">{RANK_LABEL[dealer.priority.rank]}</span>}
           <span className="drow-next-what">
             {next.action}
           </span>
@@ -151,6 +156,7 @@ export function DealerRow({
               {when.text}
             </span>
           )}
+          {dealer.priority.decide && <span className="drow-decide">{footer === undefined ? "Decide with your manager" : "Decide with the rep"}</span>}
           {dealer.waiting && <span className="op-waiting">{dealer.waiting}</span>}
         </span>
         {/* Open, the comments are at its foot. */}
@@ -237,9 +243,12 @@ export function DealerRow({
                   Add a next step
                 </button>
               )}
-              <button type="button" className="btn-primary act-btn" onClick={() => onAct({ label: "Record an order", order: true })}>
-                Record an order
-              </button>
+              {/* Retain has it on top of Order rhythm. */}
+              {reading !== "RECURRING" && (
+                <button type="button" className="btn-primary act-btn" onClick={() => onAct({ label: "Record an order", order: true })}>
+                  Record an order
+                </button>
+              )}
               <Link href={`/accounts/${dealer.id}`} className="btn-primary act-btn">
                 Open the account
               </Link>

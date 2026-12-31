@@ -85,7 +85,7 @@ export const HABIT_ORDERS = 3;
 export const MAX_GAP = 60;
 export const CHECK_IN_DAYS = 45;
 /** A look at the stock with no reorder day is good for a month. */
-const CHECK_HOLDS = 30;
+export const CHECK_HOLDS = 30;
 export const HIGH_LF = { YARD: 2500, GROUP: 5000 } as const;
 /** What a purchase has to come to, in 6 months, to be one that counts: Bianca's figure for a yard. */
 export const RETAIN_LF = HIGH_LF.YARD;

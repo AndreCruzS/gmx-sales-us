@@ -71,6 +71,9 @@ const isOpenLate = (item: BoardItem, now: Date) =>
   !isWaiting(item) &&
   new Date(item.due_at).getTime() < now.getTime();
 
+/** An e-mail a later PK asked for again: it has a deadline whatever the stage. */
+export const asksAgain = (dealer: BoardDealer, item: BoardItem) => !!dealer.reopened_at && item.rule === "EMAIL";
+
 /** `pending`: what is unticked has no deadline (a dealer already ordering again and again). */
 export function cardsOf(dealer: BoardDealer, now: Date, pending = false): CardView[] {
   const built = CARDS.map(({ key, step, title }) => {
@@ -91,14 +94,14 @@ export function cardsOf(dealer: BoardDealer, now: Date, pending = false): CardVi
       status = "Done";
     } else if (current) {
       const due = c.items
-        .filter((i) => i.done_at === null && i.due_at !== null && !isWaiting(i))
+        .filter((i) => i.done_at === null && i.due_at !== null && !isWaiting(i) && !(pending && !asksAgain(dealer, i)))
         .sort((a, b) => new Date(a.due_at!).getTime() - new Date(b.due_at!).getTime())[0];
-      if (pending) {
-        status = "Pending";
-      } else if (due) {
+      if (due) {
         const label = dueLabel(due.due_at!, now, due.task);
         status = label.text;
         late = label.late;
+      } else if (pending) {
+        status = "Pending";
       } else {
         // Nothing left but what somebody else owes an answer to.
         const open = c.items.filter((i) => i.done_at === null);

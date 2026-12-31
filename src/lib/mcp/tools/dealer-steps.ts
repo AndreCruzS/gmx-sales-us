@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { todayIn } from "@/lib/domain/deadline";
 import { displayAccountName } from "@/lib/format";
-import { heldBy, locked, type ChecklistReads, type Column, type DevAction, type Doing, type MarkKey, type Step } from "@/lib/openings/checklist";
+import { heldBy, locked, type ChecklistReads, type Column, type DevAction, type Doing, type MarkKey, type Step, type StepState } from "@/lib/openings/checklist";
 import { addMark, fetchChecklist, removeMark } from "@/lib/openings/checklist-data";
 import type { DealerRowData } from "@/lib/openings/dealer-list";
 import { developOf } from "@/lib/openings/develop";
@@ -43,6 +43,9 @@ const markOf = (d: Doing): MarkKey | null => (d.by === "mark" || d.by === "note"
 export const itemLine = (a: DevAction) =>
   `${a.due_date}: ${a.action}.${heldBy(a) ? ` With ${a.owner_name ?? "somebody else"}` : ""}${locked(a) ? ", theirs to complete" : `${heldBy(a) ? "." : ""} Done with update_follow_up, id ${a.id}`}`;
 
+/** How many ask for something: a round has no end to count to. */
+const leftOf = (c: Column) => (c.todo > 0 ? `${c.todo} to do` : "up to date");
+
 /** Which tool does it, for each way the page has. */
 function howOf(d: Doing): string | null {
   switch (d.by) {
@@ -74,20 +77,23 @@ function howOf(d: Doing): string | null {
   }
 }
 
+const WORD: Record<StepState, string> = { DONE: "done", CURRENT: "up to date", NONE: "nothing due", TODO: "TO DO" };
+
 export function checklistLines(columns: readonly Column[]): string[] {
   const stepLines = (s: Step) => {
     const how = [...new Set(s.doing.flatMap((d) => howOf(d) ?? []))];
     return [
-      `- ${s.done ? "done" : "open"}: ${s.label}${s.fact ? ` (${s.fact})` : ""}${s.late ? ", LATE" : ""}`,
+      `- ${WORD[s.state]}: ${s.label}${s.fact ? ` (${s.fact})` : ""}${s.again ? `, again by ${s.again}` : ""}${s.late ? ", LATE" : ""}`,
       ...(!s.done && how.length > 0 ? [`  How: ${how.join("; or ")}`] : []),
       ...(s.done && s.markId && !s.photo ? ["  Checked by hand: check_step with done: false takes it back"] : []),
       ...(s.promised ?? []).filter((p) => !p.completed_at).map((p) => `  · ${itemLine(p)}`),
     ];
   };
   return columns.flatMap((c) => [
-    `${c.title.toUpperCase()} (${c.done} of ${c.steps.length})${c.about ? `: ${c.about}` : ""}`,
+    `${c.title.toUpperCase()} (${leftOf(c)})${c.about ? `: ${c.about}` : ""}`,
+    ...(c.tool ? [`${c.tool.fact}. Any day: ${howOf(c.tool.doing)}`] : []),
     ...c.steps.flatMap(stepLines),
-    ...(c.again ? [`  All done. To start it again: ${howOf(c.again)}`] : []),
+    ...(c.again ? [`  Nothing left to do. To start it again: ${howOf(c.again)}`] : []),
   ]);
 }
 
@@ -124,7 +130,7 @@ export async function checkStep(
   }
 
   const offered = again !== undefined || (step?.doing.some((x) => markOf(x) === args.step) ?? false);
-  if (step?.done && !again && args.step !== "display_checked" && args.step !== "new_product") return fail(`"${step.label}" is already done at ${name}${step.fact ? `: ${step.fact}` : ""}.`);
+  if (step?.done && !(step.state === "NONE" && offered) && !again && args.step !== "display_checked" && args.step !== "new_product") return fail(`"${step.label}" is already done at ${name}${step.fact ? `: ${step.fact}` : ""}.`);
   if (!offered) return fail(`"${step!.label}" cannot be checked yet at ${name}. ${step!.what}`);
   if (args.step === "new_product" && !note) return fail("Which product? Pass its name as note.");
   if (args.step === "visit_sold" && !note) return fail("What sold, what didn't, and to whom? Pass the answer as note, in the person's words.");
@@ -145,7 +151,7 @@ export async function checkStep(
     receipt(
       [
         `Checked at ${name}: ${step?.label ?? args.step}.`,
-        ...(after ? [`${after.title}: ${after.done} of ${after.steps.length} done.`] : []),
+        ...(after ? [`${after.title}: ${leftOf(after)}.`] : []),
         "To take it back, call check_step with done: false (undo_last does not cover the steps).",
       ],
       ref,

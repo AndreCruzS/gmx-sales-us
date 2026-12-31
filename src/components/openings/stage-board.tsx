@@ -8,12 +8,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CancelEvent, mayCancel } from "@/components/cancel-event";
-import { ChevronDownIcon } from "@/components/icons";
+import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 import { useOffline } from "@/components/offline-provider";
 import { localIsoDate } from "@/lib/domain/deadline";
 import { getOfflineLayer } from "@/lib/offline";
 import { writeNow } from "@/lib/offline/write-now";
-import { heldBy, locked, type ChecklistReads, type Column, type DevAction, type DevQuote, type Doing, type Step } from "@/lib/openings/checklist";
+import { heldBy, locked, upToDate, type ChecklistReads, type Column, type DevAction, type DevQuote, type Doing, type Step } from "@/lib/openings/checklist";
 import { addMark, fetchChecklist, photoUrl, removeMark, storePhoto } from "@/lib/openings/checklist-data";
 import { developOf } from "@/lib/openings/develop";
 import { whenLabel } from "@/lib/openings/next-up";
@@ -279,12 +279,19 @@ export function StageColumns({
         <section key={c.key} className="dev-col" aria-label={c.title}>
           <header className="dev-head">
             <h3>{c.title}</h3>
-            <span className="op-fig">
-              {c.done}/{c.steps.length}
+            {/* Not "2 of 4": these come back, and have no end. */}
+            <span className="dev-left" data-late={c.steps.some((s) => s.late) || undefined}>
+              {c.todo > 0 ? `${c.todo} to do` : c.steps.every((s) => s.state === "NONE") ? "Nothing due" : "Up to date"}
             </span>
-            <StepDots done={c.steps.map((s) => s.done)} />
+            <StepDots dots={c.steps.map((s) => (s.late ? "late" : s.state === "TODO" ? "todo" : s.state === "NONE" ? "none" : "done"))} />
             {c.about && <p>{c.about}</p>}
           </header>
+          {c.tool && (
+            <div className="dev-tool">
+              <p>{c.tool.fact}</p>
+              {hands && !disabled && <Again doing={c.tool.doing} hands={hands} />}
+            </div>
+          )}
           <ul>
             {c.steps.map((s) => (
               <StepCard key={s.key} step={s} dealerId={dealerId} disabled={disabled} mine={mine} now={now} hands={hands} />
@@ -386,7 +393,7 @@ function StepCard({
           {busy ? "Sending…" : d.label}
         </button>,
       );
-    else if (!s.done || d.key === "display_checked")
+    else if (s.state === "TODO" || s.state === "NONE" || d.key === "display_checked")
       buttons.push(
         <button key={i} type="button" className={look} disabled={off} onClick={() => hands && void run(hands.mark(d))}>
           {d.label}
@@ -398,22 +405,29 @@ function StepCard({
   const byHand = s.doing.length === 1 && s.doing[0].by === "mark" ? s.doing[0] : null;
 
   return (
-    <li className="dev-step" data-done={s.done || undefined} data-open={open || undefined}>
+    <li className="dev-step" data-state={s.state} data-open={open || undefined}>
       <div className="op-check">
-        <input
-          type="checkbox"
-          aria-label={s.label}
-          checked={s.done}
-          disabled={off}
-          onChange={() => {
-            if (!hands) return;
-            if (s.done && s.markId && !s.photo) void run(hands.unmark(s.markId));
-            else if (!s.done && byHand) void run(hands.mark(byHand));
-            else setOpen(true);
-          }}
-        />
+        {s.state === "CURRENT" || s.state === "NONE" ? (
+          // Neither is over: no box, no tick. The words beside it say what it is.
+          <span className="step-state" aria-hidden="true">
+            {s.state === "CURRENT" && <CheckIcon size={14} />}
+          </span>
+        ) : (
+          <input
+            type="checkbox"
+            aria-label={s.label}
+            checked={s.done}
+            disabled={off}
+            onChange={() => {
+              if (!hands) return;
+              if (s.done && s.markId && !s.photo) void run(hands.unmark(s.markId));
+              else if (!s.done && byHand) void run(hands.mark(byHand));
+              else setOpen(true);
+            }}
+          />
+        )}
         <button type="button" className="op-check-text" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((o) => !o)}>
-          <span className="op-check-label" data-done={s.done || undefined}>
+          <span className="op-check-label" data-done={s.state === "DONE" || undefined}>
             {s.label}
           </span>
           {s.fact && (
@@ -421,6 +435,7 @@ function StepCard({
               {s.fact}
             </span>
           )}
+          {s.state === "CURRENT" && <span className="step-again">{upToDate(s, now)}</span>}
           <ChevronDownIcon size={16} />
         </button>
       </div>
@@ -466,6 +481,11 @@ function StepCard({
           {hands && !disabled && forms}
           {contact && hands && !disabled && <ContactForm doing={contact} busy={busy} onSave={(d, said) => void run(hands.contact(d, said))} />}
           {result && hands && !disabled && <ResultForm key={(result as Result).quote.id} doing={result} busy={busy} onSave={(d, said) => void run(hands.result(d.quote, said))} />}
+          {s.state === "CURRENT" && s.markId && (
+            <button type="button" className="t-action" disabled={off} onClick={() => hands && void run(hands.unmark(s.markId!))}>
+              It was not done
+            </button>
+          )}
           {s.markId && s.photo && (
             <button type="button" className="t-action" disabled={off} onClick={() => hands && void run(hands.unmark(s.markId!))}>
               Remove this photo

@@ -400,6 +400,8 @@ export type Database = {
           org_id: string
           owner_id: string | null
           pk_activity_id: string | null
+          reopened_at: string | null
+          reopened_pk_id: string | null
           started_at: string
           updated_at: string
         }
@@ -412,6 +414,8 @@ export type Database = {
           org_id: string
           owner_id?: string | null
           pk_activity_id?: string | null
+          reopened_at?: string | null
+          reopened_pk_id?: string | null
           started_at: string
           updated_at?: string
         }
@@ -424,6 +428,8 @@ export type Database = {
           org_id?: string
           owner_id?: string | null
           pk_activity_id?: string | null
+          reopened_at?: string | null
+          reopened_pk_id?: string | null
           started_at?: string
           updated_at?: string
         }
@@ -11539,6 +11545,17 @@ export type Database = {
         }[]
       }
       dealer_comments_seen: { Args: { p_note_id: string }; Returns: undefined }
+      dealer_priorities: {
+        Args: { p_today: string }
+        Returns: {
+          account_id: string
+          display_since: string | null
+          holders: string[]
+          late: number
+          samples_since: string | null
+          since: string | null
+        }[]
+      }
       dealer_next_actions: {
         Args: { p_account_id: string; p_since?: string }
         Returns: {
