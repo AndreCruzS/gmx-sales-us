@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { inOrder, movesOf, suggestionOf } from "../next-moves";
-import type { Booked } from "../next-up";
 import type { PlayFacts } from "../plays";
 import { NO_ORDERS, type OrderBook } from "../orders";
 import type { StagedDealer } from "../stages";
@@ -41,8 +40,8 @@ describe("Connect: read off the steps", () => {
     expect(movesOf(d, facts(), FREE, NOW)[0].fact).toBe("Waiting on Bianca");
     expect(now(d)).toEqual(["email"]);
   });
-  it("has nothing to do now before the cards are started", () => {
-    expect(now(dealer({ stage: "OPENING" }))).toEqual([]);
+  it("starts at the first before there are cards", () => {
+    expect(now(dealer({ stage: "OPENING" }))).toEqual(["people"]);
   });
 });
 
@@ -90,19 +89,10 @@ describe("Retain", () => {
 });
 
 describe("the cards, in the order they are read", () => {
-  const step = (id: string, due_date: string): Booked => ({ id, action: id, due_date, due_time: null, account_id: "a", completed_at: null, owner_id: "me" });
-  const read = (d: StagedDealer, f: PlayFacts, booked: Booked[]) => {
-    const late = booked.filter((b) => b.due_date < "2026-12-29").length;
-    return inOrder(movesOf(d, f, { all: booked.length, late }, NOW), booked, "2026-12-29").map((c) => `${c.key}${c.now ? "*" : ""}`);
-  };
-  it("puts the thing to do now first, wherever it is on the list", () => {
-    expect(read(dealer(), facts({ lastContact: "2026-12-20T00:00:00Z" }), [])).toEqual(["display*", "promised", "follow", "builder", "request"]);
-  });
-  it("a booked step that is late or for today is the thing to do now", () => {
-    expect(read(dealer(), facts(), [step("late", "2026-12-20"), step("later", "2027-01-08")]).slice(0, 3)).toEqual(["late*", "later", "promised"]);
-    expect(read(dealer(), facts(), [step("today", "2026-12-29")])[0]).toBe("today*");
-  });
-  it("what is booked ahead comes first, with nothing marked", () => {
-    expect(read(dealer(), facts(), [step("later", "2027-01-08")])).toEqual(["later", "promised", "follow", "display", "builder", "request"]);
+  it("puts the thing to do now first, wherever it is on the list, and what is done last", () => {
+    const read = (d: StagedDealer, f: PlayFacts) => inOrder(movesOf(d, f, FREE, NOW)).map((c) => `${c.key}${c.now ? "*" : ""}`);
+    expect(read(dealer(), facts({ lastContact: "2026-12-20T00:00:00Z" }))).toEqual(["display*", "promised", "follow", "builder", "request"]);
+    const [a, b] = movesOf(dealer(), facts(), FREE, NOW);
+    expect(inOrder([{ ...a, done: true, now: false }, { ...b, now: false }]).map((m) => m.key)).toEqual(["follow", "promised"]);
   });
 });

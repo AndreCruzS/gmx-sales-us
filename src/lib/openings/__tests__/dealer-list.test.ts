@@ -60,7 +60,7 @@ describe("whose rows they are", () => {
       { openings: [], quotes: [quote("2026-12-01T00:00:00Z")], agenda: [] }, "me", NOW,
     );
     expect(rows.map((r) => r.id).sort()).toEqual(["a", "b"]);
-    expect(rowNext(rows.find((r) => r.id === "b")!, NOW).action).toBe("Start the first 8 checks");
+    expect(rowNext(rows.find((r) => r.id === "b")!, NOW)).toEqual({ action: "Identify the branch leader and the legend", suggested: true });
     expect(rowLine(rows.find((r) => r.id === "a")!, NOW)).toContain("Last: Quote");
   });
 });

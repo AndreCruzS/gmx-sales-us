@@ -330,7 +330,6 @@ export function rowNext(d: DealerRowData, now: Date): { action: string; suggeste
   // An order that did not come speaks before a check with no date.
   const next = d.orderMissed && !d.next?.date ? null : d.next;
   if (next) return { action: next.action, suggested: false };
-  if (d.stage === "OPENING" && !d.opening) return { action: "Start the first 8 checks", suggested: false };
   if (d.waiting) return { action: "Nothing else until the answer", suggested: false };
   return { action: suggestionOf(d, d.facts, now), suggested: true };
 }

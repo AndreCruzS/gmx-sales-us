@@ -4,10 +4,10 @@
 
 import Link from "next/link";
 import type { StandingFigure } from "@/lib/accounts/standing";
-import { STAGES, type Stage } from "@/lib/openings/stages";
+import { StageTrack } from "@/components/openings/stage-track";
+import type { Stage } from "@/lib/openings/stages";
 
 export function Standing({ figures, stage }: { figures: readonly StandingFigure[]; stage: Stage }) {
-  const at = STAGES.findIndex((s) => s.key === stage);
   return (
     <dl className="acct-standing">
       {figures.map((f) => (
@@ -16,11 +16,7 @@ export function Standing({ figures, stage }: { figures: readonly StandingFigure[
           <dd>
             {f.href ? <Link href={f.href}>{f.value}</Link> : <strong>{f.value}</strong>}
             {f.key === "stage" && (
-              <span className="book-stage" aria-hidden="true">
-                {STAGES.map((s, i) => (
-                  <span key={s.key} data-at={i < at ? "past" : i === at ? "here" : undefined} />
-                ))}
-              </span>
+              <StageTrack stage={stage} />
             )}
             {f.note && <span data-late={f.late || undefined}>{f.note}</span>}
           </dd>
