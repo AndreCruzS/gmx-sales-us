@@ -1,4 +1,4 @@
-// DEVELOP, step by step (checklist.ts). The goal is the habit of ordering.
+// DEVELOP, step by step (checklist.ts). The goal is 2,500 LF in 6 months.
 
 import {
   BUILDERS, after, answered, checkIn, column, day, dayStart, facts, newestFirst, resultFact, signed, step,

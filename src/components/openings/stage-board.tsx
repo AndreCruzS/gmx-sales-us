@@ -17,6 +17,7 @@ import type { ChecklistReads, Column, DevAction, DevQuote, Doing, Step } from "@
 import { addMark, fetchChecklist, photoUrl, removeMark, storePhoto } from "@/lib/openings/checklist-data";
 import { developOf } from "@/lib/openings/develop";
 import { whenLabel } from "@/lib/openings/next-up";
+import { RETAIN_LF } from "@/lib/openings/orders";
 import { ordersToGo, type PlayAct, type PlayFacts } from "@/lib/openings/plays";
 import { EXTRA_WORDS, retainOf } from "@/lib/openings/retain";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -233,16 +234,25 @@ export function StageBoard({
 
   return (
     <div className="dev">
-      {stage === "DEVELOPMENT" && <HabitGoal goal={ordersToGo(facts)} />}
+      <StageGoal stage={stage} facts={facts} />
       <StageColumns columns={stage === "DEVELOPMENT" ? developOf(reads, now) : retainOf(reads, facts.orders, facts.orderMonths, now)} dealerId={id} disabled={disabled || !profile} mine={mine} now={now} hands={hands} />
     </div>
   );
 }
 
-export function HabitGoal({ goal }: { goal: { done: number; goal: number } }) {
+/** What the stage is for; nothing once the dealer keeps ordering. */
+export function StageGoal({ stage, facts }: { stage: "DEVELOPMENT" | "RECURRING"; facts: PlayFacts }) {
+  const { done, goal } = ordersToGo(facts);
+  if (stage === "DEVELOPMENT")
+    return (
+      <p className="plays-goal">
+        <strong>{`The goal is ${RETAIN_LF.toLocaleString("en-US")} LF in 6 months, or stock on their yard.`}</strong> {`${facts.orders.lf6.toLocaleString("en-US")} LF so far.`}
+      </p>
+    );
+  if (done >= goal) return null;
   return (
     <p className="plays-goal">
-      <strong>The goal is the habit: 3 orders in 6 months.</strong> {`${goal.done} of ${goal.goal} so far.`}
+      <strong>The goal is the habit: 3 orders in 6 months.</strong> {`${done} of ${goal} so far.`}
     </p>
   );
 }

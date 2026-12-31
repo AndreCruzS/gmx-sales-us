@@ -82,3 +82,33 @@ describe("priority by volume", () => {
     expect(read({})).toMatchObject({ habit: false, lf6: 0, last: null, quiet: null, atRisk: false, alarm: null });
   });
 });
+
+describe("active: 2,500 LF in 6 months, the habit, or stock (Andre, 2026-12-31)", () => {
+  it("one real purchase in a distributor's file is enough; a small one is not", () => {
+    // Burton Lumber: 2,977 LF in August, and no file of that house since.
+    expect(read({ files: [file("2026-08", 2977)], coveredTo: "2026-08-01" })).toMatchObject({ active: true, habit: false, in6: 1, alarm: null });
+    expect(read({ files: [file("2026-08", 6)], coveredTo: "2026-08-01" })).toMatchObject({ active: false, in6: 1 });
+    expect([2499, 2500].map((lf) => read({ recorded: [wrote("2026-12-20", "PROJECT", lf)] }).active)).toEqual([false, true]);
+  });
+  it("adds up what they bought in the 6 months; an order with no LF adds nothing", () => {
+    expect(read({ recorded: [wrote("2026-12-20", "STOCK", 1300), wrote("2026-10-20", "STOCK", 1200)] }).active).toBe(true);
+    expect(read({ recorded: [wrote("2026-12-20", "STOCK", null)] }).active).toBe(false);
+  });
+  it("the habit is enough, whatever the LF", () => {
+    expect(read({ recorded: ["2026-10-10", "2026-11-15", "2026-12-20"].map((d) => wrote(d, "STOCK", 100)) })).toMatchObject({ active: true, habit: true });
+  });
+  it("6 months with nothing, and it is not", () => {
+    expect(read({ recorded: [wrote("2026-06-20", "STOCK", 9000)] }).active).toBe(false);
+    expect(read({ files: [file("2026-02", 9000)], coveredTo: "2026-10-01" }).active).toBe(false);
+    expect(read({}).active).toBe(false);
+  });
+  it("stock on the yard is, moving or not, for as long as an order would be", () => {
+    expect(read({ checks: [look("2026-12-01", "SELLING")] }).active).toBe(true);
+    expect(read({ checks: [look("2026-12-01", "NOT_MOVING")] })).toMatchObject({ active: true, atRisk: true });
+    expect(read({ checks: [look("2026-05-01", "SELLING")] }).active).toBe(false);
+  });
+  it("the 45 and 60 days are counted from the first real order", () => {
+    expect(read({ recorded: [wrote("2026-11-10", "STOCK", 3000)] })).toMatchObject({ quiet: 49, alarm: "CHECK_IN" });
+    expect(read({ recorded: [wrote("2026-11-10", "STOCK", 300)] })).toMatchObject({ quiet: 49, alarm: null });
+  });
+});

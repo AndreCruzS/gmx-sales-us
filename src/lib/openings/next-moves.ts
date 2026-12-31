@@ -3,7 +3,7 @@
 // based on the account's stage".
 //
 //   CONNECT  from her "After a PK" SOP: read off the steps, in their order.
-//   DEVELOP  from her nurturing SOP, until the dealer has the habit of ordering.
+//   DEVELOP  from her nurturing SOP, until the dealer orders enough.
 //   RETAIN   from her rules on recurrence, the same day.
 //
 // Past Connect nothing is ticked and nothing has an order (Andre, same day):

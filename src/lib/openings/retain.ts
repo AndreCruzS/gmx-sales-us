@@ -1,5 +1,5 @@
-// RETAIN, step by step (checklist.ts): the dealer has the habit, and this keeps
-// it. How often it orders and when its stock is looked at are Bianca's 45 and 60
+// RETAIN, step by step (checklist.ts): the dealer orders or has stock, and
+// this makes a habit of it. How often it orders and when its stock is looked at are Bianca's 45 and 60
 // days (orders.ts).
 //
 // MORE LF THE CLIENT MENTIONS goes in two places (her rule, 2026-12-30): while it

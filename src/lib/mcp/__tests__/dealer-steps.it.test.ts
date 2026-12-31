@@ -47,7 +47,8 @@ describe.skipIf(!process.env.MCP_IT)("a dealer past Connect (local stack)", () =
   });
 
   it("the card reads the checklist and says how each step is done", async () => {
-    await cards.recordOrder(deon, { account_id: account, ordered_on: day(-3), kind: "STOCK", lf: 500 });
+    await cards.startCards(deon, { account_id: account });
+    sql(`update account_openings set opened_at = now() where account_id = '${account}'`);
     const c = await card();
     expect(c).toContain("THE DEVELOP CHECKLIST");
     expect(c).toContain("VISIT (0 of 5)");
@@ -68,6 +69,13 @@ describe.skipIf(!process.env.MCP_IT)("a dealer past Connect (local stack)", () =
     expect((await check(anthony, { step: "quote_requested" })).isError).toBe(true);
   });
 
+  it("a real order moves it to Retain, with that checklist", async () => {
+    expect(text(await cards.recordOrder(deon, { account_id: account, ordered_on: day(-3), kind: "STOCK", lf: 3000 }))).toContain("is in Retain");
+    expect(await card()).toContain("THE RETAIN CHECKLIST");
+    expect(text(await check(deon, { step: "new_product" }))).toContain("Which product?");
+    expect(text(await check(deon, { step: "new_product", note: "Ipe" }))).toContain("Something new: 1 of 3 done");
+  });
+
   it("comments are read newest first, a page at a time, and the list says the new one", async () => {
     for (const n of [1, 2, 3]) await accounts.addAccountNote(deon, { account_id: account, body: `Comment ${n} ${run}` });
     const first = text(await steps.readComments(admin, { account_id: account, limit: 2 }));
@@ -76,10 +84,15 @@ describe.skipIf(!process.env.MCP_IT)("a dealer past Connect (local stack)", () =
     expect(first).toContain("1 older: call again with offset 2");
     expect(text(await steps.readComments(admin, { account_id: account, offset: 2 }))).toContain(`Comment 1 ${run}`);
     expect(await card()).toContain("COMMENTS (3)");
-    const list = text(await cards.myDealers(admin, { owner_id: deon.me.membershipId, only: "COMMENT", limit: 100 }));
-    expect(list).toContain(`Last comment (NEW): "Comment 3 ${run}"`);
     // One's own is never new.
     expect(text(await cards.myDealers(deon, { only: "COMMENT", limit: 100 }))).not.toContain(NAME);
+    const list = text(await cards.myDealers(admin, { owner_id: deon.me.membershipId, only: "COMMENT", limit: 100 }));
+    expect(list).toContain(`Last comment (NEW): "Comment 3 ${run}"`);
+    // A rep reads who in the office wrote, though not the office's memberships.
+    await accounts.addAccountNote(admin, { account_id: account, body: `Office ${run}` });
+    expect(text(await steps.readComments(deon, { account_id: account, limit: 1 }))).toMatch(new RegExp(`, Bianca[^:]*: Office ${run}`));
+    expect(data<{ message: string }>(await cards.dealerCard(deon, { account_id: account })).message).toContain("THE RETAIN CHECKLIST");
+    expect(text(await cards.myDealers(deon, { only: "COMMENT", limit: 100 }))).toContain(NAME);
   });
 
   it("an event is cancelled only after a yes, and a to-do never", async () => {

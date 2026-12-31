@@ -15,14 +15,14 @@ import { DealerRow } from "@/components/openings/dealer-row";
 import { DealerStages } from "@/components/openings/dealer-stages";
 import { NextMoves } from "@/components/openings/next-moves";
 import { OpeningCard } from "@/components/openings/opening-card";
-import { StageColumns, HabitGoal } from "@/components/openings/stage-board";
+import { StageColumns, StageGoal } from "@/components/openings/stage-board";
 import type { DealerRowData } from "@/lib/openings/dealer-list";
 import type { ChecklistReads } from "@/lib/openings/checklist";
 import { developOf } from "@/lib/openings/develop";
 import type { ItemHelp } from "@/lib/openings/help";
 import { movesOf } from "@/lib/openings/next-moves";
 import { NO_ORDERS } from "@/lib/openings/orders";
-import { ordersToGo, type PlayFacts } from "@/lib/openings/plays";
+import type { PlayFacts } from "@/lib/openings/plays";
 import { retainOf } from "@/lib/openings/retain";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
 import { cardsOf } from "@/lib/openings/view";
@@ -150,7 +150,7 @@ const RECURRING = sampleRow({
     displayWall: true,
     displayChecked: "2026-12-02T18:00:00Z",
     orderMonths: ["2026-10-01", "2026-11-01", "2026-12-01"],
-    orders: { ...NO_ORDERS, in6: 3, in12: 3, lf6: 3200, last: "2026-12-10", quiet: 34, habit: true },
+    orders: { ...NO_ORDERS, in6: 3, in12: 3, lf6: 3200, last: "2026-12-10", quiet: 34, active: true, habit: true },
   },
 });
 const CHECKLIST: ChecklistReads = {
@@ -257,11 +257,11 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
           </div>
           <div>
             <dt>Develop</dt>
-            <dd>The 8 steps are done, or there is a quote, or they ordered fewer than 3 times in 6 months. You are building the habit of ordering.</dd>
+            <dd>The 8 steps are done, or there is a quote, but they bought less than 2,500 LF in the last 6 months and have no stock. You are working towards a real order.</dd>
           </div>
           <div>
             <dt>Retain</dt>
-            <dd>They ordered 3 or more times in 6 months, at least once for stock, with no more than 60 days between orders. You protect and grow the account.</dd>
+            <dd>They bought 2,500 LF or more in the last 6 months, or have stock on their yard. You make it a habit, 3 orders in 6 months, and then protect and grow the account.</dd>
           </div>
         </dl>
         <p>Press a circle to see only its dealers. Press it again to see everybody.</p>
@@ -376,10 +376,10 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
       <section className="help-part" id={id("growing")}>
         <h2>Develop and Retain</h2>
         <p>
-          <strong>In Develop</strong> the goal is the habit: 3 orders in 6 months. There are five columns, and each step is a card you check off, in any order.
+          <strong>In Develop</strong> the goal is 2,500 LF in 6 months, or stock on their yard. There are five columns, and each step is a card you check off, in any order.
         </p>
         <Shot caption="A visit is on the agenda, so its first two steps are checked.">
-          <HabitGoal goal={ordersToGo(DEVELOPMENT.facts)} />
+          <StageGoal stage="DEVELOPMENT" facts={DEVELOPMENT.facts} />
           <StageColumns columns={developOf(CHECKLIST, NOW)} dealerId="" disabled mine now={NOW} hands={null} />
         </Shot>
         <ul>
@@ -406,7 +406,7 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
           </div>
           <div>
             <dt>Record an order</dt>
-            <dd>Every order the dealer places, even through a distributor. Say if it was for stock or for a project.</dd>
+            <dd>Every order the dealer places, even through a distributor. Say if it was for stock or for a project, and how many LF: without the LF it does not count towards the 2,500.</dd>
           </div>
           <div>
             <dt>Check the stock</dt>

@@ -128,7 +128,7 @@ export function lastOf(d: StagedDealer, f: PlayFacts, now: Date): string | null 
   return newest ? `Last: ${newest.text}` : null;
 }
 
-/** Development is about the habit: how many of the 3 orders in 6 months there are. */
+/** The habit Retain works towards: how many of the 3 orders in 6 months there are. */
 export function ordersToGo(f: PlayFacts): { done: number; goal: number } {
   return { done: Math.min(f.orders.in6, HABIT_ORDERS), goal: HABIT_ORDERS };
 }

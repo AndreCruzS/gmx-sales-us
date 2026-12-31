@@ -11494,6 +11494,17 @@ export type Database = {
         Args: { p_account_id: string; p_owner_id: string }
         Returns: undefined
       }
+      account_comments: {
+        Args: { p_account_id: string }
+        Returns: {
+          body: string
+          by_name: string | null
+          created_at: string
+          created_via: string | null
+          id: string
+          mine: boolean
+        }[]
+      }
       account_history: {
         Args: { p_account_id?: string; p_since?: string }
         Returns: {

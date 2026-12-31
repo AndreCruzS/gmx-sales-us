@@ -28,8 +28,8 @@ describe("the stage of a dealer", () => {
     expect(stageOf({ ...none, quotes: 1 })).toBe("DEVELOPMENT");
     expect(stageOf({ ...none, purchases: { months: 1, last: "2026-10-01", periods: [] } })).toBe("DEVELOPMENT");
   });
-  it("recurs once it has the habit of ordering, whatever its checks say", () => {
-    expect(stageOf({ opening: opening(), quotes: 0, purchases: null, orders: { ...NO_ORDERS, last: "2026-12-01", habit: true } })).toBe("RECURRING");
+  it("is in Retain with an order or stock, whatever its checks say (Andre, 2026-12-31: Burton Lumber)", () => {
+    expect(stageOf({ opening: opening(), quotes: 0, purchases: null, orders: { ...NO_ORDERS, last: "2026-12-01", active: true } })).toBe("RECURRING");
     expect(stageOf({ opening: opening(), quotes: 0, purchases: { months: 5, last: "2026-10-01", periods: [] } })).toBe("DEVELOPMENT");
     expect(stageOf({ opening: opening(), quotes: 0, purchases: null, orders: { ...NO_ORDERS, last: "2026-12-01" } })).toBe("DEVELOPMENT");
   });

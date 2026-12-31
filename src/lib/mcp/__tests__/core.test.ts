@@ -107,13 +107,16 @@ describe("receipt and result", () => {
     expect(receipt(["Done."], [{ id: "1", path: "/x" }])).toBe("Done.\nOpen: https://sales.gmxgroup.com/x");
   });
   it("results", () => {
-    expect(ok("hi", { a: 1 }).structuredContent).toEqual({ a: 1 });
-    expect(ok("hi", [1]).structuredContent).toEqual({ items: [1] });
+    // A client may show the agent only the data: the words go with it (2026-12-31).
+    expect(ok("hi", { a: 1 }).structuredContent).toEqual({ message: "hi", a: 1 });
+    expect(ok("hi", [1]).structuredContent).toEqual({ message: "hi", items: [1] });
     expect(ok("hi").structuredContent).toBeUndefined();
     expect(fail("no").isError).toBe(true);
     const n = needsConfirmation("P", "C", "E");
     expect(n.isError).toBeUndefined();
     expect(n.content[0].text).toContain('confirmation: "C"');
-    expect(n.structuredContent).toEqual({ needs_confirmation: true, confirmation: "C", expires_at: "E" });
+    expect(n.structuredContent).toMatchObject({ needs_confirmation: true, confirmation: "C", expires_at: "E" });
+    // The preview is what the person says yes to.
+    expect(n.structuredContent?.message).toContain("P\n");
   });
 });
