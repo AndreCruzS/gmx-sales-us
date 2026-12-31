@@ -20,7 +20,7 @@ const col = (cols: ReturnType<typeof read>, key: string) => cols.find((c) => c.k
 
 describe("the Retain checklist", () => {
   it("is five columns, with how often the dealer orders over the first", () => {
-    expect(read().map((c) => [c.title, c.steps.length])).toEqual([["Order rhythm", 4], ["Visit", 4], ["Something new", 3], ["Display", 2], ["Follow-up", 3]]);
+    expect(read().map((c) => [c.title, c.steps.length])).toEqual([["Order rhythm", 4], ["Visit", 4], ["Something new", 3], ["Display", 2], ["Check-in", 3]]);
     expect(col(read(), "order").about).toBe("Orders every month");
   });
 });
@@ -72,15 +72,15 @@ describe("Something new", () => {
   });
 });
 
-describe("Display and Follow-up", () => {
+describe("Display and Check-in", () => {
   it("the display is looked at again after six months", () => {
     expect(one(read({ wall: { up: true, checked: at("2026-08-01") } }), "display_checked").done).toBe(true);
     expect(one(read({ wall: { up: true, checked: at("2026-06-01") } }), "display_checked")).toMatchObject({ done: false, late: true });
     expect(one(read(), "display_checked")).toMatchObject({ done: false, late: false, fact: "No display wall yet" });
   });
   it("a month without a word asks again, and so does nothing booked", () => {
-    expect(one(read({ events: [ev("c", "EMAIL", "2026-11-30")] }), "follow_month").done).toBe(true);
-    expect(one(read({ events: [ev("c", "EMAIL", "2026-11-29")] }), "follow_month").late).toBe(true);
+    expect(one(read({ events: [ev("c", "EMAIL", "2026-12-09")] }), "check_in").done).toBe(true);
+    expect(one(read({ events: [ev("c", "EMAIL", "2026-12-08")] }), "check_in").late).toBe(true);
     expect(one(read(), "follow_next")).toMatchObject({ done: false, fact: "Nothing booked" });
     const owed = read({ actions: [act("Send the list", { activity_id: "c", due_date: "2026-12-20" })] });
     expect(one(owed, "follow_promised")).toMatchObject({ done: false, late: true });

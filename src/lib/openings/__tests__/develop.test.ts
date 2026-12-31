@@ -22,7 +22,7 @@ const one = (cols: ReturnType<typeof read>, key: string) => cols.flatMap((c) => 
 describe("the Develop checklist", () => {
   it("is Bianca's five columns, nothing checked on a dealer with nothing", () => {
     expect(read().map((c) => [c.title, c.steps.length, c.done])).toEqual([
-      ["Visit", 5, 0], ["Quote", 5, 0], ["Samples", 3, 0], ["Display", 2, 0], ["Follow-up", 3, 0],
+      ["Visit", 5, 0], ["Quote", 5, 0], ["Samples", 3, 0], ["Display", 2, 0], ["Check-in", 3, 0],
     ]);
   });
 });
@@ -91,15 +91,15 @@ describe("Samples", () => {
   });
 });
 
-describe("Display and Follow-up", () => {
+describe("Display and Check-in", () => {
   it("a wall on the floor is both steps, and asks for its photo", () => {
     const cols = read({ wall: { up: true, checked: at("2026-06-04") } });
     expect(done(cols, "display")).toHaveLength(2);
     expect(one(cols, "display_installed")).toMatchObject({ fact: "On the floor, checked Jun 4", doing: [{ by: "photo", label: "Add the photo" }] });
   });
-  it("two weeks without a word asks again", () => {
-    expect(one(read({ events: [ev("c", "PHONE_CALL", "2026-12-16")] }), "follow_two_weeks").done).toBe(true);
-    expect(one(read({ events: [ev("c", "PHONE_CALL", "2026-12-15")] }), "follow_two_weeks")).toMatchObject({ done: false, late: true });
+  it("three weeks without a word asks again", () => {
+    expect(one(read({ events: [ev("c", "PHONE_CALL", "2026-12-09")] }), "check_in").done).toBe(true);
+    expect(one(read({ events: [ev("c", "PHONE_CALL", "2026-12-08")] }), "check_in")).toMatchObject({ done: false, late: true });
   });
   it("an item is anything booked but the visit and the program's own steps", () => {
     expect(one(read({ actions: [act("v", { kind: "VISIT" }), act("o", { created_via: "opening" })] }), "follow_item").done).toBe(false);

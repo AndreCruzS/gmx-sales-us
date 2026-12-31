@@ -5,6 +5,9 @@
 import { HABIT_ORDERS, type OrderBook } from "./orders";
 import type { StagedDealer } from "./stages";
 
+/** Every dealer hears from its rep at least this often (meeting of 2026-12-30). */
+export const CHECK_IN_DAYS = 21;
+
 export interface PlayFacts {
   /** ISO, the last time somebody stood in front of them. */
   lastVisit: string | null;
@@ -103,7 +106,7 @@ export function talliesOf(d: StagedDealer, f: PlayFacts): Tally[] {
     d.stage === "RECURRING" ? n("order", "Orders", f.orders.in12) : n("sample", "Samples", f.samples),
     n("visit", "Visits", f.visits),
     n("quote", "Quotes", d.quotes),
-    n("follow", "Follow-ups", f.followUps),
+    n("follow", "Check-ins", f.followUps),
     { key: "display", label: "Display", count: null, there: f.displayWall },
   ];
 }

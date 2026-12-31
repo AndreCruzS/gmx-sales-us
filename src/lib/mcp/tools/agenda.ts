@@ -293,6 +293,39 @@ export async function updateFollowUp(ctx: AgentContext, args: UpdateFollowUpArgs
   return ok(receipt(lines, [{ id: args.id, path: followUpPath(prior.account_id) }]), { id: args.id });
 }
 
+// ---- cancel_event ---------------------------------------------------------
+
+export type CancelEventArgs = { id: string; confirmation?: string };
+
+export async function cancelEvent(ctx: AgentContext, args: CancelEventArgs): Promise<CallToolResult> {
+  const { data: e, error: readErr } = await ctx.db
+    .from("next_actions")
+    .select("id, action, due_date, due_time, kind, account_id, owner_id, accounts!next_actions_account_id_fkey(name)")
+    .eq("id", args.id)
+    .maybeSingle();
+  if (readErr) throw readErr;
+  if (!e) return fail("It is no longer on the agenda. Read it again with list_agenda.");
+  const word = e.kind === "CALL" ? "call" : e.kind === "MEETING" ? "meeting" : "visit";
+  const where = (e as unknown as { accounts: { name: string } | null }).accounts?.name;
+  const what = `the ${word} "${e.action}"${where ? ` at ${where}` : ""}, ${when(e.due_date, e.due_time)}`;
+  // Every time: what is deleted cannot be brought back, not even by undo_last.
+  const held = gate(
+    ctx,
+    "cancel_event",
+    args,
+    () => `delete ${what}${e.owner_id === ctx.me.membershipId ? "" : ", which is a colleague's"}, from Google Calendar too. It cannot be brought back.`,
+    "This deletes a record.",
+  );
+  if (held) return held;
+  const { error } = await ctx.db.rpc("cancel_event", { p_id: args.id });
+  if (error) {
+    // The function says why in words.
+    if (error.code === "42501" || error.code === "23514") return fail(`${error.message}.`);
+    throw error;
+  }
+  return ok(receipt([`Cancelled ${what}. Google Calendar follows within 15 minutes. It cannot be undone.`], [{ id: "", path: "/visits" }]), { id: args.id });
+}
+
 /** A PK's follow-up has its own tool (priority, alert days, the board). */
 async function isPkItem(
   ctx: AgentContext,
@@ -531,6 +564,20 @@ export function registerAgendaTools(server: McpServer, getCtx: GetCtx) {
       }),
     },
     tool<UpdateFollowUpArgs>(getCtx, (ctx, a) => updateFollowUp(ctx, a)),
+  );
+
+  server.registerTool(
+    "cancel_event",
+    {
+      title: "Cancel a visit, a call or a meeting",
+      description:
+        "Delete a visit, call or meeting that will not happen from the agenda, and from Google Calendar. Take the id from list_agenda or dealer_card. Always needs the person's yes first, and cannot be undone. To move it to another day use update_follow_up; a to-do is not cancelled but completed with update_follow_up; one that already happened is logged with log_visit.",
+      inputSchema: z.object({
+        id: dbId(),
+        confirmation: z.string().optional().describe("Only the code this tool gave you, after the person said yes"),
+      }),
+    },
+    tool<CancelEventArgs>(getCtx, (ctx, a) => cancelEvent(ctx, a)),
   );
 
   server.registerTool(

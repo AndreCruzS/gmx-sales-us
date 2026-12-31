@@ -358,16 +358,12 @@ export type OpportunityUpdate = z.infer<typeof opportunityUpdateSchema>;
 
 // A note on an account's history (account_notes) — what someone learned or
 // decided, kept apart from activities so it never counts as a visit.
-// `card`: a comment on one card of the dealer (20270107100000).
-export const NOTE_CARDS = ["dealer", "distributor", "marketing", "visit", "quote", "samples", "display", "follow", "order", "new"] as const;
-export type NoteCard = (typeof NOTE_CARDS)[number];
 export const accountNoteCreateSchema = z.object({
   id: uuid,
   org_id: uuid,
   account_id: uuid,
   author_id: uuid,
   body: z.string().trim().min(1),
-  card: z.enum(NOTE_CARDS).optional(),
 });
 export type AccountNoteCreate = z.infer<typeof accountNoteCreateSchema>;
 

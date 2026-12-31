@@ -25,6 +25,9 @@ describe("agent guide", () => {
     expect(PLATFORM_GUIDE).toContain("cannot be changed after the account is created");
     expect(PLATFORM_GUIDE).toContain("link");
   });
+  it("knows the comments, the checklists, the check-in and cancelling (Andre, 2026-12-31)", () => {
+    for (const w of ["read_comments", "check_step", "check-in at least every 3 weeks", "cancel_event"]) expect(PLATFORM_GUIDE).toContain(w);
+  });
   it("stays short", () => {
     expect(PLATFORM_GUIDE.split(/\s+/).length).toBeLessThan(1500);
   });

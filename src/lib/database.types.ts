@@ -39,7 +39,6 @@ export type Database = {
           account_id: string
           author_id: string | null
           body: string
-          card: string | null
           created_at: string
           created_via: string | null
           id: string
@@ -50,7 +49,6 @@ export type Database = {
           account_id: string
           author_id?: string | null
           body: string
-          card?: string | null
           created_at?: string
           created_via?: string | null
           id?: string
@@ -61,7 +59,6 @@ export type Database = {
           account_id?: string
           author_id?: string | null
           body?: string
-          card?: string | null
           created_at?: string
           created_via?: string | null
           id?: string
@@ -2446,6 +2443,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      dealer_comment_reads: {
+        Row: {
+          account_id: string
+          created_at: string
+          id: string
+          membership_id: string
+          org_id: string
+          seen_at: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          id?: string
+          membership_id: string
+          org_id: string
+          seen_at: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          id?: string
+          membership_id?: string
+          org_id?: string
+          seen_at?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       dealer_step_marks: {
         Row: {
@@ -11487,6 +11514,20 @@ export type Database = {
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       cancel_event: { Args: { p_id: string }; Returns: undefined }
+      dealer_comments: {
+        Args: never
+        Returns: {
+          account_id: string
+          body: string
+          by_name: string | null
+          created_at: string
+          id: string
+          mine: boolean
+          total: number
+          unread: number
+        }[]
+      }
+      dealer_comments_seen: { Args: { p_note_id: string }; Returns: undefined }
       dealer_file_coverage: {
         Args: never
         Returns: { distributor_id: string; last_period: string }[]

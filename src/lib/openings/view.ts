@@ -201,6 +201,16 @@ export function canWork(dealer: BoardDealer, role: string | null, me: string | n
   return me !== null && dealer.owner_id === me;
 }
 
+/**
+ * The viewer may start the cards of a dealer that has none, and so is shown
+ * them: a manager or an admin, or the rep whose dealer it is (or nobody's yet).
+ * On a colleague's, a tick would start them in the wrong name.
+ */
+export function canStart(ownerId: string | null, role: string | null, me: string | null): boolean {
+  if (manages(role)) return true;
+  return role === "rep" && me !== null && (ownerId === null || ownerId === me);
+}
+
 // ── A date from the card ─────────────────────────────────────────────────────
 
 /**

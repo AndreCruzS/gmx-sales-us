@@ -20,7 +20,6 @@ import { DealStageSheet } from "@/components/deal-stage-sheet";
 import { useOffline } from "@/components/offline-provider";
 import { useDealerActs } from "@/components/openings/dealer-acts";
 import { BookedList } from "@/components/openings/booked-list";
-import { DealerComments } from "@/components/openings/card-comments";
 import { NextMoves } from "@/components/openings/next-moves";
 import { StageBoard } from "@/components/openings/stage-board";
 import { OpeningCard } from "@/components/openings/opening-card";
@@ -34,11 +33,12 @@ import { humanize } from "@/lib/domain/enums";
 import { isAdmin } from "@/lib/domain/roles";
 import { displayAccountName } from "@/lib/format";
 import { onSaid } from "@/lib/voice/say-open";
+import { markCommentsSeen } from "@/lib/openings/comments";
 import { dealerRows, fetchDealerReads, type DealerReads } from "@/lib/openings/dealer-list";
 import { movesOf } from "@/lib/openings/next-moves";
 import type { Booked } from "@/lib/openings/next-up";
 import { STAGES } from "@/lib/openings/stages";
-import { canWork, cardsOf, dealerProgress } from "@/lib/openings/view";
+import { canStart, canWork, cardsOf, dealerProgress } from "@/lib/openings/view";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fetchStepDefs } from "@/lib/walls/data";
 import { useWallAccess } from "@/lib/walls/use-wall-access";
@@ -249,6 +249,12 @@ export function DealerView({
   // Something said over this page was written: it is read again.
   useEffect(() => onSaid(refresh), [refresh]);
 
+  // The history shows the comments: the newest somebody else wrote is read.
+  const newest = offline ? undefined : notes.find((n) => n.author !== "You")?.id;
+  useEffect(() => {
+    if (newest) void markCommentsSeen(getSupabaseBrowserClient(), newest).catch(() => undefined);
+  }, [newest]);
+
   const { act, panels } = useDealerActs({ dealer: account, onBooked, onQuoted: refresh, onRecorded: refresh });
 
   const booked = useMemo<Booked[]>(() => {
@@ -293,6 +299,8 @@ export function DealerView({
   const row = dealer?.row ?? null;
   const today = isoDay(now ?? new Date());
   const connecting = row?.stage === "OPENING";
+  // A colleague's dealer shows no steps to do: they are not the reader's.
+  const mayStart = canStart(account.owner_id ?? null, role, me || null);
   const mayWork = opening !== null && canWork(opening, role, me || null);
   const progress = opening ? dealerProgress(opening) : null;
 
@@ -405,53 +413,51 @@ export function DealerView({
 
       {(row || booked.length > 0) && (
         <section className="acct-next">
-          <DealerComments dealerId={id} onSaved={refresh}>
-            {connecting && !opening && openingReady && !board.loadError && now && (
-              // A rep's own; an admin's are for the rep who has the dealer, or for
-              // nobody yet when whoever has it is not one.
-              <UnstartedCards
-                dealer={account}
-                now={now}
-                disabled={!board.online}
-                startFor={admin && account.owner_id && extra?.reps.has(account.owner_id) ? account.owner_id : undefined}
-                help={admin ? undefined : board.help}
-                onStarted={refresh}
-              />
-            )}
-            {/* The cards are what there is to work: first in Connect, as on Home. */}
-            {connecting && firstChecks}
-            {/* Develop and Retain say it all in their columns (Andre, 2026-12-30). */}
-            {(!row || connecting) && (
-              <>
-                {row && now && <NextMoves stage={STAGES[0].label} moves={movesOf(row, row.facts, { all: 0, late: 0 }, now)} />}
-                <BookedList booked={booked} today={today} disabled={offline} mine={!admin} onChanged={refresh} />
-              </>
-            )}
-            <div className="drow-actions">
-              <button type="button" className="btn-secondary act-btn" onClick={() => act({ label: "Add a next step", nextStep: "" })}>
-                Add a next step
+          {connecting && !opening && openingReady && !board.loadError && now && mayStart && (
+            // A rep's own; an admin's are for the rep who has the dealer, or for
+            // nobody yet when whoever has it is not one.
+            <UnstartedCards
+              dealer={account}
+              now={now}
+              disabled={!board.online}
+              startFor={admin && account.owner_id && extra?.reps.has(account.owner_id) ? account.owner_id : undefined}
+              help={admin ? undefined : board.help}
+              onStarted={refresh}
+            />
+          )}
+          {/* The cards are what there is to work: first in Connect, as on Home. */}
+          {connecting && firstChecks}
+          {/* Develop and Retain say it all in their columns (Andre, 2026-12-30). */}
+          {(!row || connecting) && (
+            <>
+              {row && now && (opening || mayStart) && <NextMoves stage={STAGES[0].label} moves={movesOf(row, row.facts, { all: 0, late: 0 }, now)} />}
+              <BookedList booked={booked} today={today} disabled={offline} mine={!admin} onChanged={refresh} />
+            </>
+          )}
+          <div className="drow-actions">
+            <button type="button" className="btn-secondary act-btn" onClick={() => act({ label: "Add a next step", nextStep: "" })}>
+              Add a next step
+            </button>
+            {progress && !connecting && (
+              <button type="button" className="btn-secondary act-btn" aria-expanded={checks} aria-controls={checksId} onClick={() => setChecks((c) => !c)}>
+                {checks ? "Hide the first 8 checks" : `The first ${progress.total} checks, ${progress.done} done`}
               </button>
-              {progress && !connecting && (
-                <button type="button" className="btn-secondary act-btn" aria-expanded={checks} aria-controls={checksId} onClick={() => setChecks((c) => !c)}>
-                  {checks ? "Hide the first 8 checks" : `The first ${progress.total} checks, ${progress.done} done`}
-                </button>
-              )}
-            </div>
-            {row && row.stage !== "OPENING" && now && (
-              <StageBoard
-                dealer={account}
-                now={now}
-                disabled={offline}
-                mine={!admin}
-                stage={row.stage}
-                facts={row.facts}
-                stamp={`${stamp} ${booked.map((b) => b.id).join()} ${opportunities.map((o) => `${o.id}${o.stage}`).join()}`}
-                onAct={act}
-                onChanged={refresh}
-              />
             )}
-            {!connecting && checks && firstChecks}
-          </DealerComments>
+          </div>
+          {row && row.stage !== "OPENING" && now && (
+            <StageBoard
+              dealer={account}
+              now={now}
+              disabled={offline}
+              mine={!admin}
+              stage={row.stage}
+              facts={row.facts}
+              stamp={`${stamp} ${booked.map((b) => b.id).join()} ${opportunities.map((o) => `${o.id}${o.stage}`).join()}`}
+              onAct={act}
+              onChanged={refresh}
+            />
+          )}
+          {!connecting && checks && firstChecks}
         </section>
       )}
 

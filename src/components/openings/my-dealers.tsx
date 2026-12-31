@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HelpGuide } from "@/components/help-guide";
+import { Pager, usePageSize } from "@/components/pager";
 import { SidePanel } from "@/components/side-panel";
 import { DealerRow } from "@/components/openings/dealer-row";
 import { DealerStages } from "@/components/openings/dealer-stages";
@@ -25,9 +26,8 @@ const ONLY: readonly { key: Only; label: string }[] = [
   { key: "HELP", label: "Waiting for help" },
   ...PULSES,
 ];
-
-/** Lines drawn before "Show more"; a rep's own list is all of it, nearly always. */
-const AT_ONCE = 40;
+/** The desk also asks what the reps wrote that it has not read. */
+const DESK_ONLY: typeof ONLY = [ONLY[0], ONLY[1], { key: "COMMENT", label: "New comments" }, ...PULSES];
 
 /** YYYY-MM-DD on the rep's own clock. */
 const isoDay = (d: Date) =>
@@ -84,8 +84,8 @@ export function MyDealers({
   const agenda = desk?.agenda ?? ownAgenda;
   const [stage, setStage] = useState<Stage | null>(null);
   const [guide, setGuide] = useState(false);
-  /** How many lines of each part are drawn: a team has hundreds. */
-  const [shown, setShown] = useState<Record<string, number>>({});
+  /** The comment each dealer was opened on since they were read: no longer new. */
+  const [seen, setSeen] = useState<ReadonlyMap<string, string>>(new Map());
   const [only, setOnly] = useState<Only | null>(null);
   // The open dealer is kept in the address, so that coming back from a quote or
   // the account lands on the dealer one left (Andre, 2026-12-29).
@@ -172,7 +172,10 @@ export function MyDealers({
     if (whenLabel(d.next, today).tone === "late") late[d.stage] += 1;
   }
   const inStage = stage === null ? rows : rows.filter((d) => d.stage === stage);
-  const here = only === null ? inStage : inStage.filter((d) => keepsRow(d, only, today));
+  const isNew = (d: DealerRowData) => keepsRow(d, "COMMENT", today) && seen.get(d.id) !== d.comment!.id;
+  const keeps = (d: DealerRowData, o: Only) => (o === "COMMENT" ? isNew(d) : keepsRow(d, o, today));
+  // One being read stays while it is open, though reading it answers the filter.
+  const here = only === null ? inStage : inStage.filter((d) => keeps(d, only) || (only === "COMMENT" && d.id === openId));
   // "Do now" is the top of the same list, under its own name; a row of words
   // pressed (Late, New…) is already an answer and is left whole.
   const split = doNow(here, today);
@@ -193,7 +196,7 @@ export function MyDealers({
         <button type="button" className="chip" aria-pressed={only === null} onClick={() => setOnly(null)}>
           All <span className="chip-count">{inStage.length}</span>
         </button>
-        {ONLY.map((p) => (
+        {(desk ? DESK_ONLY : ONLY).map((p) => (
           <button
             key={p.key}
             type="button"
@@ -201,7 +204,7 @@ export function MyDealers({
             aria-pressed={only === p.key}
             onClick={() => setOnly((v) => (v === p.key ? null : p.key))}
           >
-            {p.label} <span className="chip-count">{inStage.filter((d) => keepsRow(d, p.key, today)).length}</span>
+            {p.label} <span className="chip-count">{inStage.filter((d) => keeps(d, p.key)).length}</span>
           </button>
         ))}
       </div>
@@ -243,48 +246,96 @@ export function MyDealers({
         )
       ) : (
         parts.map((part) => (
-          <section key={part.label ?? "all"} className="drows-part">
-            {part.label && (
-              <h2 className="drows-head">
-                <span className={part.lead ? "hl" : undefined}>{part.label}</span>{" "}
-                <span className="chip-count">{part.rows.length}</span>
-              </h2>
+          <DealerPages
+            // Another question is another list: from its first page.
+            key={`${part.label ?? "all"} ${stage} ${only}`}
+            label={part.label}
+            lead={part.lead}
+            rows={part.rows}
+            openId={openId}
+            onLeave={() => openDealer(null)}
+            line={(d) => (
+              <DealerRow
+                key={d.id}
+                dealer={d}
+                now={now}
+                today={today}
+                open={openId === d.id}
+                disabled={disabled || offline}
+                onOpen={() => openDealer(openId === d.id ? null : d.id)}
+                onToggle={onToggle}
+                onName={onName}
+                help={help}
+                startFor={desk?.startFor(d.id)}
+                onStarted={offline ? undefined : onStarted}
+                onQuoted={onQuoted}
+                onRecorded={() => (!navigator.onLine ? setHeldAt(syncedAt ?? null) : desk ? desk.reload() : setStamp((n) => n + 1))}
+                onBooked={(item) => (desk ? desk.reload() : setAgenda((list) => [...list, item]))}
+                footer={desk?.footer(d)}
+                owner={desk?.ownerOf?.(d) ?? null}
+                unread={isNew(d)}
+                onSeen={() => d.comment && setSeen((m) => new Map(m).set(d.id, d.comment!.id))}
+              />
             )}
-        <ul className="drows" aria-label={part.label ?? "My dealers"}>
-          {part.rows.slice(0, shown[part.label ?? ""] ?? AT_ONCE).map((d) => (
-            <DealerRow
-              key={d.id}
-              dealer={d}
-              now={now}
-              today={today}
-              open={openId === d.id}
-              disabled={disabled || offline}
-              onOpen={() => openDealer(openId === d.id ? null : d.id)}
-              onToggle={onToggle}
-              onName={onName}
-              help={help}
-              startFor={desk?.startFor(d.id)}
-              onStarted={offline ? undefined : onStarted}
-              onQuoted={onQuoted}
-              onRecorded={() => (!navigator.onLine ? setHeldAt(syncedAt ?? null) : desk ? desk.reload() : setStamp((n) => n + 1))}
-              onBooked={(item) => (desk ? desk.reload() : setAgenda((list) => [...list, item]))}
-              footer={desk?.footer(d)}
-              owner={desk?.ownerOf?.(d) ?? null}
-            />
-          ))}
-        </ul>
-            {part.rows.length > (shown[part.label ?? ""] ?? AT_ONCE) && (
-              <button
-                type="button"
-                className="btn-quiet drows-more"
-                onClick={() => setShown((s) => ({ ...s, [part.label ?? ""]: (s[part.label ?? ""] ?? AT_ONCE) + AT_ONCE }))}
-              >
-                {`Show ${Math.min(AT_ONCE, part.rows.length - (shown[part.label ?? ""] ?? AT_ONCE))} more of ${part.rows.length}`}
-              </button>
-            )}
-          </section>
+          />
         ))
       )}
     </>
+  );
+}
+
+/** One part of the list, a page at a time: a team has hundreds (Andre, 2026-12-31). */
+function DealerPages({
+  label,
+  lead,
+  rows,
+  openId,
+  onLeave,
+  line,
+}: {
+  label: string | null;
+  lead: boolean;
+  rows: readonly DealerRowData[];
+  openId: string | null;
+  /** The page is turned with a dealer open on it. */
+  onLeave: () => void;
+  line: (d: DealerRowData) => ReactNode;
+}) {
+  const size = usePageSize(20, 10);
+  const [page, setPage] = useState(0);
+  const top = useRef<HTMLElement>(null);
+  // An open dealer keeps its page on the screen, wherever its work moves it.
+  const at = rows.findIndex((d) => d.id === openId);
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const here = at >= 0 ? Math.floor(at / size) : Math.min(page, pages - 1);
+  // Closed, one stays where one was reading.
+  if (at >= 0 && here !== page) setPage(here);
+  const shown = rows.slice(here * size, (here + 1) * size);
+  return (
+    <section className="drows-part" ref={top}>
+      {label && (
+        <h2 className="drows-head">
+          <span className={lead ? "hl" : undefined}>{label}</span> <span className="chip-count">{rows.length}</span>
+        </h2>
+      )}
+      <ul className="drows" aria-label={label ?? "My dealers"}>
+        {shown.map(line)}
+      </ul>
+      {pages > 1 && (
+        <Pager
+          className="dw-pager"
+          page={here}
+          pages={pages}
+          from={here * size}
+          shown={shown.length}
+          total={rows.length}
+          onPage={(next) => {
+            if (at >= 0) onLeave();
+            setPage(next);
+            top.current?.scrollIntoView({ block: "start" });
+          }}
+        />
+      )}
+    </section>
   );
 }

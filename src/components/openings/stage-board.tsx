@@ -22,7 +22,6 @@ import { EXTRA_WORDS, retainOf } from "@/lib/openings/retain";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { onSaid } from "@/lib/voice/say-open";
 import { makeCopies } from "@/lib/walls/image";
-import { CardComments } from "./card-comments";
 import { StepDots } from "./stage-track";
 
 type Contact = Extract<Doing, { by: "contact" }>;
@@ -282,7 +281,6 @@ export function StageColumns({
             ))}
           </ul>
           {c.again && hands && !disabled && <Again doing={c.again} hands={hands} />}
-          <CardComments card={c.key} title={c.title} />
         </section>
       ))}
     </div>
@@ -645,7 +643,7 @@ function ContactForm({ doing: d, busy, onSave }: { doing: Contact; busy: boolean
       className="dev-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!words.trim()) return setError("Write it down first: a follow-up always has a reason.");
+        if (!words.trim()) return setError("Write it down first: what was it about?");
         if (next.trim() && !date) return setError("Pick the day of the next step.");
         if (date && !next.trim()) return setError("Say what the next step is.");
         setError(null);

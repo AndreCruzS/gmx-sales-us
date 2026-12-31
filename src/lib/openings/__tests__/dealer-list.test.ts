@@ -64,3 +64,17 @@ describe("whose rows they are", () => {
     expect(rowLine(rows.find((r) => r.id === "a")!, NOW)).toContain("Last: Quote");
   });
 });
+
+describe("the last comment on a dealer", () => {
+  const said = (unread: number) => ({ id: "n", body: "Call before the 25th", created_at: "2026-12-28T00:00:00Z", by_name: "Deon", mine: false, total: 4, unread });
+  it("is on its row, and is new while there is one not read", () => {
+    const fresh = row({ comments: new Map([["a", said(1)]]) });
+    expect(fresh.comment?.body).toBe("Call before the 25th");
+    expect(keepsRow(fresh, "COMMENT", TODAY)).toBe(true);
+    expect(keepsRow(row({ comments: new Map([["a", said(0)]]) }), "COMMENT", TODAY)).toBe(false);
+    expect(keepsRow(row({}), "COMMENT", TODAY)).toBe(false);
+  });
+  it("does not move the dealer: writing is not a contact", () => {
+    expect(row({ comments: new Map([["a", said(1)]]) }).pulse).toBe("INACTIVE");
+  });
+});

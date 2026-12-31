@@ -482,8 +482,8 @@ export function registerAccountTools(server: McpServer, getCtx: GetCtx) {
   server.registerTool(
     "add_account_note",
     {
-      title: "Add a note to an account",
-      description: "Add a note to an account's history: what someone learned or decided." + writeNote,
+      title: "Comment on an account",
+      description: "Write a comment on an account: what someone learned or decided, that no step or follow-up asks for. In the app these are the dealer's Comments. Something to do is plan_follow_up instead." + writeNote,
       inputSchema: z.object({ account_id: dbId(), body: z.string().min(1) }),
     },
     tool<AddAccountNoteArgs>(getCtx, (ctx, a) => addAccountNote(ctx, a)),

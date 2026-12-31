@@ -16,7 +16,7 @@
 
 import type { VisitObjective } from "@/lib/domain/enums";
 import { bookedVisit, whenLabel, type Booked } from "./next-up";
-import type { PlayAct } from "./plays";
+import { CHECK_IN_DAYS, type PlayAct } from "./plays";
 
 export type MarkKey =
   | "visit_promised"
@@ -199,14 +199,14 @@ export function column(key: Column["key"], title: string, steps: Step[], about: 
   return { key, title, about, steps, done, again: done === steps.length ? again : null };
 }
 
-/** Never more than `most` days without a word. */
-export function keepInTouch(key: string, label: string, what: string, most: number, contact: Event | null, now: Date): Step {
-  const fresh = contact !== null && daysSince(contact.occurred_at, now) <= most;
-  return step(key, label, what, {
+/** Never more than three weeks without a word, in Develop as in Retain. */
+export function checkIn(contact: Event | null, now: Date): Step {
+  const fresh = contact !== null && daysSince(contact.occurred_at, now) <= CHECK_IN_DAYS;
+  return step("check_in", "Check in at least every 3 weeks, always with a reason", "It checks itself for three weeks after every contact you record, and then asks again.", {
     done: fresh,
     fact: contact ? `Last contact ${day(contact.occurred_at, now)}` : "No contact recorded yet",
     late: contact !== null && !fresh,
-    doing: [{ by: "contact", label: "Record a follow-up", kind: "FOLLOW_UP", ask: "What was the reason, and what did they say?" }],
+    doing: [{ by: "contact", label: "Record a check-in", kind: "FOLLOW_UP", ask: "What was the reason, and what did they say?" }],
   });
 }
 
