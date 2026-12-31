@@ -101,12 +101,26 @@ export type Doing =
   /** `chased`: a follow-up on it is still booked, so putting it on hold needs no day. */
   | { by: "result"; label: string; quote: DevQuote; chased: boolean };
 
+/**
+ * WHAT A STEP IS NOW (Andre, 2026-12-31: "essas coisas não acontecem apenas uma
+ * vez"). Only what happens once is done and struck out.
+ *   DONE     for good: the display is installed;
+ *   CURRENT  up to date, and it comes back: on a day, or with the next round;
+ *   NONE     nothing is due there: nothing was promised;
+ *   TODO     to do, or late. NOTHING LATE IS EVER ANYTHING ELSE (see step()).
+ */
+export type StepState = "DONE" | "CURRENT" | "NONE" | "TODO";
+
 export interface Step {
   key: string;
   label: string;
   /** How it is done, in a sentence. */
   what: string;
+  state: StepState;
+  /** Nothing to do there now, whichever of the first three it is. */
   done: boolean;
+  /** YYYY-MM-DD: the day a CURRENT one asks again; null when a next round does. */
+  again: string | null;
   /** What is known: "Jan 5, 2027 10:00", "Won". */
   fact: string | null;
   late: boolean;
@@ -124,6 +138,10 @@ export interface Column {
   about: string | null;
   steps: readonly Step[];
   done: number;
+  /** How many ask for something. */
+  todo: number;
+  /** What is done there any day, and is no step: recording an order. */
+  tool: { fact: string; doing: Doing } | null;
   /** The round is over: what starts the next. */
   again: Doing | null;
 }
@@ -169,14 +187,27 @@ export function countOf(items: readonly DevAction[], what: string): string {
 export const howToCheck = (items: readonly DevAction[], what: string) =>
   items.length > 0 && items.every(locked) ? "Whoever has it checks it off. Ask them if the dealer is waiting." : what;
 
-type Draft = Partial<Omit<Step, "key" | "label" | "what">>;
-export const step = (key: string, label: string, what: string, d: Draft): Step => ({
-  key, label, what, done: false, fact: null, late: false, markId: null, doing: [], ...d,
-});
-
+interface Draft extends Partial<Omit<Step, "key" | "label" | "what" | "state" | "again">> {
+  /** Nothing is due there, though nobody did anything. */
+  none?: boolean;
+  /** It comes back: the day, or null when a next round brings it. Left out, it is done for good. */
+  again?: string | null;
+}
+export function step(key: string, label: string, what: string, { none = false, again, ...d }: Draft): Step {
+  const state: StepState = d.late ? "TODO" : none ? "NONE" : !d.done ? "TODO" : again === undefined ? "DONE" : "CURRENT";
+  return {
+    key, label, what, fact: null, late: false, markId: null, doing: [], ...d,
+    state, done: state !== "TODO", again: state === "CURRENT" ? (again ?? null) : null,
+  };
+}
+/** The day `days` after a moment. */
+export const plus = (iso: string, days: number) => isoDay(new Date(Date.parse(iso.length === 10 ? `${iso}T12:00:00` : iso) + days * DAY));
+/** "Up to date, again by Jan 20"; null for what is not. */
+export const upToDate = (s: Step, now: Date) =>
+  s.state !== "CURRENT" ? null : s.again ? `Up to date, again by ${day(`${s.again}T12:00:00`, now)}` : "Up to date";
 
 /** A visit older than this is no longer what the column is about: it is time for another. */
-const VISIT_HOLDS = 30;
+export const VISIT_HOLDS = 30;
 export const daysSince = (iso: string, now: Date) => Math.round((Date.parse(isoDay(now)) - Date.parse(isoDay(new Date(iso)))) / DAY);
 /** The start of a moment's day: what is checked on the day of a visit is of that visit. */
 export const dayStart = (iso: string) => new Date(new Date(iso).setHours(0, 0, 0, 0)).toISOString();
@@ -207,6 +238,8 @@ export function facts(r: ChecklistReads, now: Date) {
     today, events, marks, mark, live, open, when, coming, last, made, owed, ofLast,
     promised: [...owed, ...ofLast.filter((a) => a.completed_at)],
     reason: coming ? [why, coming.action].filter(Boolean).join(": ") : null,
+    /** When a visit made is no longer enough. */
+    back: made ? plus(made.occurred_at, VISIT_HOLDS) : null,
     visitLate: coming !== null && when(coming).tone === "late",
     /** The visit to come, when the reader may cancel or report it. */
     own: coming && !locked(coming) ? coming : null,
@@ -214,10 +247,10 @@ export function facts(r: ChecklistReads, now: Date) {
   };
 }
 
-/** A column, and what starts it again once it is whole. */
-export function column(key: Column["key"], title: string, steps: Step[], about: string | null = null, again: Doing | null = null): Column {
+/** A column, and what starts it again once nothing is left to do. */
+export function column(key: Column["key"], title: string, steps: Step[], about: string | null = null, again: Doing | null = null, tool: Column["tool"] = null): Column {
   const done = steps.filter((s) => s.done).length;
-  return { key, title, about, steps, done, again: done === steps.length ? again : null };
+  return { key, title, about, steps, done, todo: steps.length - done, again: done === steps.length ? again : null, tool };
 }
 
 /** Never more than three weeks without a word, in Develop as in Retain. */
@@ -225,6 +258,7 @@ export function checkIn(contact: Event | null, now: Date): Step {
   const fresh = contact !== null && daysSince(contact.occurred_at, now) <= CHECK_IN_DAYS;
   return step("check_in", "Check in at least every 3 weeks, always with a reason", "It checks itself for three weeks after every contact you record, and then asks again.", {
     done: fresh,
+    again: contact ? plus(contact.occurred_at, CHECK_IN_DAYS) : null,
     fact: contact ? `Last contact ${day(contact.occurred_at, now)}` : "No contact recorded yet",
     late: contact !== null && !fresh,
     doing: [{ by: "contact", label: "Record a check-in", kind: "FOLLOW_UP", ask: "What was the reason, and what did they say?" }],

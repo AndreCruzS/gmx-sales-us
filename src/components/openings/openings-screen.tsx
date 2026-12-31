@@ -405,7 +405,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
   const myQuotes = useMemo(
     () => deals
         .filter((d) => d.owner_id === me)
-        .map((d) => ({ account_id: d.primary_account_id, created_at: d.created_at, updated_at: d.updated_at })),
+        .map((d) => ({ account_id: d.primary_account_id, created_at: d.created_at, updated_at: d.updated_at, stage: d.stage })),
     [deals, me],
   );
 
@@ -422,7 +422,7 @@ export function OpeningsScreen({ home = false }: { home?: boolean }) {
     () =>
       deals
         .filter((d) => who === null || d.owner_id === who)
-        .map((d) => ({ account_id: d.primary_account_id, created_at: d.created_at, updated_at: d.updated_at })),
+        .map((d) => ({ account_id: d.primary_account_id, created_at: d.created_at, updated_at: d.updated_at, stage: d.stage })),
     [deals, who],
   );
   const owners = useMemo(() => new Map((team?.reads.accounts ?? []).map((a) => [a.id, a.owner_id] as const)), [team]);

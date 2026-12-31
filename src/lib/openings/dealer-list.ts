@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SellThroughRow } from "@/lib/domain/sell-through";
 import { fetchAllPages } from "@/lib/supabase/page";
 import { bookedByAccount, byUrgency, nextUp, waitingOn, whenLabel, type Booked, type NextUp } from "./next-up";
+import { byPriority, priorityOf, type Owed, type Priority } from "./priority";
 import { fetchLastComments, type LastComment } from "./comments";
 import { suggestionOf } from "./next-moves";
 import { NO_ORDERS, coveredFor, isHighPriority, readOrders, type RecordedOrder, type StockCheck } from "./orders";
@@ -36,7 +37,9 @@ export type AccountRow = DealerRef & {
   parent_account_id?: string | null;
 };
 /** One of the rep's quotes: whose, and when it was made and last changed. */
-export type QuoteRef = { account_id: string; created_at: string; updated_at?: string | null };
+export type QuoteRef = { account_id: string; created_at: string; updated_at?: string | null; stage?: string | null };
+/** Priced or being decided: it waits for an answer. */
+const OUT: ReadonlySet<string> = new Set(["QUOTE", "DECISION"]);
 
 export type DealerRowData = StagedDealer & {
   next: NextUp | null;
@@ -55,6 +58,10 @@ export type DealerRowData = StagedDealer & {
   idle: number;
   /** The last thing anybody wrote about it. */
   comment?: LastComment | null;
+  /** Its place in the day, and why (priority.ts). */
+  priority: Priority;
+  /** Next steps past their day there, whoever has them. */
+  late: number;
 };
 
 type Seen = { account_id: string; occurred_at: string; activity_type: string };
@@ -89,6 +96,8 @@ export type LastSeen = {
   movedBy?: string;
   visit: string | null;
   sample: string | null;
+  /** The last word about a quote. */
+  quote?: string | null;
   visits: number;
   samples: number;
   followUps: number;
@@ -122,6 +131,7 @@ export function seenByAccount(rows: readonly Seen[]): Map<string, LastSeen> {
       s.sample ??= v.occurred_at;
       s.samples += 1;
     } else if (FOLLOW_UPS.has(v.activity_type)) s.followUps += 1;
+    if (v.activity_type === "QUOTE_FOLLOWUP") s.quote ??= v.occurred_at;
     seen.set(v.account_id, s);
   }
   return seen;
@@ -142,6 +152,8 @@ export interface DealerReads {
   groups?: ReadonlySet<string>;
   /** YYYY-MM-DD, the reader's day. */
   today?: string;
+  /** What each is waiting for, whoever has it. */
+  owed?: ReadonlyMap<string, Owed>;
   /** The last comment on each; not read for one dealer. */
   comments?: ReadonlyMap<string, LastComment>;
 }
@@ -150,7 +162,7 @@ export interface DealerReads {
 export async function fetchDealerReads(supabase: SupabaseClient, today: string, accountId?: string): Promise<DealerReads> {
   const [year, month] = today.split("-").map(Number);
   const first = (by: number) => new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 10);
-  const [accounts, sold, seen, kept, orders, looks, cover, yards, comments] = await Promise.all([
+  const [accounts, sold, seen, kept, orders, looks, cover, yards, comments, owed] = await Promise.all([
     fetchAllPages<AccountRow>((from, to) => {
       const q = supabase
         .from("accounts")
@@ -203,6 +215,10 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
     accountId ? supabase.from("accounts").select("id").eq("parent_account_id", accountId).limit(1) : null,
     // The list stands without them.
     accountId ? undefined : fetchLastComments(supabase).catch(() => undefined),
+    fetchAllPages<Owed & { account_id: string }>((from, to) => {
+      const q = supabase.rpc("dealer_priorities", { p_today: today });
+      return (accountId ? q.eq("account_id", accountId) : q).order("account_id").range(from, to) as unknown as PromiseLike<{ data: (Owed & { account_id: string })[] | null; error: null }>;
+    }),
   ]);
   if (cover.error) throw new Error(cover.error.message);
   const lastDone = new Map<string, string>();
@@ -220,6 +236,7 @@ export async function fetchDealerReads(supabase: SupabaseClient, today: string, 
     groups: accountId && yards?.data?.length ? new Set([accountId]) : undefined,
     today,
     comments,
+    owed: new Map(owed.map((o) => [o.account_id, o] as const)),
   };
 }
 
@@ -240,7 +257,7 @@ function newest(...at: (string | null | undefined)[]): string | null {
  * they have. With null, every dealer that was read, whoever has it.
  */
 export function dealerRows(
-  { accounts, purchases, lastSeen, lastDone, recorded, checks, coverage, groups: known, today, comments }: DealerReads,
+  { accounts, purchases, lastSeen, lastDone, recorded, checks, coverage, groups: known, today, comments, owed }: DealerReads,
   own: { openings: readonly BoardDealer[]; quotes: readonly QuoteRef[]; agenda: readonly Booked[] },
   who: string | null,
   now: Date,
@@ -275,7 +292,12 @@ export function dealerRows(
   const staged = stageDealers(mine, own.openings, count, purchases, books);
   const booked = bookedByAccount(own.agenda, who ?? "", staged);
   const byId = new Map(accounts.map((a) => [a.id, a] as const));
-  return byUrgency(
+  const quoteOut = new Map<string, QuoteRef>();
+  for (const q of own.quotes) {
+    if (q.stage && OUT.has(q.stage) && q.created_at > (quoteOut.get(q.account_id)?.created_at ?? "")) quoteOut.set(q.account_id, q);
+  }
+  const day = today ?? now.toISOString().slice(0, 10);
+  return byPriority(byUrgency(
     staged.map((d) => {
       const steps = booked.get(d.id) ?? [];
       const acc = byId.get(d.id);
@@ -294,14 +316,14 @@ export function dealerRows(
         orderMonths: d.purchases?.periods ?? [],
         orders: books.get(d.id) ?? NO_ORDERS,
       };
+      const row = { ...d, facts, orderMissed: facts.orders.alarm !== null, atRisk: facts.orders.atRisk, next: nextUp(d, steps, now) };
+      const waits = owed?.get(d.id) ?? null;
       return {
-        ...d,
-        facts,
-        orderMissed: facts.orders.alarm !== null,
-        atRisk: facts.orders.atRisk,
+        ...row,
+        late: waits?.late ?? 0,
+        priority: priorityOf(row, { owed: waits, booked: steps, quote: quoteOut.get(d.id) ?? null, quoteTalk: seen?.quote ?? null }, day),
         high: isHighPriority(facts.orders, groups.has(d.id)),
         booked: steps,
-        next: nextUp(d, steps, now),
         waiting: waitingOn(d),
         comment: comments?.get(d.id) ?? null,
         ...pulseOf(
@@ -318,14 +340,17 @@ export function dealerRows(
           }, now),
       };
     }),
-  );
+  ));
 }
 
 /** What the row of words over the list keeps: the late ones, or one of the buckets. */
 export type Only = "LATE" | "HELP" | "COMMENT" | Pulse;
 
+/** Something is past its day there, the reader's or somebody else's. */
+export const isLate = (d: DealerRowData, today: string) => d.late > 0 || whenLabel(d.next, today).tone === "late";
+
 export function keepsRow(d: DealerRowData, only: Only, today: string): boolean {
-  if (only === "LATE") return whenLabel(d.next, today).tone === "late";
+  if (only === "LATE") return isLate(d, today);
   if (only === "COMMENT") return (d.comment?.unread ?? 0) > 0;
   return only === "HELP" ? d.waiting !== null : d.pulse === only;
 }
@@ -335,8 +360,16 @@ export function rowLine(d: DealerRowData, now: Date): string {
   return [stageLine(d), d.stage === "OPENING" ? null : lastOf(d, d.facts, now)].filter(Boolean).join(" · ");
 }
 
+/** By when, beside what to do: how late a promise is; nothing where the words already count the days. */
+export function rowWhen(d: DealerRowData, today: string): ReturnType<typeof whenLabel> {
+  if (!d.priority.what || d.priority.rank === 5) return whenLabel(d.next, today);
+  return whenLabel(d.priority.rank === 1 ? { action: "", date: d.priority.since, time: null } : null, today);
+}
+
 /** What to do there, and whether the app only suggests it (nothing is booked). */
 export function rowNext(d: DealerRowData, now: Date): { action: string; suggested: boolean } {
+  // Why it comes before the others, when the next step alone does not say it.
+  if (d.priority.what && d.priority.rank !== 5) return { action: d.priority.what, suggested: false };
   // An order that did not come speaks before a check with no date.
   const next = d.orderMissed && !d.next?.date ? null : d.next;
   if (next) return { action: next.action, suggested: false };

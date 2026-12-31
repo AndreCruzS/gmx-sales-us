@@ -51,16 +51,16 @@ describe.skipIf(!process.env.MCP_IT)("a dealer past Connect (local stack)", () =
     sql(`update account_openings set opened_at = now() where account_id = '${account}'`);
     const c = await card();
     expect(c).toContain("THE DEVELOP CHECKLIST");
-    expect(c).toContain("VISIT (0 of 5)");
-    expect(c).toContain("CHECK-IN (0 of 3)");
+    expect(c).toContain("VISIT (4 to do)");
+    expect(c).toContain("CHECK-IN (2 to do)");
     expect(c).toContain("Check in at least every 3 weeks");
     expect(c).toContain('check_step quote_requested ("They asked for it")');
     expect(c).not.toContain("WHAT TO DO NEXT IN");
   });
 
   it("a step is checked and taken back; one that reads itself is not", async () => {
-    expect(text(await check(deon, { step: "quote_requested" }))).toContain("Quote: 1 of 5 done");
-    expect(await card()).toContain("done: Help the dealer request a quote");
+    expect(text(await check(deon, { step: "quote_requested" }))).toContain("Quote: 4 to do");
+    expect(await card()).toContain("up to date: Help the dealer request a quote");
     expect(text(await check(deon, { step: "quote_requested" }))).toContain("already done");
     expect(text(await check(deon, { step: "quote_requested", done: false }))).toContain("Not checked any more");
     expect(text(await check(deon, { step: "quote_requested", done: false }))).toContain("not checked by hand");
@@ -82,7 +82,7 @@ describe.skipIf(!process.env.MCP_IT)("a dealer past Connect (local stack)", () =
     expect(text(await cards.recordOrder(deon, { account_id: account, ordered_on: day(-3), kind: "STOCK", lf: 3000 }))).toContain("is in Retain");
     expect(await card()).toContain("THE RETAIN CHECKLIST");
     expect(text(await check(deon, { step: "new_product" }))).toContain("Which product?");
-    expect(text(await check(deon, { step: "new_product", note: "Ipe" }))).toContain("Something new: 1 of 3 done");
+    expect(text(await check(deon, { step: "new_product", note: "Ipe" }))).toContain("Something new: 2 to do");
   });
 
   it("comments are read newest first, a page at a time, and the list says the new one", async () => {

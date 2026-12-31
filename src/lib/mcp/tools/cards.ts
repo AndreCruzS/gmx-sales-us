@@ -6,7 +6,9 @@ import { manages } from "@/lib/domain/roles";
 import {
   dealerRows,
   fetchDealerReads,
+  isLate,
   keepsRow,
+  rowWhen,
   rowLine,
   rowNext,
   type DealerRowData,
@@ -18,7 +20,8 @@ import { agoLabel, helpReasons, isWaiting, reasonLabel, waitingLabel, type HelpR
 import type { HelpMailKind } from "@/lib/openings/help-mail";
 import { deliverHelpMail } from "@/lib/openings/help-mail-send";
 import { movesOf } from "@/lib/openings/next-moves";
-import { doNow, whenLabel, type Booked } from "@/lib/openings/next-up";
+import type { Booked } from "@/lib/openings/next-up";
+import { RANK_LABEL, doNow } from "@/lib/openings/priority";
 import { talliesOf } from "@/lib/openings/plays";
 import { STAGES, type Stage } from "@/lib/openings/stages";
 import type { BoardDealer, BoardItem } from "@/lib/openings/types";
@@ -132,8 +135,8 @@ async function rowsOf(
   const [reads, openings, quotes, agenda] = await Promise.all([
     fetchDealerReads(ctx.db, today, one?.accountId),
     board(),
-    fetchAllPages<{ primary_account_id: string; created_at: string; updated_at: string | null }>((from, to) => {
-      const q = ctx.db.from("opportunities").select("primary_account_id, created_at, updated_at").eq("owner_id", who);
+    fetchAllPages<{ primary_account_id: string; created_at: string; updated_at: string | null; stage: string }>((from, to) => {
+      const q = ctx.db.from("opportunities").select("primary_account_id, created_at, updated_at, stage").eq("owner_id", who);
       return (one ? q.eq("primary_account_id", one.accountId) : q).order("id").range(from, to);
     }),
     fetchAllPages<Booked>((from, to) => {
@@ -145,7 +148,7 @@ async function rowsOf(
       return (one ? q.eq("account_id", one.accountId) : q.not("account_id", "is", null)).order("id").range(from, to);
     }),
   ]);
-  const refs: QuoteRef[] = quotes.map((q) => ({ account_id: q.primary_account_id, created_at: q.created_at, updated_at: q.updated_at }));
+  const refs: QuoteRef[] = quotes.map((q) => ({ account_id: q.primary_account_id, created_at: q.created_at, updated_at: q.updated_at, stage: q.stage }));
   return { today, rows: dealerRows(reads, { openings, quotes: refs, agenda }, anybodys ? null : who, now) };
 }
 
@@ -163,12 +166,13 @@ function doneSoFar(d: DealerRowData): string {
 
 export function dealerLine(d: DealerRowData, now: Date, today: string): string {
   const next = rowNext(d, now);
-  const when = whenLabel(d.next, today).text;
+  const when = rowWhen(d, today).text;
   const line = rowLine(d, now);
   return [
     `- ${displayAccountName(d.name)} [${stageName(d.stage)}${d.pulse === "ACTIVE" ? "" : `, ${d.pulse.toLowerCase()}`}${d.high ? ", high priority" : ""}${d.atRisk ? ", AT RISK" : ""}]${line ? ` ${line}` : ""}.`,
     `${doneSoFar(d)}.`,
-    `Next: ${next.action}${next.suggested ? " (suggested, nothing booked)" : ""}${when ? `, ${when}` : ""}.`,
+    `${d.priority.rank ? `${RANK_LABEL[d.priority.rank]}. ` : ""}Next: ${next.action}${next.suggested ? " (suggested, nothing booked)" : ""}${when ? `, ${when}` : ""}.`,
+    d.priority.decide ? "Over 30 days late: the manager and the rep decide to do it, move it or drop it." : "",
     d.waiting ? `${d.waiting}.` : "",
     d.comment ? `Last comment${d.comment.unread > 0 ? " (NEW)" : ""}: "${d.comment.body}", ${d.comment.mine ? "by you" : (d.comment.by_name ?? "a colleague")}, ${todayIn(undefined, new Date(d.comment.created_at))}.` : "",
     `account id ${d.id}`,
@@ -189,7 +193,7 @@ export async function myDealers(ctx: AgentContext, args: MyDealersArgs, now = ne
   if (rows.length === 0) {
     return ok(`${whose}: none yet. An admin gives a dealer to a rep with give_account, or on the account's page.`, { total: 0, dealers: [] });
   }
-  const late = (d: DealerRowData) => whenLabel(d.next, today).tone === "late";
+  const late = (d: DealerRowData) => isLate(d, today);
   const counts = STAGES.map((s) => {
     const here = rows.filter((d) => d.stage === s.key);
     const n = here.filter(late).length;
@@ -197,7 +201,7 @@ export async function myDealers(ctx: AgentContext, args: MyDealersArgs, now = ne
   });
   const kept = rows.filter((d) => (!args.stage || wordOf(d.stage) === args.stage) && (!args.only || keepsRow(d, args.only, today)));
   // The page's own split: a filter is already an answer and is left whole.
-  const split = args.only ? { now: [], rest: kept } : doNow(kept, today);
+  const split = args.only ? { now: [], rest: kept } : doNow(kept);
   const offset = args.offset ?? 0;
   const page = split.rest.slice(offset, offset + (args.limit ?? 25));
   const more = split.rest.length - offset - page.length;
@@ -263,7 +267,7 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
   if (!d) return fail("I can't read that dealer's cards.");
 
   const next = rowNext(d, now);
-  const when = whenLabel(d.next, today).text;
+  const when = rowWhen(d, today).text;
   const lines = [
     `${displayAccountName(acc.name)}: ${stageName(d.stage)}${rep ? `, rep ${rep}` : ""}. ${doneSoFar(d)}. account id ${acc.id}`,
     `Next: ${next.action}${next.suggested ? " (suggested, nothing booked)" : ""}${when ? `, ${when}` : ""}.`,
@@ -283,7 +287,7 @@ export async function dealerCard(ctx: AgentContext, args: DealerCardArgs, now = 
   }
   const comments = await commentsOf(ctx, acc.id, 5);
   // Past Connect the page has columns, each step a card.
-  if (d.stage !== "OPENING") lines.push(`THE ${wordOf(d.stage)} CHECKLIST (any order, the columns repeat)`, ...checklistLines(columnsOf(d, await fetchChecklist(ctx.db, acc.id, now), now)));
+  if (d.stage !== "OPENING") lines.push(`THE ${wordOf(d.stage)} CHECKLIST (any order; only "done" is over, the rest comes back)`, ...checklistLines(columnsOf(d, await fetchChecklist(ctx.db, acc.id, now), now)));
   else lines.push(
     "WHAT TO DO NEXT IN CONNECT",
     ...movesOf(d, d.facts, { all: 0, late: 0 }, now).map((m) => `- ${m.done ? "done: " : ""}${m.text}${m.fact ? `. ${m.fact}` : ""}${m.now ? " (DO THIS NEXT)" : ""}`),
@@ -628,7 +632,7 @@ export function registerCardTools(server: McpServer, getCtx: GetCtx) {
     {
       title: "My dealers, and what to do now",
       description:
-        'The rep\'s Home as a list, in the page\'s own order: every dealer with its stage (Connect, Develop, Retain), what was done, what comes next and by when, and "DO NOW" on top. Start here for "what should I do today", "who is late", "which dealers went quiet". only keeps LATE, HELP (waiting for help), COMMENT (somebody wrote a comment the person has not opened in the app yet), NEW, ACTIVE or INACTIVE; stage keeps one stage. A rep gets their own; an admin, manager or support must say whose with owner_id. Read-only.',
+        'The rep\'s Home as a list, in the page\'s own order: every dealer with its stage (Connect, Develop, Retain), what was done, what comes next and by when, and "DO NOW" on top, at most five: first what we owe the dealer, then buyers at risk, open opportunities, dealers new after a PK, and the routine check-in; the more LF first. It says why each one is there. Start here for "what should I do today", "who is late", "which dealers went quiet". only keeps LATE, HELP (waiting for help), COMMENT (somebody wrote a comment the person has not opened in the app yet), NEW, ACTIVE or INACTIVE; stage keeps one stage. A rep gets their own; an admin, manager or support must say whose with owner_id. Read-only.',
       inputSchema: z.object({
         owner_id: dbId().optional().describe("The rep's membership id from find; needed unless the person is a rep"),
         stage: z.enum(STAGE_KEYS).optional(),

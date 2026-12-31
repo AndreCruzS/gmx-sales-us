@@ -60,12 +60,12 @@ export function StageSteps({
   );
 }
 
-/** One dot a step, filled when it is done. */
-export function StepDots({ done, late = false }: { done: readonly boolean[]; late?: boolean }) {
+/** One dot a step: filled when it is done or up to date, faint when nothing is due, open when there is something to do. */
+export function StepDots({ dots }: { dots: readonly ("done" | "none" | "todo" | "late")[] }) {
   return (
-    <span className="dots" data-late={late || undefined} aria-hidden="true">
-      {done.map((d, i) => (
-        <span key={i} data-done={d || undefined} />
+    <span className="dots" aria-hidden="true">
+      {dots.map((d, i) => (
+        <span key={i} data-dot={d} />
       ))}
     </span>
   );

@@ -267,7 +267,7 @@ export function DealerView({
   }, [actions, opening, id]);
 
   const quotes = useMemo(
-    () => opportunities.flatMap((o) => (o.created_at ? [{ account_id: id, created_at: o.created_at, updated_at: o.updated_at }] : [])),
+    () => opportunities.flatMap((o) => (o.created_at ? [{ account_id: id, created_at: o.created_at, updated_at: o.updated_at, stage: o.stage }] : [])),
     [opportunities, id],
   );
   const openingReady = board.dealers !== null || board.loadError !== null;

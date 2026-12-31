@@ -56,6 +56,8 @@ export type BoardDealer = {
   started_at: string;
   /** ISO timestamp; null while the dealer is still opening */
   opened_at: string | null;
+  /** The later PK its e-mail steps answer to, when there was one. */
+  reopened_at?: string | null;
   next_step: NextStep | null;
   items: BoardItem[];
 };

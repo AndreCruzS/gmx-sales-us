@@ -4,7 +4,7 @@
 // while it is the card in force), the count, a dot a check, the status word,
 // then its checks (opening-item.tsx). Every word and number comes from the view model.
 
-import type { CardView } from "@/lib/openings/view";
+import { asksAgain, type CardView } from "@/lib/openings/view";
 import type { BoardDealer } from "@/lib/openings/types";
 import type { SaveDate } from "./item-date";
 import type { HelpActions } from "./help-ask";
@@ -47,7 +47,7 @@ export function OpeningCard({
           {card.done}/{card.total}
         </span>
       </div>
-      <StepDots done={card.items.map((i) => i.done)} late={card.late} />
+      <StepDots dots={card.items.map((i) => (i.done ? "done" : card.late ? "late" : "todo"))} />
       <span
         className="op-status"
         data-late={card.late || undefined}
@@ -63,7 +63,7 @@ export function OpeningCard({
             dealer={dealer}
             now={now}
             disabled={disabled}
-            pending={pending}
+            pending={pending && !asksAgain(dealer, item)}
             onToggle={onToggle}
             onSetDate={onSetDate}
             onName={onName}

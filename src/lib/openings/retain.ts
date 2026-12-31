@@ -7,10 +7,10 @@
 // an order with only the new LF. "Something new" is for products they do not buy.
 
 import {
-  after, answered, checkIn, column, countOf, day, dayStart, daysSince, facts, heldBy, howToCheck, newestFirst, resultFact, signed, step,
+  after, answered, checkIn, column, countOf, day, dayStart, daysSince, facts, heldBy, howToCheck, newestFirst, plus, resultFact, signed, step,
   type ChecklistReads, type Column, type Doing, type Step,
 } from "./checklist";
-import type { OrderBook } from "./orders";
+import { CHECK_HOLDS, CHECK_IN_DAYS, type OrderBook } from "./orders";
 import { orderFact, orderRhythm } from "./plays";
 
 /** "Check that the display is up, clean and current". */
@@ -24,7 +24,7 @@ const SAMPLES = /\bsamples?\b/i;
 
 export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readonly string[], now: Date): Column[] {
   const f = facts(r, now);
-  const { today, events, mark, live, open, when, coming, made, owed, promised, own } = f;
+  const { today, events, mark, live, open, when, coming, made, owed, promised, own, back } = f;
   const agoIso = (days: number) => dayStart(new Date(now.getTime() - days * 86_400_000).toISOString());
 
   // ── Order rhythm ──
@@ -34,19 +34,17 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
   const noExtra = mark("order_no_extra", agoIso(EXTRA_HOLDS));
   const fulfilled = lastOrder ? mark("order_fulfilled", lastOrder) : null;
   const quiet = book.alarm !== null || book.atRisk;
+  // Somebody looked, and it still answers.
+  const looked = quiet ? null : book.check;
   const record: Doing = { by: "form", act: { label: "Record an order", order: true } };
   const order: Step[] = [
-    step("order_recorded", "Record each order: LF, date, distributor, stock or project", "Every order they place, even through a distributor.", {
-      done: book.last !== null && !quiet,
-      fact: orderFact(book, now),
-      doing: [record],
-    }),
     step(
       "order_extra",
       "Log any additional LF the client mentions, with a date to confirm",
       extras.length > 0 ? "Once they place it, record an order with only the new LF, then check it off here." : "While it is only a promise it is a next step, with the day to confirm it.",
       {
         done: extras.length > 0 || noExtra !== null,
+        again: extras[0]?.due_date ?? (noExtra ? plus(noExtra.created_at, EXTRA_HOLDS) : null),
         fact: extras.length > 0 ? `${extras.length === 1 ? "1 to confirm" : `${extras.length} to confirm`}: ${when(extras[0]).text}` : noExtra ? "None mentioned" : null,
         late: extras.some((a) => a.due_date < today),
         markId: extras.length === 0 ? (noExtra?.id ?? null) : null,
@@ -59,12 +57,16 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
     ),
     step("order_fulfilled", "Confirm the last order was fulfilled well", "Did all of it arrive, on time and in good shape?", {
       done: fulfilled !== null,
-      fact: fulfilled ? `Confirmed ${day(fulfilled.created_at, now)}` : null,
+      none: lastOrder === null,
+      again: null,
+      fact: fulfilled ? `Confirmed ${day(fulfilled.created_at, now)}` : lastOrder === null ? "No order yet" : null,
       markId: fulfilled?.id ?? null,
       doing: lastOrder ? [{ by: "contact", label: "Confirm it", kind: "FOLLOW_UP", ask: "What did they say about the last order?", key: "order_fulfilled" }] : [],
     }),
     step("order_stock", "Check the stock at 45 and 60 days without an order", "Look at how much is left on their yard, and ask what is moving.", {
-      done: book.last !== null && !quiet,
+      done: looked !== null,
+      none: looked === null,
+      again: looked ? (looked.reorder_on ?? plus(looked.checked_on, CHECK_HOLDS)) : null,
       fact: book.atRisk
         ? "At risk: not moving"
         : book.check && !quiet
@@ -73,9 +75,9 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
             : `Selling, checked ${day(`${book.check.checked_on}T12:00:00`, now)}`
           : quiet
             ? `${book.quiet} days without an order`
-            : book.last !== null
-              ? "Not due yet"
-              : null,
+            : book.last !== null && !book.lastMonthOnly
+              ? `Not due before ${day(`${plus(book.last, CHECK_IN_DAYS)}T12:00:00`, now)}`
+              : "Not due yet",
       late: quiet,
       doing: [{ by: "form", act: { label: "Check the stock", stock: true } }],
     }),
@@ -89,6 +91,7 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
   const visit: Step[] = [
     step("visit_planned", "Plan the visit and write the reason", "Pick the day, who you are meeting, and why you are going.", {
       done: made !== null || !!coming?.objective,
+      again: back,
       fact: [f.visitFact, f.reason].filter(Boolean).join(" · ") || null,
       late: f.visitLate,
       doing: coming
@@ -97,12 +100,14 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
     }),
     step("visit_sold", "Ask what sold, what didn't and to whom", made ? "It is kept in the dealer's history." : "Ask it at the visit.", {
       done: sold !== null,
+      again: back,
       fact: sold ? day(sold.created_at, now) : null,
       markId: sold?.id ?? null,
       doing: made ? [{ by: "note", label: "Write it down", ask: "What sold, what didn't, and to whom?", key: "visit_sold" }] : [],
     }),
     step("visit_staff", "Train any new staff", "Somebody who was not at the last PK has to know the product too.", {
       done: pk !== null || noStaff !== null,
+      again: back,
       fact: pk ? `Trained ${signed(pk, now)}` : noStaff ? "Nobody new" : null,
       markId: pk ? null : (noStaff?.id ?? null),
       doing: [
@@ -112,6 +117,7 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
     }),
     step("visit_report", "Log a short report and complete promised items", promised.length > 0 ? howToCheck(owed, "Check each one off as you deliver it.") : "Who you met, what happened, what was promised.", {
       done: made !== null && owed.length === 0,
+      again: back,
       fact: [made ? signed(made, now) : null, owed.length > 0 ? countOf(owed, "still to deliver") : null].filter(Boolean).join(" · ") || null,
       late: f.visitLate || owed.some((a) => a.due_date < today),
       promised,
@@ -129,12 +135,14 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
   const fresh: Step[] = [
     step("new_product", "Choose one product they don't buy yet", product ? "Choosing another one starts this column again." : "One is enough. Look at what they sell from others.", {
       done: product !== null,
+      again: null,
       fact: product?.note ?? null,
       markId: q || sample || said ? null : (product?.id ?? null),
       doing: [{ by: "product", label: product ? "Choose another" : "Choose it" }],
     }),
     step("new_sent", "Send a sample or quote", product ? `Put ${product.note} in front of them.` : "Choose the product first.", {
       done: !!(q || sample || said),
+      again: null,
       fact: q ? `Quote, ${day(q.created_at, now)}` : sample ? (sample.completed_at ? `Sample sent ${day(sample.completed_at, now)}` : `Sample booked: ${when(sample).text}`) : null,
       late: !q && !said && !!sample && !sample.completed_at && when(sample).tone === "late",
       doing: product
@@ -146,6 +154,7 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
     }),
     step("new_result", "Follow up and record the result", "Ask what they thought. A quote ends won, lost or on hold.", {
       done: q ? answered(q) : said !== null,
+      again: null,
       fact: q && answered(q) ? resultFact(q, now) : said ? signed(said, now) : null,
       doing: q
         ? [{ by: "result", label: "Record the result", quote: q, chased: chase !== null }]
@@ -162,6 +171,9 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
   const display: Step[] = [
     step("display_checked", "Check that the display is up, clean and current", r.wall.up ? "Complete, clean, in the right place, with what we sell today. It asks again after 6 months." : "They have no display wall yet.", {
       done: checked,
+      // Retain does not depend on a display (meeting of 2026-12-30).
+      none: !r.wall.up,
+      again: r.wall.checked ? plus(r.wall.checked, DISPLAY_DAYS) : null,
       fact: r.wall.up ? (r.wall.checked ? `Checked ${day(r.wall.checked, now)}` : "Never checked") : "No display wall yet",
       late: r.wall.up && !checked,
       photo: photo?.photo_path ?? null,
@@ -178,7 +190,9 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
     }),
     step("display_samples", "Replace old or missing samples", "Bring new ones, or ask for them today.", {
       done: stocked !== null,
-      fact: stocked ? day(stocked.created_at, now) : null,
+      none: !r.wall.up && stocked === null,
+      again: stocked ? plus(stocked.created_at, DISPLAY_DAYS) : null,
+      fact: stocked ? day(stocked.created_at, now) : r.wall.up ? null : "No display wall yet",
       markId: stocked?.id ?? null,
       doing: [
         { by: "mark", label: "All in place", key: "display_samples" },
@@ -189,12 +203,13 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
 
   // ── Check-in ──
   const debts = open.filter((a) => a.activity_id !== null);
+  // One that went by is not a next step: it is late, until it is dealt with.
   const next = open[0] ?? null;
   // A visit is not checked off: it is reported, in its own column.
   const todo = open.filter((a) => a !== coming && a.kind !== "VISIT" && a.activity_id === null);
   const follow: Step[] = [
     step("follow_promised", "Deliver what was promised", debts.length > 0 ? howToCheck(debts, "Check each one off as you deliver it.") : "Nothing is owed right now.", {
-      done: debts.length === 0,
+      none: debts.length === 0,
       fact: debts.length > 0 ? countOf(debts, "still to deliver") : "Nothing owed",
       late: debts.some((a) => a.due_date < today),
       promised: debts,
@@ -202,6 +217,7 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
     checkIn(events[0] ?? null, now),
     step("follow_next", "Always leave with a next step booked", todo.length > 0 ? howToCheck(todo, "Check each one off when it is done.") : "A visit, a call, something to send: with a day.", {
       done: next !== null,
+      again: next?.due_date ?? null,
       fact: next ? `${next.action}: ${when(next).text}${heldBy(next) ? `, with ${heldBy(next)}` : ""}` : "Nothing booked",
       late: next !== null && next.due_date < today,
       promised: todo,
@@ -211,7 +227,7 @@ export function retainOf(r: ChecklistReads, book: OrderBook, orderMonths: readon
 
   const every = rhythm ? (rhythm.every === 1 ? "Orders every month" : `Orders about every ${rhythm.every} months`) : null;
   return [
-    column("order", "Order rhythm", order, every),
+    column("order", "Order rhythm", order, every, null, { fact: orderFact(book, now), doing: record }),
     column("visit", "Visit", visit, null, { by: "form", act: { label: "Plan the next visit", visit: null } }),
     column("new", "Something new", fresh, product?.note ?? null, { by: "product", label: "Choose another product" }),
     column("display", "Display", display),

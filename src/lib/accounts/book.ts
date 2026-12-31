@@ -199,8 +199,8 @@ export async function fetchBookOpenings(supabase: SupabaseClient): Promise<Board
 }
 
 export async function fetchBookQuotes(supabase: SupabaseClient): Promise<QuoteRef[]> {
-  const rows = await fetchAllPages<{ primary_account_id: string; created_at: string; updated_at: string | null }>((from, to) =>
-    supabase.from("opportunities").select("primary_account_id, created_at, updated_at").order("id").range(from, to),
+  const rows = await fetchAllPages<{ primary_account_id: string; created_at: string; updated_at: string | null; stage: string }>((from, to) =>
+    supabase.from("opportunities").select("primary_account_id, created_at, updated_at, stage").order("id").range(from, to),
   );
-  return rows.map((q) => ({ account_id: q.primary_account_id, created_at: q.created_at, updated_at: q.updated_at }));
+  return rows.map((q) => ({ account_id: q.primary_account_id, created_at: q.created_at, updated_at: q.updated_at, stage: q.stage }));
 }

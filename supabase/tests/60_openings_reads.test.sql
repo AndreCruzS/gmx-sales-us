@@ -109,7 +109,7 @@ insert into _k select 'b_tj', opening_board()::text;
 select is((select array_agg(k order by k) from jsonb_object_keys(
              pg_temp.card((select v::jsonb from _k where k = 'b_tj'), 'e6000000-0000-0000-0000-000000000001')) k),
           array['account_id', 'account_name', 'city', 'items', 'next_step', 'opened_at', 'opening_id',
-                'owner_id', 'pk_activity_id', 'started_at', 'state'],
+                'owner_id', 'pk_activity_id', 'reopened_at', 'started_at', 'state'],
           'a board object has exactly the agreed keys');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.item(
              pg_temp.card((select v::jsonb from _k where k = 'b_tj'), 'e6000000-0000-0000-0000-000000000001'),
@@ -129,7 +129,7 @@ select is(pg_temp.card((select v::jsonb from _k where k = 'b_tj'), 'e6000000-000
                              'account_name', 'T60 Dealer 1', 'city', 'Albany', 'state', 'NY',
                              'owner_id', 'c0000000-0000-0000-0000-000000000003',
                              'pk_activity_id', 'e6010000-0000-0000-0000-000000000001',
-                             'opened_at', null),
+                             'opened_at', null, 'reopened_at', null),
           'the dealer, its rep and its PK');
 select is((pg_temp.card((select v::jsonb from _k where k = 'b_tj'), 'e6000000-0000-0000-0000-000000000001')
             ->> 'opening_id')::uuid,

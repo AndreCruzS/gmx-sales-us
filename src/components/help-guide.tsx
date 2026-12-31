@@ -116,6 +116,8 @@ function sampleRow(over: Partial<DealerRowData> & Pick<DealerRowData, "name" | "
     orderMissed: false,
     atRisk: false,
     high: false,
+    priority: { rank: null, what: null, since: null, decide: false },
+    late: 0,
     ...over,
   };
 }
@@ -290,7 +292,17 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
       <section className="help-part" id={id("now")}>
         <h2>Do now and the filters</h2>
         <p>
-          <strong>Do now</strong> is the top of your list: up to five dealers with something late, something for today, or an order that should have come and did not. Start there.
+          <strong>Do now</strong> is the top of your list, never more than five dealers. Start there every morning. It puts first what the dealer is waiting for and what protects or creates an order, not what is most days late:
+        </p>
+        <ol>
+          <li>What we owe them: something promised that is late or for today, even when it is with somebody else.</li>
+          <li>Buyers at risk: 45 or 60 days without an order, or stock that does not move.</li>
+          <li>Open opportunities: a quote with no answer for 2 weeks, samples nobody asked about, a display agreed on and not up.</li>
+          <li>New dealers after a PK: the Connect steps, in the first 30 days.</li>
+          <li>The routine: the check-in every 3 weeks.</li>
+        </ol>
+        <p>
+          Between two alike, the one that bought more LF in 6 months comes first. Something more than 30 days late is not yours alone: decide with your manager to do it, move it or drop it.
         </p>
         <dl className="help-terms">
           <div>
@@ -357,7 +369,7 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
           <li>
             <strong>Auto</strong> means the app ticked it for you, because that person is already in your contacts. If it is wrong, untick it.
           </li>
-          <li>The app sets the deadlines. Only the office moves one. They count from the PK, or from the first step you do.</li>
+          <li>The app sets the deadlines. Only the office moves one. They count from the PK, or from the first step you do. Another PK at the same dealer asks for the e-mails again.</li>
         </ul>
         <p className="help-rule">Never leave a PK without a next step.</p>
       </section>
@@ -378,7 +390,7 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
         <p>
           <strong>In Develop</strong> the goal is 2,500 LF in 6 months, or stock on their yard. There are five columns, and each step is a card you check off, in any order.
         </p>
-        <Shot caption="A visit is on the agenda, so its first two steps are checked.">
+        <Shot caption="A visit is on the agenda, so its first two steps are up to date.">
           <StageGoal stage="DEVELOPMENT" facts={DEVELOPMENT.facts} />
           <StageColumns columns={developOf(CHECKLIST, NOW)} dealerId="" disabled mine now={NOW} hands={null} />
         </Shot>
@@ -386,9 +398,12 @@ export function HelpGuide({ idPrefix = "help" }: { idPrefix?: string }) {
           <li>What you record checks itself: a visit on the agenda, its report, a quote and its result, a call.</li>
           <li>The rest you check yourself. Press the words to see what a step asks for.</li>
           <li>
+            Most of it comes back, so it is not struck out: <strong>Up to date</strong> says by when it asks again, and a dash means nothing is due. Only what happens once, like a display installed, is done for good. Nothing late ever looks done.
+          </li>
+          <li>
             What was promised to your dealer shows here even when it is with somebody else, for example <strong>With Bianca</strong>. They check it off; ask them if the dealer is waiting.
           </li>
-          <li>A new visit or a new quote starts its column again. Three weeks without a contact, and the last step asks you to check in.</li>
+          <li>A new visit or a new quote starts its column again. Three weeks without a contact, two weeks without a word on an open quote, or three months without a builder, and it asks again.</li>
         </ul>
         <p>
           <strong>In Retain</strong> it works the same way, and how often they order comes first.

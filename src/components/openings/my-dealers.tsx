@@ -15,8 +15,9 @@ import { DealerStages } from "@/components/openings/dealer-stages";
 import { BoardNotices, type BoardProps } from "@/components/openings/opening-board";
 import type { HelpActions } from "@/components/openings/help-ask";
 import { getOfflineLayer } from "@/lib/offline";
-import { dealerRows, fetchDealerReads, keepsRow, type DealerReads, type DealerRowData, type Only, type QuoteRef } from "@/lib/openings/dealer-list";
-import { doNow, whenLabel, type Booked } from "@/lib/openings/next-up";
+import { dealerRows, fetchDealerReads, isLate, keepsRow, type DealerReads, type DealerRowData, type Only, type QuoteRef } from "@/lib/openings/dealer-list";
+import type { Booked } from "@/lib/openings/next-up";
+import { doNow } from "@/lib/openings/priority";
 import { PULSES, type Stage } from "@/lib/openings/stages";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { onSaid } from "@/lib/voice/say-open";
@@ -169,7 +170,7 @@ export function MyDealers({
   const late: Record<Stage, number> = { OPENING: 0, DEVELOPMENT: 0, RECURRING: 0 };
   for (const d of rows) {
     counts[d.stage] += 1;
-    if (whenLabel(d.next, today).tone === "late") late[d.stage] += 1;
+    if (isLate(d, today)) late[d.stage] += 1;
   }
   const inStage = stage === null ? rows : rows.filter((d) => d.stage === stage);
   const isNew = (d: DealerRowData) => keepsRow(d, "COMMENT", today) && seen.get(d.id) !== d.comment!.id;
@@ -178,7 +179,7 @@ export function MyDealers({
   const here = only === null ? inStage : inStage.filter((d) => keeps(d, only) || (only === "COMMENT" && d.id === openId));
   // "Do now" is the top of the same list, under its own name; a row of words
   // pressed (Late, New…) is already an answer and is left whole.
-  const split = doNow(here, today);
+  const split = doNow(here);
   const parts: { label: string | null; lead: boolean; rows: DealerRowData[] }[] =
     only !== null || split.now.length === 0 || split.rest.length === 0
       ? [{ label: null, lead: false, rows: here }]
@@ -274,6 +275,7 @@ export function MyDealers({
                 footer={desk?.footer(d)}
                 owner={desk?.ownerOf?.(d) ?? null}
                 unread={isNew(d)}
+                lead={part.lead}
                 onSeen={() => d.comment && setSeen((m) => new Map(m).set(d.id, d.comment!.id))}
               />
             )}

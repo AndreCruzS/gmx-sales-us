@@ -13373,6 +13373,16 @@ textarea.pkd-select {
   font-weight: 500;
   line-height: 1.3;
 }
+/* Why a dealer is in "Do now", over what to do there. */
+.drow-why {
+  font-size: var(--text-md);
+  color: var(--graphite);
+}
+.drow-decide {
+  font-size: var(--text-md);
+  line-height: 1.35;
+  color: var(--graphite);
+}
 .drow-when {
   font-size: var(--text-md);
   color: var(--muted);
@@ -13678,8 +13688,61 @@ textarea.pkd-select {
   border-radius: var(--r-tag);
   background: var(--paper);
 }
-.dev-step[data-done] {
+.dev-step[data-state="DONE"],
+.dev-step[data-state="CURRENT"] {
   background: var(--wash);
+}
+/* Nothing is asked for there: it is only the place where it would be. */
+.dev-step[data-state="NONE"] {
+  border-style: dashed;
+  border-color: #cfcbc3;
+  background: none;
+}
+.dev-step[data-state="CURRENT"] .op-check-label,
+.dev-step[data-state="NONE"] .op-check-label {
+  font-weight: 400;
+}
+.dev-step[data-state="NONE"] .op-check-label {
+  color: var(--graphite);
+}
+/* Up to date: a round mark, which is not the box of what is over. */
+.step-state {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--graphite);
+  border-radius: 50%;
+  color: var(--ink);
+}
+.dev-step[data-state="NONE"] .step-state {
+  border-color: transparent;
+}
+.dev-step[data-state="NONE"] .step-state::before {
+  content: "";
+  width: 10px;
+  height: 2px;
+  background: #b9b5ad;
+}
+.step-again {
+  font-size: var(--text-md);
+  line-height: 1.35;
+  color: var(--ink);
+}
+.dev-left {
+  font-size: var(--text-md);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.dev-left[data-late] {
+  color: var(--terra-deep);
+}
+.dev-tool {
+  padding-inline: 4px;
+  font-size: var(--text-md);
+  color: var(--graphite);
 }
 .dev-step[data-open] {
   border-color: var(--graphite);
@@ -13886,11 +13949,15 @@ textarea.pkd-select {
   border-radius: 50%;
   background: var(--paper);
 }
-.dots > span[data-done] {
+.dots > span[data-dot="done"] {
   border-color: var(--graphite);
   background: var(--graphite);
 }
-.dots[data-late] > span:not([data-done]) {
+.dots > span[data-dot="none"] {
+  border-color: transparent;
+  background: #d3cfc7;
+}
+.dots > span[data-dot="late"] {
   border-color: var(--terra);
 }
 

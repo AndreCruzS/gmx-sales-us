@@ -83,10 +83,14 @@ export function nextUp(d: StagedDealer, booked: readonly Booked[], now: Date): N
   const options: NextUp[] = booked.map((b) => ({ action: b.action, date: b.due_date, time: b.due_time ?? null }));
   // A dealer that keeps ordering is worked by its own stage: a Connect step left
   // there is pending on its card, not the next thing to do (Bianca, 2026-12-29).
-  if (d.opening && !d.opening.opened_at && d.stage !== "RECURRING") {
-    const card = cardsOf(d.opening, now).find((c) => !c.complete);
+  // But a later PK asks for its e-mails, wherever the dealer is.
+  const connecting = d.opening !== null && !d.opening.opened_at && d.stage !== "RECURRING";
+  if (d.opening && (connecting || d.opening.reopened_at)) {
+    const cards = cardsOf(d.opening, now);
     // A step somebody owes an answer on is not the rep's to do now.
-    const open = card?.items.filter((i) => !i.done && !isWaiting(i)) ?? [];
+    const open = (connecting ? (cards.find((c) => !c.complete)?.items ?? []) : cards.flatMap((c) => c.items).filter((i) => i.rule === "EMAIL" && i.due_at)).filter(
+      (i) => !i.done && !isWaiting(i),
+    );
     // The one due first; with the same day, or none, the checklist's own order.
     const checks = open.map((i) => ({
       action: ASKED[i.step_key] ?? i.label,
@@ -127,25 +131,4 @@ export function byUrgency<T extends { next: NextUp | null; name: string }>(rows:
       (a.next && b.next ? key(a.next).localeCompare(key(b.next)) : 0) ||
       a.name.localeCompare(b.name),
   );
-}
-
-/** As many as a person can act on in a day; the others wait right under them. */
-export const DO_NOW_MAX = 5;
-
-/**
- * The dealers to act on today, out of a list already in order: something late,
- * something for today, or an order that did not come. They are the top of the
- * same list, not a copy of it (Andre, 2026-12-29).
- */
-export function doNow<T extends { next: NextUp | null; orderMissed: boolean }>(
-  rows: readonly T[],
-  today: string,
-): { now: T[]; rest: T[] } {
-  const pressing = (r: T) => {
-    const tone = whenLabel(r.next, today).tone;
-    return tone === "late" || tone === "today" || r.orderMissed;
-  };
-  const now = rows.filter(pressing).slice(0, DO_NOW_MAX);
-  const taken = new Set(now);
-  return { now, rest: rows.filter((r) => !taken.has(r)) };
 }
